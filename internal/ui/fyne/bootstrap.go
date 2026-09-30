@@ -68,6 +68,7 @@ type UIManager struct {
 	launchPipeline        launchPipelineFunc                      // tests substitute the network-bound pipeline; nil means um.launchProfile
 	toasts                map[fyne.CanvasObject]bool              // toasts on screen; they are overlays, but must not own the keys
 	initialFocus          fyne.Focusable                          // focused once the first view is on screen
+	viewScroll            func(*fyne.KeyEvent) bool               // the log view's paging keys; reports whether it used the key
 }
 
 // snapshotConfig returns a copy for background goroutines to read: settings

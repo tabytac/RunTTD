@@ -183,7 +183,7 @@ func (mv *mainView) updateButtonStates() {
 
 	// Always enabled: an empty log view is still a valid view (e.g. right after
 	// Clear Logs), and disabling it there would lock the user out of ever
-	// reopening it, since nothing else re-enables it once Logger.Len() hits 0.
+	// reopening it, since nothing else re-enables it once the log is empty.
 }
 
 func (mv *mainView) refreshDetails() {
@@ -846,6 +846,7 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 	// one that renders and settles it. This has to follow the widgets it touches.
 	um.mainView = mv
 	um.viewEscape = mv.clearSearch
+	um.viewScroll = nil
 	if um.launchInProgress {
 		mv.adoptLaunch()
 	}
@@ -897,6 +898,9 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 		// have to live in this same plain-key fallback.
 		if event.Name == fyne.KeyF5 {
 			um.runLibraryRescan()
+			return
+		}
+		if um.viewScroll != nil && um.activeOverlay() == nil && um.viewScroll(event) {
 			return
 		}
 

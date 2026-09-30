@@ -10,6 +10,7 @@ import (
 // Logger manages the launcher diagnostics logging session, supporting both in-memory buffering and file writing
 type Logger struct {
 	mu         sync.Mutex
+	seq        uint64 // bumped on every change; the line count stops moving once the buffer is full
 	lines      []string
 	logToFile  bool
 	logPath    string
@@ -35,6 +36,7 @@ func appendToLogFile(path, msg string) error {
 func (l *Logger) Append(s string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.seq++
 	l.lines = append(l.lines, s)
 	if len(l.lines) > 2000 {
 		l.lines = l.lines[len(l.lines)-2000:]
@@ -58,17 +60,19 @@ func (l *Logger) GetAll() []string {
 	return out
 }
 
-// Len returns the number of buffered log lines without copying the buffer.
-func (l *Logger) Len() int {
+// Seq returns a counter that changes whenever the buffer does, so a viewer can
+// skip unchanged polls without copying the buffer.
+func (l *Logger) Seq() uint64 {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return len(l.lines)
+	return l.seq
 }
 
 // Clear discards the in-memory session log. Any on-disk log file is left intact.
 func (l *Logger) Clear() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.seq++
 	l.lines = nil
 }
 

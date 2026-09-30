@@ -106,31 +106,21 @@ func (um *UIManager) showLogView(profileIdx int) {
 		statusObj.Hide()
 	}
 
-	// Create log text widget using data binding (thread-safe)
-	logBinding := binding.NewString()
-	logLabel := widget.NewLabelWithData(logBinding)
-	logLabel.Wrapping = fyne.TextWrapWord
+	logBox := newLogList(um.routeViewKey)
 
-	logBox := container.NewVScroll(logLabel)
-	logBox.SetMinSize(fyne.NewSize(600, 400))
-
-	// Update the log display whenever the logger gains new lines. The last seen
-	// count is tracked so an unchanged buffer skips the rebuild, the binding
-	// write, and the scroll, leaving the user free to scroll up without being
-	// yanked back to the bottom every tick.
-	lastLineCount := -1
+	// Poll the logger by its change counter, so an unchanged buffer costs nothing
+	// and a full one (fixed length) still shows new lines.
+	var lastSeq uint64
 	updateLogDisplay := func() {
-		if um.Logger.Len() == lastLineCount {
+		seq := um.Logger.Seq()
+		if seq == lastSeq {
 			return
 		}
+		lastSeq = seq
 		logs := um.Logger.GetAll()
-		lastLineCount = len(logs)
-		text := strings.Join(logs, "\n")
-		fyne.Do(func() {
-			_ = logBinding.Set(text)
-			logBox.ScrollToBottom()
-		})
+		fyne.Do(func() { logBox.setLines(logs) })
 	}
+	updateLogDisplay()
 
 	// Start a goroutine to periodically update the log display
 	done := make(chan struct{})
@@ -155,6 +145,7 @@ func (um *UIManager) showLogView(profileIdx int) {
 			close(done)
 		}
 		um.viewEscape = nil
+		um.viewScroll = nil
 		um.Window.SetContent(um.makeMainView())
 	}
 	closeBtn := newDialogButton("Back to profiles", back, um.runViewEscape)
@@ -173,9 +164,7 @@ func (um *UIManager) showLogView(profileIdx int) {
 					return
 				}
 				um.Logger.Clear()
-				// Set the display directly (we're on the UI thread); the ticker
-				// re-syncs its line count on the next pass.
-				_ = logBinding.Set("")
+				logBox.setLines(nil) // at once, rather than on the next poll
 				um.showToast("Logs cleared")
 			})
 		confirmDlg.SetConfirmImportance(widget.DangerImportance)
@@ -206,6 +195,22 @@ func (um *UIManager) showLogView(profileIdx int) {
 	)
 
 	um.viewEscape = back
+	um.viewScroll = func(ev *fyne.KeyEvent) bool {
+		page := logBox.Size().Height * 0.9
+		switch ev.Name {
+		case fyne.KeyPageUp:
+			logBox.scrollBy(-page)
+		case fyne.KeyPageDown:
+			logBox.scrollBy(page)
+		case fyne.KeyHome:
+			logBox.ScrollToTop()
+		case fyne.KeyEnd:
+			logBox.pinBottom()
+		default:
+			return false
+		}
+		return true
+	}
 	um.Window.SetContent(content)
 
 	// Launch through the shared runner so the guard, cancel, status and
