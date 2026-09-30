@@ -152,7 +152,7 @@ func (um *UIManager) showLogView(profileIdx int) {
 
 	copyBtn := newDialogButton("Copy to clipboard", func() {
 		um.App.Clipboard().SetContent(strings.Join(um.Logger.GetAll(), "\n"))
-		um.showToast("Logs copied to clipboard!")
+		um.showToast("Log copied to the clipboard")
 	}, um.runViewEscape)
 	copyBtn.Icon = theme.ContentCopyIcon()
 

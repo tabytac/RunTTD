@@ -740,7 +740,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		versionGroup,
 		customFolderGroup,
 	))
-	generalTab := container.NewTabItemWithIcon("General Options", theme.InfoIcon(), generalScroll)
+	generalTab := container.NewTabItemWithIcon("General", theme.InfoIcon(), generalScroll)
 
 	launchScroll := container.NewVScroll(container.NewVBox(
 		NewSectionTitle("How should the game start?"),
@@ -748,7 +748,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		widget.NewSeparator(),
 		optionsStack,
 	))
-	launchTab := container.NewTabItemWithIcon("Launch Options", theme.MediaPlayIcon(), launchScroll)
+	launchTab := container.NewTabItemWithIcon("Launch", theme.MediaPlayIcon(), launchScroll)
 
 	advancedScroll := container.NewVScroll(container.NewVBox(
 		NewSectionTitle("OpenTTD Config Behaviour"),
@@ -765,7 +765,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		widget.NewLabel("Specify extra flags to pass to the OpenTTD executable:"),
 		extraArgsEntry,
 	))
-	advancedTab := container.NewTabItemWithIcon("Advanced Options", theme.SettingsIcon(), advancedScroll)
+	advancedTab := container.NewTabItemWithIcon("Advanced", theme.SettingsIcon(), advancedScroll)
 
 	tabs := container.NewAppTabs(generalTab, launchTab, advancedTab)
 	tabs.SetTabLocation(container.TabLocationTop)
