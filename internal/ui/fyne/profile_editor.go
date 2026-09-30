@@ -882,8 +882,8 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	refreshDirty = func() {
 		dirty := isDirty()
 		if dirty {
-			saveBtn.Importance = widget.HighImportance
-			saveAndRunBtn.Importance = widget.HighImportance
+			saveBtn.Importance = widget.HighImportance // one accent action per dialog; Save & run stays secondary
+			saveAndRunBtn.Importance = widget.MediumImportance
 		} else {
 			saveBtn.Importance = widget.MediumImportance
 			saveAndRunBtn.Importance = widget.MediumImportance

@@ -629,7 +629,7 @@ func (um *UIManager) showSettingsView() {
 				refreshDirty()
 			}).Show()
 	}, onEscape)
-	resetBtn.Importance = widget.WarningImportance
+	resetBtn.Importance = widget.LowImportance // its confirm carries the warning; a filled button outranked Save
 
 	// statusLabel sits below the tabs (above the toolbar) so the blocking hint is visible from any tab.
 	content := container.NewBorder(nil, statusLabel, nil, nil, tabs)

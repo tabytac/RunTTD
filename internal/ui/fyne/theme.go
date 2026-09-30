@@ -194,9 +194,9 @@ func (p *LauncherTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVarian
 		case theme.ColorNameSeparator:
 			return color.NRGBA{R: 196, G: 201, B: 205, A: 255} // Light separator #C4C9CD
 		case theme.ColorNameButton:
-			return color.NRGBA{R: 255, G: 255, B: 255, A: 255} // Light button #FFFFFF
+			return color.NRGBA{R: 232, G: 235, B: 237, A: 255} // Light button #E8EBED; white vanished against the near-white panels
 		case theme.ColorNameDisabledButton:
-			return color.NRGBA{R: 238, G: 240, B: 241, A: 255} // Light disabled button #EEF0F1
+			return color.NRGBA{R: 243, G: 244, B: 245, A: 255} // Light disabled button #F3F4F5, paler than an enabled one
 		case theme.ColorNameMenuBackground:
 			return color.NRGBA{R: 255, G: 255, B: 255, A: 255} // Light menu #FFFFFF
 		case theme.ColorNameScrollBar:

@@ -332,7 +332,7 @@ func pluralVersions(n int, client string) string {
 }
 
 // libraryRow builds one grouped row: status color-bar, version title with an
-// inline status chip, muted size/date, and icon-only actions.
+// inline status chip, muted size/date, and labelled actions.
 func (um *UIManager) libraryRow(e domain.LibraryEntry, launch func(domain.LibraryEntry), busy func(bool), afterChange func()) fyne.CanvasObject {
 	// Title is the version (client is the group header); fall back to folder base.
 	titleText := e.Version
@@ -371,10 +371,10 @@ func (um *UIManager) libraryRow(e domain.LibraryEntry, launch func(domain.Librar
 
 	meta := widget.NewLabel(fmt.Sprintf("%s · %s", humanSize(e.SizeBytes), e.ModTime.Format("2006-01-02")))
 
-	launchBtn := um.newLibraryButton("", func() { launch(e) })
+	launchBtn := um.newLibraryButton("Launch", func() { launch(e) })
 	launchBtn.Icon = theme.MediaPlayIcon()
 	launchBtn.Importance = widget.LowImportance
-	revealBtn := um.newLibraryButton("", func() {
+	revealBtn := um.newLibraryButton("Open", func() {
 		if err := platform.RevealInFileManager(e.Path); err != nil {
 			um.Logger.Append(fmt.Sprintf("Reveal failed for %s: %v", e.Path, err))
 			um.showErrorf("could not open the folder: %w", err)
@@ -382,11 +382,11 @@ func (um *UIManager) libraryRow(e domain.LibraryEntry, launch func(domain.Librar
 	})
 	revealBtn.Icon = theme.FolderOpenIcon()
 	revealBtn.Importance = widget.LowImportance
-	deleteBtn := um.newLibraryButton("", func() {
+	deleteBtn := um.newLibraryButton("Delete", func() {
 		um.confirmDeleteOne(e, busy, afterChange)
 	})
 	deleteBtn.Icon = theme.DeleteIcon()
-	deleteBtn.Importance = widget.DangerImportance
+	deleteBtn.Importance = widget.LowImportance // a red fill on every row was the loudest thing on screen; the confirm is red
 
 	titleRow := container.NewHBox(titleObjects...)
 	left := container.NewVBox(titleRow, meta)
