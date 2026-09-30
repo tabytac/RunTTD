@@ -537,6 +537,7 @@ func (um *UIManager) showSettingsView() {
 		// wrong source; invalidate unconditionally so a stale answer can't survive.
 		um.diskLookups.invalidate()
 		um.upstream.invalidate()
+		um.versionLists.invalidate()
 		if um.profileListRefresh != nil {
 			um.profileListRefresh() // move the §14 startup marker if AutoLaunchProfile changed here
 		}

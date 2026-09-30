@@ -21,7 +21,7 @@ const (
 // falls back to a usable default rather than an unusable sliver.
 const (
 	DefaultWindowWidth  = 940
-	DefaultWindowHeight = 860
+	DefaultWindowHeight = 760
 	minWindowWidth      = 640
 	minWindowHeight     = 480
 )

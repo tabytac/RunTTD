@@ -22,12 +22,17 @@ import (
 // main view does not re-hit the API or make the pill flicker. On any error, no
 // update, or a dev build, the header is left unchanged.
 func (um *UIManager) startUpdateCheck(headerRight *fyne.Container) {
+	um.updateHeader = headerRight
 	if um.updateChecked {
 		if um.updateTag != "" {
 			um.addUpdatePill(headerRight, um.updateTag, um.updateURL)
 		}
 		return
 	}
+	if um.updateCheckStarted {
+		return
+	}
+	um.updateCheckStarted = true
 	go func() {
 		tag, releaseURL, err := platform.LatestRunTTDRelease(context.Background())
 		fyne.Do(func() {
@@ -37,7 +42,7 @@ func (um *UIManager) startUpdateCheck(headerRight *fyne.Container) {
 			}
 			um.updateTag = tag
 			um.updateURL = releaseURL
-			um.addUpdatePill(headerRight, tag, releaseURL)
+			um.addUpdatePill(um.updateHeader, tag, releaseURL)
 		})
 	}()
 }

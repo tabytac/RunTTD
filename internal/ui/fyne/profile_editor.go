@@ -145,10 +145,22 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	var versionFetchGuard debounceGuard
 	fetchVersionsForClient := func(clientID string) {
 		gen := versionFetchGuard.next()
+		if cached, ok := um.versionLists.get(clientID); ok {
+			options := versionOptionsFor(clientID, cached)
+			um.CachedVersions = options
+			versionEntry.SetOptions(options)
+			versionEntry.PlaceHolder = versionEntryPlaceholder
+			versionEntry.Refresh()
+			return
+		}
 		versionEntry.PlaceHolder = "Loading versions…"
 		versionEntry.Refresh()
+		cfg := um.snapshotConfig() // settings can write um.Config while this runs
 		um.startAsync(func() {
-			versions, err := app.ClientFetchVersions(context.Background(), clientID, um.Config)
+			versions, err := app.ClientFetchVersions(context.Background(), clientID, cfg)
+			if err == nil {
+				um.versionLists.put(clientID, versions)
+			}
 			fyne.Do(func() {
 				if !versionFetchGuard.current(gen) {
 					return // superseded by a newer fetch

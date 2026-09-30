@@ -27,9 +27,11 @@ type UIManager struct {
 	Logger                *platform.Logger
 	ConfigPath            string
 	Version               string
-	updateChecked         bool   // true once the GitHub update check has resolved
-	updateTag             string // newer release tag, "" if none/unknown
-	updateURL             string // newer release page URL
+	updateChecked         bool            // true once the GitHub update check has resolved
+	updateCheckStarted    bool            // true once the check is in flight, so a rebuilt view doesn't start a second
+	updateHeader          *fyne.Container // the current view's header, where a late check result puts its pill
+	updateTag             string          // newer release tag, "" if none/unknown
+	updateURL             string          // newer release page URL
 	SelectedProfileName   string
 	LastListSelectID      int
 	LastListSelectAt      time.Time
@@ -40,6 +42,7 @@ type UIManager struct {
 	upstream              *upstreamCache
 	setupIssues           *setupIssueCache
 	diskLookups           *diskLookupCache
+	versionLists          versionListCache
 	runAsync              func(func())                            // how the three async caches spawn work; nil means a fresh goroutine (see startAsync)
 	runAfter              func(time.Duration, func()) *time.Timer // how the dialog debounces delay work; nil means time.AfterFunc (see startDebounce)
 	profileListRefresh    func()                                  // set by the main view; refreshes the profile list from any goroutine (via fyne.Do)
@@ -84,8 +87,7 @@ func NewUIManager(config *domain.Config, configPath string, version string) *UIM
 	fyneApp.SetIcon(appIcon)
 	window := fyneApp.NewWindow("RunTTD")
 	window.SetIcon(appIcon)
-	w, h := config.WindowSize()
-	window.Resize(fyne.NewSize(w, h))
+	window.Resize(fitWorkArea(config.WindowSize()))
 
 	um := &UIManager{
 		App:              fyneApp,
@@ -138,6 +140,17 @@ func NewUIManager(config *domain.Config, configPath string, version string) *UIM
 	})
 
 	return um
+}
+
+// fitWorkArea shrinks a saved window size to fit the screen's usable area, so a
+// size saved on a bigger monitor (or while maximised) can't open past the screen.
+func fitWorkArea(w, h float32) fyne.Size {
+	if aw, ah, ok := platform.WorkAreaSize(); ok {
+		const frameW, frameH = 16, 48 // window border and title bar, which the canvas size excludes
+		w = min(w, aw-frameW)
+		h = min(h, ah-frameH)
+	}
+	return fyne.NewSize(w, h)
 }
 
 // persistWindowSize stores the window size for the next launch. It writes nothing

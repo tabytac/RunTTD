@@ -26,6 +26,7 @@ func (um *UIManager) OnStarted() {
 func (um *UIManager) showToast(message string) {
 	toast := widget.NewLabel(message)
 	toast.Alignment = fyne.TextAlignCenter
+	toast.Truncation = fyne.TextTruncateEllipsis
 
 	content := container.NewPadded(toast)
 	pop := widget.NewPopUp(content, um.Window.Canvas())
@@ -34,9 +35,12 @@ func (um *UIManager) showToast(message string) {
 	}
 	um.toasts[pop] = true
 
-	// Position at bottom center, accounting for the popup's actual width.
+	// Bottom centre, sized to the message but never wider than the window, so a
+	// long message truncates instead of starting off the left edge.
 	size := um.Window.Content().Size()
-	popWidth := pop.MinSize().Width
+	textW := fyne.MeasureText(message, theme.TextSize(), toast.TextStyle).Width
+	popWidth := min(textW+4*theme.InnerPadding(), size.Width-2*theme.InnerPadding())
+	pop.Resize(fyne.NewSize(popWidth, pop.MinSize().Height))
 	pop.ShowAtPosition(fyne.NewPos((size.Width-popWidth)/2, size.Height-60))
 
 	go func() {

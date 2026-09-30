@@ -80,6 +80,39 @@ func (c *upstreamCache) store(track, tag string, state upstreamState) {
 	c.m[track] = upstreamEntry{tag: tag, state: state, fetched: c.now()}
 }
 
+// versionListCache keeps each client's fetched version list for the editor's
+// dropdown, so reopening the editor doesn't refetch it every time.
+type versionListCache struct {
+	mu      sync.Mutex
+	lists   map[string][]string
+	fetched map[string]time.Time
+}
+
+func (c *versionListCache) get(client string) ([]string, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if time.Since(c.fetched[client]) > 10*time.Minute {
+		return nil, false
+	}
+	list, ok := c.lists[client]
+	return list, ok
+}
+
+func (c *versionListCache) put(client string, list []string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.lists == nil {
+		c.lists, c.fetched = map[string][]string{}, map[string]time.Time{}
+	}
+	c.lists[client], c.fetched[client] = list, time.Now()
+}
+
+func (c *versionListCache) invalidate() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.lists, c.fetched = nil, nil
+}
+
 // invalidate drops every cached answer, so a changed mirror or API URL cannot
 // keep serving tags fetched from the old source for the rest of the TTL.
 func (c *upstreamCache) invalidate() {

@@ -112,6 +112,25 @@ var (
 	libChipGrey = color.NRGBA{R: 154, G: 159, B: 164, A: 255} // #9A9FA4, the "unrecognised" pill
 )
 
+// inUseNames lists up to two profile names for an IN USE chip, then a count. The
+// chip is plain canvas text inside the row's HBox, so its full width becomes the
+// window's minimum: every "latest" profile points at the same newest install.
+func inUseNames(names []string) string {
+	const maxNames, maxRunes = 2, 24
+	shown := make([]string, 0, maxNames)
+	for _, n := range names[:min(len(names), maxNames)] {
+		if r := []rune(n); len(r) > maxRunes {
+			n = string(r[:maxRunes-1]) + "…"
+		}
+		shown = append(shown, n)
+	}
+	out := strings.Join(shown, ", ")
+	if extra := len(names) - len(shown); extra > 0 {
+		out += fmt.Sprintf(" +%d more", extra)
+	}
+	return out
+}
+
 // statusChip returns a small rounded colored pill with bold fg text on fill.
 func statusChip(text string, fill, fg color.Color) fyne.CanvasObject {
 	label := canvas.NewText(text, fg)
@@ -329,7 +348,7 @@ func (um *UIManager) libraryRow(e domain.LibraryEntry, launch func(domain.Librar
 	light := isLightTheme()
 	switch {
 	case len(e.ReferencedBy) > 0:
-		chipText = "IN USE · " + strings.Join(e.ReferencedBy, ", ")
+		chipText = "IN USE · " + inUseNames(e.ReferencedBy)
 		barColor = dotColor(DotGreen, light)
 		chipFill = libGreen
 	case e.Client == "":
@@ -451,11 +470,19 @@ func (um *UIManager) launchInstalledEntry(e domain.LibraryEntry, busy func(bool)
 
 // confirmCleanup removes all orphan folders after a single confirm, off the UI thread.
 func (um *UIManager) confirmCleanup(orphans []domain.LibraryEntry, busy func(bool), afterChange func()) {
+	// The message is a plain label in a modal clamped to the window, so a long
+	// list would push the buttons out of reach; past a handful it summarises.
+	const maxListed = 8
 	var list string
 	var total int64
-	for _, e := range orphans {
-		list += fmt.Sprintf("\n• %s (%s)", e.Path, humanSize(e.SizeBytes))
+	for i, e := range orphans {
+		if i < maxListed {
+			list += fmt.Sprintf("\n• %s (%s)", e.Path, humanSize(e.SizeBytes))
+		}
 		total += e.SizeBytes
+	}
+	if len(orphans) > maxListed {
+		list += fmt.Sprintf("\n…and %d more", len(orphans)-maxListed)
 	}
 	msg := fmt.Sprintf("Remove %d unused version(s), freeing %s?%s", len(orphans), humanSize(total), list)
 	confirmDlg := um.newConfirmDialog("Clean up unused versions", "Clean up", "Cancel", msg, func(ok bool) {

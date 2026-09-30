@@ -60,6 +60,7 @@ type mainView struct {
 	firstRun         *fyne.Container
 	undoBand         *ThemedBox
 	undoLabel        *widget.Label
+	detailsFor       int // the profile index the details pane shows, or -1
 	statusMark       *statusDot
 	statusText       *widget.Label
 	startupBtn       *viewButton
@@ -197,6 +198,7 @@ func (mv *mainView) refreshDetails() {
 		defer cv.Unfocus()
 	}
 	mv.detailsContainer.Objects = nil
+	mv.detailsFor = mv.selectedIdx
 
 	if mv.selectedIdx < 0 || mv.selectedIdx >= len(um.Config.Profiles) {
 		mv.detailsContainer.Add(mutedCenteredLabel("Select a profile to view its details and launch."))
@@ -587,8 +589,13 @@ func (mv *mainView) buildProfileList() {
 		mv.applyReorder(int(draggedFrom), int(draggedTo))
 	}
 	mv.profileList.OnSelected = func(id widget.ListItemID) {
-		if int(id) < len(mv.visibleIdx) {
-			mv.selectProfile(mv.visibleIdx[id])
+		if int(id) >= len(mv.visibleIdx) {
+			return
+		}
+		// Typing a search re-selects a surviving row on every keystroke; the pane
+		// already shows it, so skip the rebuild.
+		if real := mv.visibleIdx[id]; real != mv.selectedIdx || mv.detailsFor != real {
+			mv.selectProfile(real)
 		}
 	}
 	mv.profileList.OnUnselected = func(_ widget.ListItemID) {
@@ -608,6 +615,7 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 		um:               um,
 		selectedIdx:      indexOfProfileByName(um.Config.Profiles, um.SelectedProfileName),
 		launchLogsIdx:    -1,
+		detailsFor:       -1,
 		detailsContainer: container.NewVBox(),
 	}
 
