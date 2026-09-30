@@ -15,6 +15,7 @@ import (
 
 	apppkg "runttd/internal/app"
 	"runttd/internal/domain"
+	"runttd/internal/platform"
 )
 
 // DotState is the resolved status of a profile's installed/upstream state,
@@ -190,18 +191,40 @@ func (r *statusDotRenderer) Objects() []fyne.CanvasObject {
 
 func (r *statusDotRenderer) Destroy() {}
 
-// resolveDotState computes a profile's dot state reading only caches (the disk
+// profileStatus is what the UI knows about a profile's install: the dot state
+// plus the versions behind it, "" wherever a lookup hasn't resolved.
+type profileStatus struct {
+	state     DotState
+	client    string // effective client ID
+	installed string // version of the folder a launch would use
+	upstream  string // newest upstream tag on a "latest" profile's track
+}
+
+// resolveDotState is resolveProfileStatus for callers that only need the dot.
+func (um *UIManager) resolveDotState(profile domain.Profile) DotState {
+	return um.resolveProfileStatus(profile).state
+}
+
+// resolveProfileStatus computes a profile's status reading only caches (the disk
 // lookup cache below, and the pre-existing upstream network cache), and enqueues a
 // background compute for whichever inputs aren't cached yet. It MUST stay
 // I/O-free on this path: every disk read and network call happens in a
 // backgrounded goroutine dispatched from here, never inline.
-func (um *UIManager) resolveDotState(profile domain.Profile) DotState {
+func (um *UIManager) resolveProfileStatus(profile domain.Profile) profileStatus {
 	client := apppkg.EffectiveClient(profile.Client, um.Config.DefaultClient)
+	st := profileStatus{client: client}
 
 	in := dotInput{}
 	in.clientKnown = apppkg.IsKnownClient(client)
+	done := func() profileStatus {
+		st.state = dotState(in)
+		if in.installedFolder != "" {
+			st.installed = platform.VersionFromFolder(in.installedFolder)
+		}
+		return st
+	}
 	if !in.clientKnown {
-		return dotState(in)
+		return done()
 	}
 
 	if client == "custom" {
@@ -209,7 +232,7 @@ func (um *UIManager) resolveDotState(profile domain.Profile) DotState {
 		p := strings.TrimSpace(profile.CustomExecutablePath)
 		if p == "" {
 			in.customPathKnown = true // nothing configured; "not found" is already final
-			return dotState(in)
+			return done()
 		}
 		key := "custom|" + p
 		if folder, known := um.diskLookups.lookup(key); known {
@@ -223,7 +246,7 @@ func (um *UIManager) resolveDotState(profile domain.Profile) DotState {
 				return ""
 			})
 		}
-		return dotState(in)
+		return done()
 	}
 
 	// Snapshot Config now (UI thread) rather than let a background compute read
@@ -258,30 +281,26 @@ func (um *UIManager) resolveDotState(profile domain.Profile) DotState {
 		}
 	}
 
-	if !in.installedFolderKnown {
-		return dotState(in) // still checking
-	}
-	if in.installedFolder == "" {
-		return dotState(in) // Red: nothing installed
-	}
 	if !in.isLatest {
-		return dotState(in) // Green: pinned + installed
+		return done() // Grey while checking, else Green (installed) or Red (not)
 	}
 
 	// Check upstream on the profile's track, and re-resolve the cached tag to a
 	// folder here (not at fetch time) so a download is reflected at once (the
 	// disk cache is invalidated wholesale after a launch or a library delete).
+	// The tag is fetched even with nothing installed, so Run can name what it downloads.
 	track := apppkg.LatestTrack(client, profile.Version)
 	ukey := upstreamKey(client, track)
 	if e, fresh := um.upstream.get(ukey); fresh {
 		in.cacheState = e.state
 		if e.state == okUpstream && e.tag != "" {
+			st.upstream = e.tag
 			tag := e.tag
 			dkey := "version|" + client + "|" + tag
 			if folder, known := um.diskLookups.lookup(dkey); known {
 				in.latestTagFolderKnown = true
 				in.latestTagFolder = folder
-			} else {
+			} else if in.installedFolder != "" {
 				um.startDiskLookup(dkey, func() string {
 					folder, _ := apppkg.ClientFindInstalled(context.Background(), client, tag, &cfg)
 					return folder
@@ -294,7 +313,7 @@ func (um *UIManager) resolveDotState(profile domain.Profile) DotState {
 		in.cacheState = pendingUpstream
 		um.startUpstreamFetch(client, track)
 	}
-	return dotState(in)
+	return done()
 }
 
 // upstreamKey scopes a cache entry to a (client, track) pair so a client's

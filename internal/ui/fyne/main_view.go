@@ -61,6 +61,9 @@ type mainView struct {
 	firstRun         *fyne.Container
 	undoBand         *ThemedBox
 	undoLabel        *widget.Label
+	statusMark       *statusDot
+	statusText       *widget.Label
+	startupBtn       *viewButton
 }
 
 // displayPos returns the filtered row position of a real index, or -1 if hidden.
@@ -190,6 +193,8 @@ func (mv *mainView) refreshDetails() {
 
 	if mv.selectedIdx < 0 || mv.selectedIdx >= len(um.Config.Profiles) {
 		mv.detailsContainer.Add(mutedCenteredLabel("Select a profile to view its details and launch."))
+		mv.statusMark, mv.statusText, mv.startupBtn = nil, nil, nil
+		mv.refreshStatus()
 		mv.detailsContainer.Refresh()
 		return
 	}
@@ -208,12 +213,28 @@ func (mv *mainView) refreshDetails() {
 	// passes that straight out: a long name would push the whole window past the
 	// screen rather than being given two lines.
 	name.Wrapping = fyne.TextWrapWord
-	// Text-only: the + icon already means "new profile" in this view, and the
-	// auto-launch button directly below is text-only too.
 	shortcutBtn := um.newViewButton("Create shortcut", func() {
 		um.showShortcutDialog(profile)
 	})
 	shortcutBtn.Importance = widget.LowImportance
+
+	// Low weight on purpose: Run is the one accent action in this pane.
+	isStartup := profile.Name == um.Config.AutoLaunchProfile && um.Config.AutoLaunchProfile != ""
+	startupText := "Launch on startup"
+	if isStartup {
+		startupText = "Launches on startup"
+	}
+	oldStartup := mv.startupBtn
+	mv.startupBtn = um.newViewIconButton(startupText, startupIcon(isStartup), func() {
+		if isStartup {
+			um.setAutoLaunchProfile("")
+		} else {
+			um.setAutoLaunchProfile(profile.Name)
+		}
+		mv.refreshDetails() // the list marker is refreshed by the helper
+	})
+	mv.startupBtn.Importance = widget.LowImportance
+	mv.startupBtn.Alignment = widget.ButtonAlignLeading
 
 	verb, target := intentParts(profile)
 	intentSegs := []widget.RichTextSegment{&widget.TextSegment{
@@ -232,33 +253,26 @@ func (mv *mainView) refreshDetails() {
 	}
 	intent := widget.NewRichText(intentSegs...)
 	intent.Wrapping = fyne.TextWrapWord
-	// Border, not VBox: the button keeps its own width at the top right while the
-	// wrapping name and intent take the rest of the row.
+
+	mv.statusMark = newStatusDot()
+	mv.statusText = widget.NewLabel("")
+	mv.statusText.Wrapping = fyne.TextWrapWord
+	markPad := container.New(layout.NewCustomPaddedLayout(0, 0, theme.InnerPadding(), 0), container.NewCenter(mv.statusMark))
+	statusRow := container.NewBorder(nil, nil, markPad, nil, mv.statusText)
+
 	header := container.NewVBox(
-		container.NewBorder(nil, nil, nil, container.NewVBox(shortcutBtn), name),
+		name,
 		intent,
+		statusRow,
+		container.NewHBox(mv.startupBtn, shortcutBtn),
 	)
 	mv.detailsContainer.Add(NewThemedBox(ColorNameDetailHeader, container.NewPadded(header)))
-
-	// In-context auto-launch toggle; persists immediately, unlike the save-gated dialog.
-	isStartup := profile.Name == um.Config.AutoLaunchProfile && um.Config.AutoLaunchProfile != ""
-	autoBtn := um.newViewButton("", nil)
-	if isStartup {
-		autoBtn.SetText("★ Launches on startup · click to turn off")
-		autoBtn.Importance = widget.HighImportance
-	} else {
-		autoBtn.SetText("☆ Launch on startup")
-		autoBtn.Importance = widget.MediumImportance
+	mv.refreshStatus()
+	// The toggle rebuilds the pane under the focused button; keep keyboard focus on
+	// its replacement so a second Space toggles back instead of hitting a detached widget.
+	if c := um.Window.Canvas(); oldStartup != nil && c.Focused() == oldStartup {
+		c.Focus(mv.startupBtn)
 	}
-	autoBtn.OnTapped = func() {
-		if isStartup {
-			um.setAutoLaunchProfile("")
-		} else {
-			um.setAutoLaunchProfile(profile.Name)
-		}
-		mv.refreshDetails() // flip this button; the list marker is refreshed by the helper
-	}
-	mv.detailsContainer.Add(autoBtn)
 
 	// Echo of the row's warning, from the async cache (setupIssueFor); no disk I/O on this path.
 	if issue := um.setupIssueFor(profile); issue != "" {
@@ -290,10 +304,12 @@ func (mv *mainView) refreshDetails() {
 	launch.emit("Launch", mv.detailsContainer)
 
 	client := newSection()
-	if profile.Client == "custom" {
+	effective := apppkg.EffectiveClient(profile.Client, um.Config.DefaultClient)
+	client.addField("Client", clientDisplayName(effective), false)
+	if effective == "custom" {
 		um.addPathField(client, "Executable Folder", strings.TrimSpace(profile.CustomExecutablePath), false)
 	} else {
-		client.addField("Version", valueOrDefault(profile.Version, "latest"), false)
+		client.addField("Version", displayVersion(effective, profile.Version), false)
 	}
 	client.emit("Client", mv.detailsContainer)
 
@@ -311,6 +327,23 @@ func (mv *mainView) refreshDetails() {
 	adv.emit("Advanced", mv.detailsContainer)
 
 	mv.detailsContainer.Refresh()
+}
+
+// refreshStatus relabels Run and the header status line from the status caches.
+// It runs on every async status result, so it must stay cheap and I/O-free.
+func (mv *mainView) refreshStatus() {
+	um := mv.um
+	if mv.selectedIdx < 0 || mv.selectedIdx >= len(um.Config.Profiles) {
+		mv.runBtn.SetText("Run")
+		return
+	}
+	profile := um.Config.Profiles[mv.selectedIdx]
+	st := um.resolveProfileStatus(profile)
+	mv.runBtn.SetText(runLabel(profile, st))
+	if mv.statusMark != nil {
+		mv.statusMark.SetState(st.state)
+		mv.statusText.SetText(statusSentence(profile, st))
+	}
 }
 
 // newEmptyState stacks placeholder widgets down the middle of the list panel.
@@ -442,25 +475,15 @@ func (mv *mainView) buildProfileList() {
 			if int(i) < len(mv.visibleIdx) {
 				real := mv.visibleIdx[i]
 				profile := um.Config.Profiles[real]
-				clientTag := shortClientLabel(profile.Client, um.Config.DefaultClient)
-				var versionText string
-				if profile.Client == "custom" {
-					versionText = "Custom Client"
-				} else {
-					version := profile.Version
-					if version == "" {
-						version = "latest" // matches the details pane's Version field default
-					}
-					versionText = clientTag + " · " + version
-				}
+				st := um.resolveProfileStatus(profile)
 				if real < 10 {
 					badge.SetText(strconv.Itoa((real + 1) % 10))
 				} else {
 					badge.SetText(" ")
 				}
 				nameLabel.SetText(profile.Name)
-				versionLabel.SetText(versionText)
-				dot.SetState(um.resolveDotState(profile))
+				versionLabel.SetText(rowCaption(profile, st, um.Config.DefaultClient))
+				dot.SetState(st.state)
 				if um.setupIssueFor(profile) != "" {
 					warn.Show()
 				} else {
@@ -521,7 +544,10 @@ func (mv *mainView) buildProfileList() {
 		mv.selectProfile(-1)
 		mv.refreshDetails()
 	}
-	um.profileListRefresh = func() { mv.profileList.Refresh() }
+	um.profileListRefresh = func() {
+		mv.profileList.Refresh()
+		mv.refreshStatus() // async status results land here, and Run's label depends on them
+	}
 	um.detailsRefresh = func() { mv.refreshDetails() }
 }
 
@@ -600,7 +626,7 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 	mv.duplicateBtn = um.newViewButton("Duplicate", mv.duplicateSelected)
 	mv.deleteBtn = um.newViewButton("Delete", mv.deleteSelected)
 
-	mv.runBtn = um.newViewButton("Run selected", mv.runSelected)
+	mv.runBtn = um.newViewButton("Run", mv.runSelected)
 	mv.runBtn.Importance = widget.HighImportance
 
 	mv.seeLogsBtn = um.newViewIconButton("Logs", theme.DocumentIcon(), func() {

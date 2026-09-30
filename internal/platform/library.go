@@ -160,6 +160,12 @@ func parseVersionFromName(name string) string {
 	return name[loc[0]:end]
 }
 
+// VersionFromFolder returns the display version of an install folder path, the
+// same token the library shows for it.
+func VersionFromFolder(path string) string {
+	return parseVersionFromName(filepath.Base(path))
+}
+
 // IsPreReleaseVersion reports whether a version tag is a beta or release candidate,
 // i.e. one the "stable" track never resolves to.
 func IsPreReleaseVersion(version string) bool {
