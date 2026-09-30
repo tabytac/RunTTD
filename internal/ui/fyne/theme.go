@@ -19,6 +19,7 @@ const (
 	ColorNameContent      fyne.ThemeColorName = "launcherContent"
 	ColorNameHeader       fyne.ThemeColorName = "launcherHeader"
 	ColorNameDetailHeader fyne.ThemeColorName = "launcherDetailHeader"
+	ColorNameTransparent  fyne.ThemeColorName = "launcherTransparent"
 )
 
 // ThemePreset represents a user accent color selection
@@ -112,6 +113,8 @@ func (p *LauncherTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVarian
 	}
 
 	switch name {
+	case ColorNameTransparent:
+		return color.Transparent
 	case theme.ColorNameForegroundOnPrimary:
 		return onColour(accent)
 	case theme.ColorNameHyperlink:

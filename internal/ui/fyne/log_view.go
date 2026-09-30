@@ -29,6 +29,10 @@ func (um *UIManager) showToast(message string) {
 
 	content := container.NewPadded(toast)
 	pop := widget.NewPopUp(content, um.Window.Canvas())
+	if um.toasts == nil {
+		um.toasts = map[fyne.CanvasObject]bool{}
+	}
+	um.toasts[pop] = true
 
 	// Position at bottom center, accounting for the popup's actual width.
 	size := um.Window.Content().Size()
@@ -38,6 +42,7 @@ func (um *UIManager) showToast(message string) {
 	go func() {
 		time.Sleep(3 * time.Second)
 		fyne.Do(func() {
+			delete(um.toasts, pop)
 			pop.Hide()
 		})
 	}()

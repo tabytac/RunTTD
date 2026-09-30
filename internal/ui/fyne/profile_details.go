@@ -15,29 +15,55 @@ import (
 
 // section is a profile-detail group: short pairs align in form, long values go
 // full-width in extra so wrapping can't clip (FormLayout sizes from the unwrapped value).
+// Values are plain labels rather than Selectable ones: a selectable label is a Tab
+// stop that swallows every key and can't be copied from the keyboard, so the
+// values worth copying get a Copy button instead.
 type section struct {
+	um    *UIManager
 	form  *fyne.Container
 	extra []fyne.CanvasObject
 	count int
 }
 
-func newSection() *section {
-	return &section{form: container.New(layout.NewFormLayout())}
+func (um *UIManager) newSection() *section {
+	return &section{um: um, form: container.New(layout.NewFormLayout())}
 }
 
 func (s *section) addField(label, value string, mono bool) {
 	if value == "" {
 		return
 	}
-	val := widget.NewLabel(value)
-	val.Wrapping = fyne.TextWrapOff
-	val.Selectable = true
+	s.form.Add(mutedLabel(label))
+	s.form.Add(s.value(value, mono))
+	s.count++
+}
+
+// addCopyField is addField with a Copy button, for values a player pastes elsewhere.
+func (s *section) addCopyField(label, value string) {
+	if value == "" {
+		return
+	}
+	s.form.Add(mutedLabel(label))
+	s.form.Add(container.NewBorder(nil, nil, nil, s.copyButton(value), s.value(value, false)))
+	s.count++
+}
+
+func (s *section) value(text string, mono bool) *widget.Label {
+	val := widget.NewLabel(text)
+	val.Truncation = fyne.TextTruncateEllipsis
 	if mono {
 		val.TextStyle = fyne.TextStyle{Monospace: true}
 	}
-	s.form.Add(mutedLabel(label))
-	s.form.Add(val)
-	s.count++
+	return val
+}
+
+func (s *section) copyButton(value string) *viewButton {
+	btn := s.um.newViewIconButton("", theme.ContentCopyIcon(), func() {
+		s.um.App.Clipboard().SetContent(value)
+		s.um.showToast("Copied to the clipboard")
+	})
+	btn.Importance = widget.LowImportance
+	return btn
 }
 
 func (s *section) addLongField(label, value string, mono bool) {
@@ -56,25 +82,23 @@ func (s *section) longField(label, value string, mono bool, importance widget.Im
 	}
 	val := widget.NewLabel(value)
 	val.Wrapping = fyne.TextWrapWord
-	val.Selectable = true
 	val.Importance = importance
 	if mono {
 		val.TextStyle = fyne.TextStyle{Monospace: true}
 	}
-	s.extra = append(s.extra, mutedLabel(label), val)
+	s.extra = append(s.extra, mutedLabel(label), container.NewBorder(nil, nil, nil, s.copyButton(value), val))
 	s.count++
 }
 
-// addReveal adds a masked value with an eye button that toggles plaintext.
+// addReveal adds a masked value with an eye button that toggles plaintext, and Copy.
 func (s *section) addReveal(label, value string) {
 	if value == "" {
 		return
 	}
 	val := widget.NewLabel("••••••••")
-	val.Selectable = true
 	shown := false
-	var btn *widget.Button
-	btn = widget.NewButtonWithIcon("", theme.VisibilityIcon(), func() {
+	var btn *viewButton
+	btn = s.um.newViewIconButton("", theme.VisibilityIcon(), func() {
 		shown = !shown
 		if shown {
 			val.SetText(value)
@@ -86,7 +110,7 @@ func (s *section) addReveal(label, value string) {
 	})
 	btn.Importance = widget.LowImportance
 	s.form.Add(mutedLabel(label))
-	s.form.Add(container.NewBorder(nil, nil, nil, btn, val))
+	s.form.Add(container.NewBorder(nil, nil, nil, container.NewHBox(s.copyButton(value), btn), val))
 	s.count++
 }
 
@@ -97,9 +121,8 @@ func (um *UIManager) addPathField(s *section, label, value string, isFile bool) 
 	}
 	val := widget.NewLabel(value)
 	val.Wrapping = fyne.TextWrapWord
-	val.Selectable = true
 	val.TextStyle = fyne.TextStyle{Monospace: true}
-	btn := widget.NewButtonWithIcon("", theme.FolderOpenIcon(), func() {
+	btn := um.newViewIconButton("", theme.FolderOpenIcon(), func() {
 		var err error
 		if isFile {
 			err = platform.RevealFileInFileManager(value)
@@ -112,7 +135,7 @@ func (um *UIManager) addPathField(s *section, label, value string, isFile bool) 
 		}
 	})
 	btn.Importance = widget.LowImportance
-	row := container.NewBorder(nil, nil, nil, btn, val)
+	row := container.NewBorder(nil, nil, nil, container.NewHBox(s.copyButton(value), btn), val)
 	s.extra = append(s.extra, mutedLabel(label), row)
 	s.count++
 }

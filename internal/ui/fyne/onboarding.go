@@ -119,7 +119,7 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 	um.Window.Canvas().SetOnTypedKey(func(ev *fyne.KeyEvent) {
 		// A dialog on top (the failed-save error) owns the keys: Enter must
 		// answer it, not re-run the save and stack a second dialog over it.
-		if top := um.Window.Canvas().Overlays().Top(); top != nil {
+		if top := um.activeOverlay(); top != nil {
 			switch ev.Name {
 			case fyne.KeyReturn, fyne.KeyEnter:
 				if um.confirmAction != nil {
@@ -225,6 +225,7 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 		autoCloseGroup,
 	)
 
+	um.initialFocus = parentDirEntry
 	onboardingScroll := container.NewVScroll(form)
 	return container.NewBorder(
 		nil,

@@ -217,6 +217,11 @@ func (um *UIManager) showLibraryView() {
 		scanGen++
 		gen := scanGen
 		summary.SetText("Scanning installed clients…")
+		// The rows are about to be replaced, and a focused one would keep answering
+		// Enter for a folder that may already be gone.
+		if f, ok := um.Window.Canvas().Focused().(fyne.CanvasObject); ok && containsObject(listBox, f) {
+			um.Window.Canvas().Unfocus()
+		}
 		listBox.Objects = nil
 		listBox.Refresh()
 		cfg := um.snapshotConfig()

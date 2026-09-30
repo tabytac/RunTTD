@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
@@ -22,16 +24,36 @@ func (um *UIManager) showErrorf(format string, a ...any) {
 	um.showErrorDialog(fmt.Errorf(format, a...))
 }
 
-// showErrorDialog shows err and arms Enter to dismiss it. Fyne's error dialog
-// leaves its button unfocused, so Enter would otherwise fall through to the
-// canvas and die, unlike every confirm in the app.
+// showErrorDialog shows err with its first letter capitalised, as Fyne's own
+// error dialog did.
 func (um *UIManager) showErrorDialog(err error) {
-	d := dialog.NewError(err, um.Window)
-	um.confirmAction = func() {
-		um.confirmAction = nil
-		d.Hide()
+	text := err.Error()
+	if r, size := utf8.DecodeRuneInString(text); r != utf8.RuneError {
+		text = string(unicode.ToUpper(r)) + text[size:]
 	}
+	um.showMessage("Error", theme.ErrorIcon(), text)
+}
+
+// showInfo shows an informational message with a single OK button.
+func (um *UIManager) showInfo(title, text string) {
+	um.showMessage(title, theme.InfoIcon(), text)
+}
+
+// showMessage is the one-button dialog behind showErrorDialog and showInfo. It
+// arms Enter to dismiss (the canvas answers Enter while nothing is focused), and
+// its button is a dialogButton so Tab-focusing it can't swallow Escape.
+func (um *UIManager) showMessage(title string, icon fyne.Resource, text string) {
+	label := widget.NewLabel(text)
+	label.Wrapping = fyne.TextWrapWord
+	var d *dialog.CustomDialog
+	dismiss := func() { d.Hide() }
+	okBtn := newDialogButton("OK", dismiss, dismiss)
+	content := container.NewBorder(nil, nil, container.NewVBox(widget.NewIcon(icon)), nil, label)
+	d = dialog.NewCustomWithoutButtons(title, content, um.Window)
+	d.SetButtons([]fyne.CanvasObject{okBtn})
 	d.SetOnClosed(func() { um.confirmAction = nil })
+	d.Resize(fyne.NewSize(confirmWidthFor(text), 0))
+	um.confirmAction = dismiss
 	d.Show()
 }
 
@@ -63,21 +85,73 @@ func confirmWidthFor(msg string) float32 {
 	}
 }
 
+// confirmDialog is a two-button confirm built on dialogButtons: Fyne's own
+// confirm buttons swallow Escape once Tab-focused, and ignore Enter.
+type confirmDialog struct {
+	*dialog.CustomDialog
+	confirmBtn *dialogButton
+}
+
+// SetConfirmImportance restyles the affirmative button, e.g. as a danger action.
+func (d *confirmDialog) SetConfirmImportance(i widget.Importance) {
+	d.confirmBtn.Importance = i
+	d.confirmBtn.Refresh()
+}
+
 // newConfirmDialog returns an unshown confirm with a centred, word-wrapping message.
 // The zero height leaves the height to the content, and a modal popup clamps both axes
-// to the canvas, so neither dimension can overflow a small window.
+// to the canvas, so neither dimension can overflow a small window. Hiding it without
+// an answer (Escape, or Hide from a caller) answers false, as Fyne's confirm did.
 // Callers must Show it: confirmAction is armed here, since Fyne offers no on-show hook.
-func (um *UIManager) newConfirmDialog(title, confirm, dismiss, msg string, callback func(bool)) *dialog.ConfirmDialog {
+func (um *UIManager) newConfirmDialog(title, confirm, dismiss, msg string, callback func(bool)) *confirmDialog {
 	msgLabel := widget.NewLabel(msg)
 	msgLabel.Alignment = fyne.TextAlignCenter
 	msgLabel.Wrapping = fyne.TextWrapWord
-	d := dialog.NewCustomConfirm(title, confirm, dismiss, msgLabel, func(ok bool) {
+
+	var d *dialog.CustomDialog
+	answered := false
+	respond := func(ok bool) {
+		if answered {
+			return
+		}
+		answered = true
 		um.confirmAction = nil
+		d.Hide()
 		callback(ok)
-	}, um.Window)
+	}
+	no := func() { respond(false) }
+	dismissBtn := newDialogButton(dismiss, no, no)
+	confirmBtn := newDialogButton(confirm, func() { respond(true) }, no)
+	confirmBtn.Importance = widget.HighImportance
+
+	d = dialog.NewCustomWithoutButtons(title, msgLabel, um.Window)
+	d.SetButtons([]fyne.CanvasObject{dismissBtn, confirmBtn})
+	d.SetOnClosed(no)
 	d.Resize(fyne.NewSize(confirmWidthFor(msg), 0))
-	um.confirmAction = d.Confirm
-	return d
+	um.confirmAction = func() { respond(true) }
+	return &confirmDialog{CustomDialog: d, confirmBtn: confirmBtn}
+}
+
+// containsObject reports whether target sits anywhere inside root, looking
+// through containers and ThemedBox content.
+func containsObject(root, target fyne.CanvasObject) bool {
+	if root == nil || target == nil {
+		return false
+	}
+	if root == target {
+		return true
+	}
+	switch o := root.(type) {
+	case *fyne.Container:
+		for _, child := range o.Objects {
+			if containsObject(child, target) {
+				return true
+			}
+		}
+	case *ThemedBox:
+		return containsObject(o.Content, target)
+	}
+	return false
 }
 
 // saveConfigOrWarn writes the config, dialoging on failure so a write error (a

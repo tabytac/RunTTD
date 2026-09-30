@@ -93,9 +93,10 @@ func (um *UIManager) showThemeCustomizer(pos fyne.Position) {
 		currentMode = "Dark"
 	}
 
+	var pop *widget.PopUp
 	modeSelect := NewSegmentedRadio([]string{"Light", "Dark"}, currentMode, func(s string) {
 		apply(strings.ToLower(s), um.Config.AccentPreset)
-	}, nil)
+	}, func() { pop.Hide() })
 
 	colorGrid := container.NewGridWithColumns(4)
 	colorButtons := make([]*canvas.Rectangle, len(ThemePresets))
@@ -144,5 +145,6 @@ func (um *UIManager) showThemeCustomizer(pos fyne.Position) {
 		colorGrid,
 	)
 
-	widget.NewPopUp(container.NewPadded(content), um.Window.Canvas()).ShowAtPosition(pos)
+	pop = widget.NewPopUp(container.NewPadded(content), um.Window.Canvas())
+	pop.ShowAtPosition(pos)
 }

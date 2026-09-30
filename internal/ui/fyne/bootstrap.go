@@ -63,6 +63,8 @@ type UIManager struct {
 	mainView              *mainView                               // the newest profile view; a launch outlives the view that began it, so it reports here rather than into captured widgets
 	viewKeys              func(*fyne.KeyEvent)                    // the profile view's bare-key handler, so a focused button can hand back what it did not use
 	launchPipeline        launchPipelineFunc                      // tests substitute the network-bound pipeline; nil means um.launchProfile
+	toasts                map[fyne.CanvasObject]bool              // toasts on screen; they are overlays, but must not own the keys
+	initialFocus          fyne.Focusable                          // focused once the first view is on screen
 }
 
 // snapshotConfig returns a copy for background goroutines to read: settings
@@ -217,6 +219,9 @@ func (um *UIManager) Show() {
 	} else {
 		um.armAutoLaunch()
 		um.Window.SetContent(um.makeMainView())
+	}
+	if um.initialFocus != nil {
+		um.Window.Canvas().Focus(um.initialFocus)
 	}
 	um.Window.ShowAndRun()
 }

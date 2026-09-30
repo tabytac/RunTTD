@@ -13,7 +13,6 @@ import (
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
-	fyneadvancedlist "github.com/dweymouth/fyne-advanced-list"
 
 	apppkg "runttd/internal/app"
 	"runttd/internal/domain"
@@ -44,7 +43,7 @@ type mainView struct {
 	undoGen     int // bumped per deletion; guards the stale banner auto-hide
 
 	detailsContainer *fyne.Container
-	profileList      *fyneadvancedlist.List
+	profileList      *profileList
 	launchPhase      *widget.Label
 	launchBar        *widget.ProgressBar
 	launchSpin       *widget.ProgressBarInfinite
@@ -189,6 +188,14 @@ func (mv *mainView) updateButtonStates() {
 func (mv *mainView) refreshDetails() {
 	um := mv.um
 	mv.updateButtonStates()
+
+	// A rebuild (e.g. an arrow key changing the selection) detaches every widget in
+	// the pane, but the canvas keeps focus on the old one, whose action would then
+	// fire for the previous profile.
+	cv := um.Window.Canvas()
+	if f, ok := cv.Focused().(fyne.CanvasObject); ok && containsObject(mv.detailsContainer, f) {
+		defer cv.Unfocus()
+	}
 	mv.detailsContainer.Objects = nil
 
 	if mv.selectedIdx < 0 || mv.selectedIdx >= len(um.Config.Profiles) {
@@ -224,7 +231,6 @@ func (mv *mainView) refreshDetails() {
 	if isStartup {
 		startupText = "Launches on startup"
 	}
-	oldStartup := mv.startupBtn
 	mv.startupBtn = um.newViewIconButton(startupText, startupIcon(isStartup), func() {
 		if isStartup {
 			um.setAutoLaunchProfile("")
@@ -268,11 +274,6 @@ func (mv *mainView) refreshDetails() {
 	)
 	mv.detailsContainer.Add(NewThemedBox(ColorNameDetailHeader, container.NewPadded(header)))
 	mv.refreshStatus()
-	// The toggle rebuilds the pane under the focused button; keep keyboard focus on
-	// its replacement so a second Space toggles back instead of hitting a detached widget.
-	if c := um.Window.Canvas(); oldStartup != nil && c.Focused() == oldStartup {
-		c.Focus(mv.startupBtn)
-	}
 
 	// Echo of the row's warning, from the async cache (setupIssueFor); no disk I/O on this path.
 	if issue := um.setupIssueFor(profile); issue != "" {
@@ -281,7 +282,7 @@ func (mv *mainView) refreshDetails() {
 		mv.detailsContainer.Add(container.NewHBox(newSetupWarning(), wl))
 	}
 
-	launch := newSection()
+	launch := um.newSection()
 	if profile.LaunchMode == "file" {
 		um.addPathField(launch, "Save File", profile.SavePath, true)
 	} else if profile.LaunchMode == "folder" {
@@ -293,7 +294,7 @@ func (mv *mainView) refreshDetails() {
 		launch.addField(label, value, false)
 	}
 	if profile.LaunchMode == "multiplayer" || profile.ServerIpPort != "" {
-		launch.addField("Server", profile.ServerIpPort, false)
+		launch.addCopyField("Server", profile.ServerIpPort)
 		launch.addField("Company Number", profile.ServerCompanyNumber, false)
 		launch.addReveal("Server Password", profile.ServerPassword)
 		effClient := apppkg.EffectiveClient(profile.Client, um.Config.DefaultClient)
@@ -303,7 +304,7 @@ func (mv *mainView) refreshDetails() {
 	}
 	launch.emit("Launch", mv.detailsContainer)
 
-	client := newSection()
+	client := um.newSection()
 	effective := apppkg.EffectiveClient(profile.Client, um.Config.DefaultClient)
 	client.addField("Client", clientDisplayName(effective), false)
 	if effective == "custom" {
@@ -313,7 +314,7 @@ func (mv *mainView) refreshDetails() {
 	}
 	client.emit("Client", mv.detailsContainer)
 
-	adv := newSection()
+	adv := um.newSection()
 	if profile.NoConfigSave {
 		adv.addField("No config save", "Enabled", false)
 	}
@@ -344,6 +345,63 @@ func (mv *mainView) refreshStatus() {
 		mv.statusMark.SetState(st.state)
 		mv.statusText.SetText(statusSentence(profile, st))
 	}
+}
+
+// applyReorder moves the profile at from to the drag destination to (see
+// reorderProfiles), persists, and keeps the same profile selected.
+func (mv *mainView) applyReorder(from, to int) {
+	um := mv.um
+	if from == to {
+		return
+	}
+	um.Config.Profiles = reorderProfiles(um.Config.Profiles, from, to)
+	um.saveConfigOrWarn()
+
+	// Re-resolve by name: the splice shifts mv.selectedIdx onto a different
+	// profile whenever the drag crosses it, even if the dragged row wasn't the selection.
+	mv.selectedIdx = indexOfProfileByName(um.Config.Profiles, um.SelectedProfileName)
+	mv.recomputeVisible()
+	mv.profileList.Refresh()
+	if d := mv.displayPos(mv.selectedIdx); d >= 0 {
+		mv.profileList.Select(widget.ListItemID(d))
+	} else {
+		mv.profileList.UnselectAll()
+	}
+	mv.refreshDetails()
+}
+
+// moveSelected is drag-to-reorder for the keyboard (Alt+Up/Down). Like dragging,
+// it is off while a search filter is active.
+func (mv *mainView) moveSelected(delta int) {
+	from := mv.selectedIdx
+	if from < 0 || strings.TrimSpace(mv.filterText) != "" {
+		return
+	}
+	to := from + delta
+	if to < 0 || to >= len(mv.um.Config.Profiles) {
+		return
+	}
+	if delta > 0 {
+		to++ // reorderProfiles inserts before the destination row
+	}
+	mv.applyReorder(from, to)
+}
+
+// stepSelection moves the selection up or down the visible rows.
+func (mv *mainView) stepSelection(delta int) {
+	if len(mv.visibleIdx) == 0 {
+		return
+	}
+	d := mv.displayPos(mv.selectedIdx)
+	switch {
+	case d < 0 && delta > 0:
+		d = 0
+	case d < 0:
+		d = len(mv.visibleIdx) - 1
+	default:
+		d = min(max(d+delta, 0), len(mv.visibleIdx)-1)
+	}
+	mv.profileList.Select(widget.ListItemID(d))
 }
 
 // newEmptyState stacks placeholder widgets down the middle of the list panel.
@@ -429,113 +487,104 @@ func newSetupWarning() fyne.CanvasObject {
 // row binding, drag-reorder, and selection callbacks.
 func (mv *mainView) buildProfileList() {
 	um := mv.um
-	mv.profileList = fyneadvancedlist.NewList(
-		func() int { return len(mv.visibleIdx) },
-		func() fyne.CanvasObject {
-			btn := newRightClickButton(nil, nil)
+	mv.profileList = &profileList{onKey: um.routeViewKey, onActivate: func() {
+		if mv.selectedIdx >= 0 {
+			mv.runSelected()
+		}
+	}}
+	mv.profileList.Length = func() int { return len(mv.visibleIdx) }
+	mv.profileList.CreateItem = func() fyne.CanvasObject {
+		btn := newRightClickButton(nil, nil)
+		btn.onKey = um.routeViewKey
 
-			badge := widget.NewLabel("")
-			badge.TextStyle = fyne.TextStyle{Monospace: true}
-			badge.Importance = widget.LowImportance
+		badge := widget.NewLabel("")
+		badge.TextStyle = fyne.TextStyle{Monospace: true}
+		badge.Importance = widget.LowImportance
 
-			nameLabel := widget.NewLabel("")
-			nameLabel.TextStyle = fyne.TextStyle{Bold: true}
-			nameLabel.Truncation = fyne.TextTruncateEllipsis
+		nameLabel := widget.NewLabel("")
+		nameLabel.TextStyle = fyne.TextStyle{Bold: true}
+		nameLabel.Truncation = fyne.TextTruncateEllipsis
 
-			versionLabel := widget.NewLabel("")
-			versionLabel.Importance = widget.LowImportance
-			versionLabel.SizeName = theme.SizeNameCaptionText
-			versionLabel.Truncation = fyne.TextTruncateEllipsis
+		versionLabel := widget.NewLabel("")
+		versionLabel.Importance = widget.LowImportance
+		versionLabel.SizeName = theme.SizeNameCaptionText
+		versionLabel.Truncation = fyne.TextTruncateEllipsis
 
-			pad := theme.Padding()
-			text := container.New(layout.NewCustomPaddedVBoxLayout(-pad/2), nameLabel, versionLabel)
-			warn := container.New(layout.NewCustomPaddedLayout(0, 0, 0, pad/2), newSetupWarning())
-			warn.Hide() // shown only on rows with a setup issue
-			marker := container.New(layout.NewCustomPaddedLayout(0, 0, 0, pad/2), newStartupMarker())
-			marker.Hide() // shown only on the startup row
-			dot := newStatusDot()
-			dotWrap := container.New(layout.NewCustomPaddedLayout(0, 0, 0, pad), dot)
-			right := container.NewHBox(warn, marker, dotWrap)
-			row := container.NewBorder(nil, nil, badge, right, text)
-			return container.NewStack(btn, container.New(layout.NewCustomPaddedLayout(0, 0, pad, pad), row))
-		},
-		func(i widget.ListItemID, o fyne.CanvasObject) {
-			stack := o.(*fyne.Container)
-			btn := stack.Objects[0].(*rightClickButton)
-			padding := stack.Objects[1].(*fyne.Container)
-			row := padding.Objects[0].(*fyne.Container)
-			text := row.Objects[0].(*fyne.Container)
-			badge := row.Objects[1].(*widget.Label)
-			right := row.Objects[2].(*fyne.Container) // the HBox
-			warn := right.Objects[0].(*fyne.Container)
-			marker := right.Objects[1].(*fyne.Container)
-			dot := right.Objects[2].(*fyne.Container).Objects[0].(*statusDot) // dotWrap -> dot
-			nameLabel := text.Objects[0].(*widget.Label)
-			versionLabel := text.Objects[1].(*widget.Label)
+		pad := theme.Padding()
+		text := container.New(layout.NewCustomPaddedVBoxLayout(-pad/2), nameLabel, versionLabel)
+		warn := container.New(layout.NewCustomPaddedLayout(0, 0, 0, pad/2), newSetupWarning())
+		warn.Hide() // shown only on rows with a setup issue
+		marker := container.New(layout.NewCustomPaddedLayout(0, 0, 0, pad/2), newStartupMarker())
+		marker.Hide() // shown only on the startup row
+		dot := newStatusDot()
+		dotWrap := container.New(layout.NewCustomPaddedLayout(0, 0, 0, pad), dot)
+		right := container.NewHBox(warn, marker, dotWrap)
+		row := container.NewBorder(nil, nil, badge, right, text)
+		return container.NewStack(btn, container.New(layout.NewCustomPaddedLayout(0, 0, pad, pad), row))
+	}
+	mv.profileList.UpdateItem = func(i widget.ListItemID, o fyne.CanvasObject) {
+		stack := o.(*fyne.Container)
+		btn := stack.Objects[0].(*rightClickButton)
+		padding := stack.Objects[1].(*fyne.Container)
+		row := padding.Objects[0].(*fyne.Container)
+		text := row.Objects[0].(*fyne.Container)
+		badge := row.Objects[1].(*widget.Label)
+		right := row.Objects[2].(*fyne.Container) // the HBox
+		warn := right.Objects[0].(*fyne.Container)
+		marker := right.Objects[1].(*fyne.Container)
+		dot := right.Objects[2].(*fyne.Container).Objects[0].(*statusDot) // dotWrap -> dot
+		nameLabel := text.Objects[0].(*widget.Label)
+		versionLabel := text.Objects[1].(*widget.Label)
 
-			if int(i) < len(mv.visibleIdx) {
-				real := mv.visibleIdx[i]
-				profile := um.Config.Profiles[real]
-				st := um.resolveProfileStatus(profile)
-				if real < 10 {
-					badge.SetText(strconv.Itoa((real + 1) % 10))
-				} else {
-					badge.SetText(" ")
+		if int(i) < len(mv.visibleIdx) {
+			real := mv.visibleIdx[i]
+			profile := um.Config.Profiles[real]
+			st := um.resolveProfileStatus(profile)
+			if real < 10 {
+				badge.SetText(strconv.Itoa((real + 1) % 10))
+			} else {
+				badge.SetText(" ")
+			}
+			nameLabel.SetText(profile.Name)
+			versionLabel.SetText(rowCaption(profile, st, um.Config.DefaultClient))
+			dot.SetState(st.state)
+			if um.setupIssueFor(profile) != "" {
+				warn.Show()
+			} else {
+				warn.Hide()
+			}
+			if profile.Name == um.Config.AutoLaunchProfile && um.Config.AutoLaunchProfile != "" {
+				marker.Show()
+			} else {
+				marker.Hide()
+			}
+			row.Refresh() // a recycled row keeps its old layout; the markers' visibility changes its right-hand width
+			idx := real
+			btn.OnTapped = func() {
+				mv.handleRowTap(idx)
+			}
+			btn.onSecondaryTapped = func() {
+				um.showProfileEditor(idx, false)
+			}
+			btn.onLaunch = func() {
+				if d := mv.displayPos(idx); d >= 0 {
+					mv.profileList.Select(widget.ListItemID(d))
 				}
-				nameLabel.SetText(profile.Name)
-				versionLabel.SetText(rowCaption(profile, st, um.Config.DefaultClient))
-				dot.SetState(st.state)
-				if um.setupIssueFor(profile) != "" {
-					warn.Show()
-				} else {
-					warn.Hide()
-				}
-				if profile.Name == um.Config.AutoLaunchProfile && um.Config.AutoLaunchProfile != "" {
-					marker.Show()
-				} else {
-					marker.Hide()
-				}
-				row.Refresh() // a recycled row keeps its old layout; the markers' visibility changes its right-hand width
-				idx := real
-				btn.OnTapped = func() {
-					mv.handleRowTap(idx)
-				}
-				btn.onSecondaryTapped = func() {
-					um.showProfileEditor(idx, false)
-				}
-				btn.onLaunch = func() {
-					if d := mv.displayPos(idx); d >= 0 {
-						mv.profileList.Select(widget.ListItemID(d))
-					}
-					mv.um.suppressAutoCloseOnce = false // a manual launch must clear a stale startup-suppression flag
-					mv.launchIndex(idx)
+				mv.um.suppressAutoCloseOnce = false // a manual launch must clear a stale startup-suppression flag
+				mv.launchIndex(idx)
+			}
+			btn.onSelect = func() {
+				if d := mv.displayPos(idx); d >= 0 {
+					mv.profileList.Select(widget.ListItemID(d))
 				}
 			}
-		},
-	)
+		}
+	}
+	mv.profileList.ExtendBaseWidget(mv.profileList)
 
 	mv.profileList.EnableDragging = true
 	mv.profileList.OnDragEnd = func(draggedFrom, draggedTo widget.ListItemID) {
-		from := int(draggedFrom)
-		to := int(draggedTo)
-
-		if from == to {
-			return
-		}
-
-		um.Config.Profiles = reorderProfiles(um.Config.Profiles, from, to)
-		um.saveConfigOrWarn()
-
-		// Re-resolve by name: the splice shifts mv.selectedIdx onto a different
-		// profile whenever the drag crosses it, even if the dragged row wasn't the selection.
-		mv.selectedIdx = indexOfProfileByName(um.Config.Profiles, um.SelectedProfileName)
-		mv.profileList.Refresh()
-		if d := mv.displayPos(mv.selectedIdx); d >= 0 {
-			mv.profileList.Select(widget.ListItemID(d))
-		} else {
-			mv.profileList.UnselectAll()
-		}
-		mv.refreshDetails()
+		mv.applyReorder(int(draggedFrom), int(draggedTo))
 	}
 	mv.profileList.OnSelected = func(id widget.ListItemID) {
 		if int(id) < len(mv.visibleIdx) {
@@ -725,7 +774,7 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 	}
 	mv.updateEmptyState()
 
-	dragHint := widget.NewLabel("Drag rows to reorder")
+	dragHint := widget.NewLabel("Drag rows or press Alt+Up/Down to reorder")
 	dragHint.Importance = widget.LowImportance
 	dragHint.Alignment = fyne.TextAlignCenter
 
@@ -828,7 +877,7 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 		// Fyne's confirm dialogs build plain buttons that ignore Enter and take no
 		// focus, so the default action has to be answered from here.
 		if event.Name == fyne.KeyReturn || event.Name == fyne.KeyEnter {
-			if um.confirmAction != nil && um.Window.Canvas().Overlays().Top() != nil {
+			if um.confirmAction != nil && um.activeOverlay() != nil {
 				um.confirmAction()
 				return
 			}
@@ -843,12 +892,25 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 			return
 		}
 
-		if um.Window.Content() != mainContent || um.Window.Canvas().Overlays().Top() != nil {
+		if um.Window.Content() != mainContent || um.activeOverlay() != nil {
 			return
 		}
 
 		if event.Name == fyne.KeyDelete {
 			mv.deleteSelected()
+			return
+		}
+
+		if event.Name == fyne.KeyUp || event.Name == fyne.KeyDown {
+			delta := 1
+			if event.Name == fyne.KeyUp {
+				delta = -1
+			}
+			if altHeld() {
+				mv.moveSelected(delta)
+			} else {
+				mv.stepSelection(delta)
+			}
 			return
 		}
 
@@ -876,7 +938,7 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 	// stay silent, matching Fyne's own built-in shortcuts (e.g. Ctrl+Z inside an
 	// Entry only undoes text) rather than reaching here: expected, not a bug.
 	mainViewGuard := func() bool {
-		return um.Window.Content() == mainContent && um.Window.Canvas().Overlays().Top() == nil
+		return um.Window.Content() == mainContent && um.activeOverlay() == nil
 	}
 	um.Window.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyN, Modifier: fyne.KeyModifierShortcutDefault}, func(fyne.Shortcut) {
 		if mainViewGuard() {

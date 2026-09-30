@@ -4,13 +4,17 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/widget"
+	fyneadvancedlist "github.com/dweymouth/fyne-advanced-list"
 )
 
-// rightClickButton is a button that also handles right-clicks
+// rightClickButton is a profile row: a button that also handles right-clicks,
+// and hands the view back every key it does not use.
 type rightClickButton struct {
 	widget.Button
 	onSecondaryTapped func()
 	onLaunch          func()
+	onSelect          func()
+	onKey             func(*fyne.KeyEvent)
 }
 
 func newRightClickButton(tapped func(), secondaryTapped func()) *rightClickButton {
@@ -27,15 +31,50 @@ func (b *rightClickButton) TappedSecondary(_ *fyne.PointEvent) {
 	}
 }
 
-// TypedKey adds Enter/Return as "activate" alongside Button's own Space
-// handling: OnTapped's 450ms double-tap detection is for the mouse, where a
-// single tap is ambiguous between select and activate; a keyboard Enter isn't.
+// TypedKey makes Enter "launch" and Space "select". Space skips OnTapped, whose
+// 450ms double-tap detection is for the mouse: two quick Spaces must not launch.
 func (b *rightClickButton) TypedKey(ev *fyne.KeyEvent) {
-	if (ev.Name == fyne.KeyReturn || ev.Name == fyne.KeyEnter) && b.onLaunch != nil {
-		b.onLaunch()
-		return
+	switch ev.Name {
+	case fyne.KeyReturn, fyne.KeyEnter:
+		if b.onLaunch != nil {
+			b.onLaunch()
+		}
+	case fyne.KeySpace:
+		if b.onSelect != nil {
+			b.onSelect()
+		}
+	default:
+		if b.onKey != nil {
+			b.onKey(ev)
+		}
 	}
-	b.Button.TypedKey(ev)
+}
+
+// profileList is the profile view's list. The stock list uses only Space and the
+// arrows and drops every other key, so while it held focus Enter, Delete, F5,
+// Escape and the quick-launch digits all did nothing.
+type profileList struct {
+	fyneadvancedlist.List
+	onKey      func(*fyne.KeyEvent)
+	onActivate func()
+}
+
+func (l *profileList) TypedKey(ev *fyne.KeyEvent) {
+	switch ev.Name {
+	case fyne.KeyUp, fyne.KeyDown:
+		if altHeld() {
+			l.onKey(ev) // Alt+arrow reorders, which the view owns
+			return
+		}
+		l.List.TypedKey(ev)
+	case fyne.KeySpace:
+		l.List.TypedKey(ev)
+	case fyne.KeyReturn, fyne.KeyEnter:
+		l.List.TypedKey(&fyne.KeyEvent{Name: fyne.KeySpace}) // select the focused row first
+		l.onActivate()
+	default:
+		l.onKey(ev)
+	}
 }
 
 // viewButton is a Button for the profile view that hands back the keys it does

@@ -2,7 +2,17 @@ package fyne
 
 import (
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/driver/desktop"
 )
+
+// altHeld reports whether Alt is down. fyne.KeyEvent carries no modifiers, so
+// this asks the desktop driver, as the multiline entry's Tab handling does.
+func altHeld() bool {
+	if dd, ok := fyne.CurrentApp().Driver().(desktop.Driver); ok {
+		return dd.CurrentKeyModifiers()&fyne.KeyModifierAlt != 0
+	}
+	return false
+}
 
 // routeViewKey passes a key a focused widget declined on to the view's own
 // handler, which is otherwise only reachable when nothing has focus.
@@ -38,10 +48,22 @@ func (um *UIManager) escapeOverlayAction(top fyne.CanvasObject) func() {
 	}
 }
 
+// activeOverlay is the topmost overlay that owns the keys, or nil. Toasts are
+// skipped: a passing notification must not freeze the view's keys for 3s.
+func (um *UIManager) activeOverlay() fyne.CanvasObject {
+	list := um.Window.Canvas().Overlays().List()
+	for i := len(list) - 1; i >= 0; i-- {
+		if !um.toasts[list[i]] {
+			return list[i]
+		}
+	}
+	return nil
+}
+
 // escapeAction resolves Escape: an open overlay always wins over the active
 // full-screen view's Back action.
 func (um *UIManager) escapeAction() func() {
-	if action := um.escapeOverlayAction(um.Window.Canvas().Overlays().Top()); action != nil {
+	if action := um.escapeOverlayAction(um.activeOverlay()); action != nil {
 		return action
 	}
 	return um.viewEscape
@@ -59,7 +81,7 @@ func (um *UIManager) runViewEscape() {
 // F5 handler or a focused library button. An open overlay suppresses it, matching
 // the guard on the main view's other accelerators.
 func (um *UIManager) runLibraryRescan() {
-	if um.libraryRescan != nil && um.Window.Canvas().Overlays().Top() == nil {
+	if um.libraryRescan != nil && um.activeOverlay() == nil {
 		um.libraryRescan()
 	}
 }

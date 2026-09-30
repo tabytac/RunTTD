@@ -12,7 +12,6 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
@@ -436,7 +435,6 @@ func (um *UIManager) showSettingsView() {
 	)
 	// Scroll as the Border center so its 32px MinSize can't balloon the modal.
 	filesBody := container.NewBorder(nil, nil, nil, nil, container.NewVScroll(filesContent))
-	filesTab := container.NewTabItemWithIcon("Files & Storage", theme.FolderIcon(), filesBody)
 
 	// Launching: the new-profile default plus everything that happens at startup.
 	launchingContent := container.NewVBox(
@@ -453,9 +451,6 @@ func (um *UIManager) showSettingsView() {
 		verboseGroup,
 	)
 	launchingBody := container.NewBorder(nil, nil, nil, nil, container.NewVScroll(launchingContent))
-	launchingTab := container.NewTabItemWithIcon("Launching", theme.ConfirmIcon(), launchingBody)
-
-	appearanceTab := container.NewTabItemWithIcon("Appearance", theme.ColorPaletteIcon(), um.buildAppearanceTab())
 
 	mirrorBanner := widget.NewLabel("Expert overrides. A value that isn't a valid https:// address is reset to the official default. Leave blank to use the default.")
 	mirrorBanner.Wrapping = fyne.TextWrapWord
@@ -475,10 +470,13 @@ func (um *UIManager) showSettingsView() {
 			osTypeSelect),
 	)
 	networkBody := container.NewBorder(nil, nil, nil, nil, container.NewVScroll(networkContent))
-	networkTab := container.NewTabItemWithIcon("Network & System", theme.SettingsIcon(), networkBody)
 
-	tabs := container.NewAppTabs(filesTab, launchingTab, appearanceTab, networkTab)
-	tabs.SetTabLocation(container.TabLocationTop)
+	tabs := newDialogTabs([]dialogTab{
+		{"Files & Storage", theme.FolderIcon(), filesBody},
+		{"Launching", theme.MediaPlayIcon(), launchingBody},
+		{"Appearance", theme.ColorPaletteIcon(), um.buildAppearanceTab()},
+		{"Network & System", theme.ComputerIcon(), networkBody},
+	}, onEscape)
 
 	var settingsDialog *widget.PopUp
 	var refreshDirty func() // assigned below once the dialog exists; captured early by resetBtn
@@ -547,10 +545,9 @@ func (um *UIManager) showSettingsView() {
 		}
 
 		if um.Config.SubfolderPerClient != prevSubfolderPerClient {
-			dialog.ShowInformation(
+			um.showInfo(
 				"Install location changed",
 				"The launcher will now look for clients in the new location and may re-download them. Existing downloads are left in place; move or delete them manually if you no longer need them.",
-				um.Window,
 			)
 		}
 
@@ -564,8 +561,8 @@ func (um *UIManager) showSettingsView() {
 			vanillaMirrorEntry.SetText(um.Config.VanillaMirror)
 			nightlyMirrorEntry.SetText(um.Config.NightlyMirror)
 			jgrppApiUrlEntry.SetText(um.Config.JgrppApiUrl)
-			dialog.ShowInformation("Download sources reset",
-				"These weren't valid https URLs and were restored to their official defaults:\n  - "+strings.Join(reset, "\n  - "), um.Window)
+			um.showInfo("Download sources reset",
+				"These weren't valid https URLs and were restored to their official defaults:\n  - "+strings.Join(reset, "\n  - "))
 		}
 	}
 	commitSave = saveSettings
