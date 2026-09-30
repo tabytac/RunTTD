@@ -399,29 +399,30 @@ func (mv *mainView) duplicateSelected() {
 	mv.updateEmptyState()
 }
 
-// A drawn SVG, not a "▶" label: Windows renders that glyph via the emoji font.
+// Drawn SVGs, not "▶"/"⚠" labels: Windows renders those glyphs via the emoji font.
 var startupMarkerSVG = fyne.NewStaticResource("startup-marker.svg",
-	[]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path fill="#1E88E5" d="M1 0 L9 5 L1 10 Z"/></svg>`))
+	[]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M1 0 L9 5 L1 10 Z"/></svg>`))
 
-// newStartupMarker returns the blue ▶ flag shown on the auto-launch profile's row.
-func newStartupMarker() *canvas.Image {
-	img := canvas.NewImageFromResource(startupMarkerSVG)
-	img.FillMode = canvas.ImageFillContain
-	img.SetMinSize(fyne.NewSize(dotDiameter, dotDiameter))
-	return img
+// The exclamation mark is cut out by winding against the triangle, because theme
+// recolouring repaints every fill and would flood a separately filled mark.
+var setupWarningSVG = fyne.NewStaticResource("setup-warning.svg",
+	[]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M5 0 L10 10 L0 10 Z M4.35 3.4 L4.35 6.7 L5.65 6.7 L5.65 3.4 Z M4.35 7.8 L4.35 9.1 L5.65 9.1 L5.65 7.8 Z"/></svg>`))
+
+// markerIcon sizes a themed icon to the status mark, since widget.Icon's own
+// minimum is the much larger inline icon size.
+func markerIcon(res fyne.Resource) fyne.CanvasObject {
+	return container.NewCenter(container.NewGridWrap(fyne.NewSize(dotDiameter, dotDiameter), widget.NewIcon(res)))
 }
 
-// Amber triangle with an exclamation cutout; drawn, not a "⚠" glyph (emoji font fallback).
-var setupWarningSVG = fyne.NewStaticResource("setup-warning.svg",
-	[]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path fill="#E6A700" d="M5 0 L10 10 L0 10 Z"/><rect x="4.35" y="3.4" width="1.3" height="3.3" fill="#20242C"/><rect x="4.35" y="7.8" width="1.3" height="1.3" fill="#20242C"/></svg>`))
+// newStartupMarker returns the accent-coloured flag shown on the auto-launch profile's row.
+func newStartupMarker() fyne.CanvasObject {
+	return markerIcon(theme.NewPrimaryThemedResource(startupMarkerSVG))
+}
 
-// newSetupWarning returns the ⚠ flag shown on rows whose launch would silently
-// miss the profile's configured intent (see app.ProfileSetupIssue).
-func newSetupWarning() *canvas.Image {
-	img := canvas.NewImageFromResource(setupWarningSVG)
-	img.FillMode = canvas.ImageFillContain
-	img.SetMinSize(fyne.NewSize(dotDiameter, dotDiameter))
-	return img
+// newSetupWarning returns the warning flag shown on rows whose launch would
+// silently miss the profile's configured intent (see app.ProfileSetupIssue).
+func newSetupWarning() fyne.CanvasObject {
+	return markerIcon(theme.NewWarningThemedResource(setupWarningSVG))
 }
 
 // buildProfileList creates the profile list widget and wires its row template,
@@ -494,6 +495,7 @@ func (mv *mainView) buildProfileList() {
 				} else {
 					marker.Hide()
 				}
+				row.Refresh() // a recycled row keeps its old layout; the markers' visibility changes its right-hand width
 				idx := real
 				btn.OnTapped = func() {
 					mv.handleRowTap(idx)

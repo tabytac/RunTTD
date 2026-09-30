@@ -19,7 +19,7 @@ import (
 )
 
 // DotState is the resolved status of a profile's installed/upstream state,
-// rendered as a coloured dot on the profile row.
+// rendered as a status mark on the profile row.
 type DotState int
 
 const (
@@ -29,25 +29,24 @@ const (
 	DotOrange                 // installed but a newer version is available
 )
 
-// dotFill is a state's fill per theme. Green and amber wash out on the near-white
-// light row background, so light mode darkens them to clear the 3:1 contrast bar
-// (#2F8A2F, #B36B00); red and grey read fine on both, so dark == light there.
+// dotFill is a state's colour per theme. Green and amber wash out on the
+// near-white light rows, so light mode darkens them to clear 3:1.
 type dotFill struct{ dark, light color.Color }
 
-// dotFills is the source of truth for dot colours. To retune a dot, edit here.
+// dotFills is the source of truth for status colours. Not-installed has no entry:
+// it is drawn as a download arrow in the muted text colour, since it is a normal
+// state and red read as an error.
 var dotFills = map[DotState]dotFill{
-	DotGreen:  {dark: libGreen, light: color.NRGBA{R: 47, G: 138, B: 47, A: 255}},  // #2F8A2F
-	DotOrange: {dark: libAmber, light: color.NRGBA{R: 179, G: 107, B: 0, A: 255}},  // #B36B00
-	DotRed:    {dark: dotRed, light: dotRed},
+	DotGreen:  {dark: libGreen, light: color.NRGBA{R: 47, G: 138, B: 47, A: 255}}, // #2F8A2F
+	DotOrange: {dark: libAmber, light: color.NRGBA{R: 179, G: 107, B: 0, A: 255}}, // #B36B00
 	DotGrey:   {dark: libGrey, light: libGrey},
 }
 
-// dotColor returns a DotState's fill for the active theme. Unknown states (none
-// today) fall back to grey.
+// dotColor returns a DotState's colour for the active theme.
 func dotColor(s DotState, light bool) color.Color {
 	f, ok := dotFills[s]
 	if !ok {
-		return libGrey
+		return theme.Color(theme.ColorNamePlaceHolder)
 	}
 	if light {
 		return f.light
@@ -79,8 +78,8 @@ const (
 type dotInput struct {
 	clientKnown bool
 
-	isCustom        bool
-	customPathKnown bool
+	isCustom         bool
+	customPathKnown  bool
 	customPathExists bool
 
 	isLatest             bool
@@ -134,9 +133,8 @@ func dotState(in dotInput) DotState {
 
 const dotDiameter = 10
 
-// statusDot is a small filled circle whose colour encodes the profile's status.
-// Fills are picked per theme (dotColor) so each clears the contrast bar on its
-// own; no outline ring.
+// statusDot is the profile status mark. Each state has its own shape as well as
+// colour (filled dot, ring, download arrow, small dot), so it reads without colour.
 type statusDot struct {
 	widget.BaseWidget
 	state DotState
@@ -148,7 +146,7 @@ func newStatusDot() *statusDot {
 	return d
 }
 
-// SetState recolours the dot in place.
+// SetState redraws the mark in place.
 func (d *statusDot) SetState(s DotState) {
 	if s == d.state {
 		return
@@ -158,22 +156,47 @@ func (d *statusDot) SetState(s DotState) {
 }
 
 func (d *statusDot) CreateRenderer() fyne.WidgetRenderer {
-	circle := canvas.NewCircle(dotColor(d.state, isLightTheme()))
-	return &statusDotRenderer{dot: d, circle: circle}
+	r := &statusDotRenderer{dot: d, circle: canvas.NewCircle(color.Transparent)}
+	for i := range r.arrow {
+		r.arrow[i] = canvas.NewLine(color.Transparent)
+		r.arrow[i].StrokeWidth = 1.5
+	}
+	r.Refresh()
+	return r
 }
 
 type statusDotRenderer struct {
 	dot    *statusDot
 	circle *canvas.Circle
+	arrow  [4]*canvas.Line // shaft, two head strokes, base
+	size   fyne.Size
 }
 
 func (r *statusDotRenderer) Layout(size fyne.Size) {
-	// Center a fixed-diameter circle within whatever space we are given.
+	r.size = size
 	d := float32(dotDiameter)
-	x := (size.Width - d) / 2
-	y := (size.Height - d) / 2
-	r.circle.Move(fyne.NewPos(x, y))
-	r.circle.Resize(fyne.NewSize(d, d))
+	x, y := (size.Width-d)/2, (size.Height-d)/2
+	switch r.dot.state {
+	case DotGrey:
+		const small = 6
+		r.circle.Move(fyne.NewPos(x+(d-small)/2, y+(d-small)/2))
+		r.circle.Resize(fyne.NewSize(small, small))
+	case DotOrange:
+		// Inset by half the stroke so the ring's outer edge matches the filled dot.
+		r.circle.Move(fyne.NewPos(x+1, y+1))
+		r.circle.Resize(fyne.NewSize(d-2, d-2))
+	default:
+		r.circle.Move(fyne.NewPos(x, y))
+		r.circle.Resize(fyne.NewSize(d, d))
+	}
+	at := func(l *canvas.Line, x1, y1, x2, y2 float32) {
+		l.Position1 = fyne.NewPos(x+x1, y+y1)
+		l.Position2 = fyne.NewPos(x+x2, y+y2)
+	}
+	at(r.arrow[0], 5, 0.5, 5, 7)
+	at(r.arrow[1], 2, 4, 5, 7)
+	at(r.arrow[2], 8, 4, 5, 7)
+	at(r.arrow[3], 1, 9.5, 9, 9.5)
 }
 
 func (r *statusDotRenderer) MinSize() fyne.Size {
@@ -181,12 +204,27 @@ func (r *statusDotRenderer) MinSize() fyne.Size {
 }
 
 func (r *statusDotRenderer) Refresh() {
-	r.circle.FillColor = dotColor(r.dot.state, isLightTheme())
+	state := r.dot.state
+	c := dotColor(state, isLightTheme())
+	r.circle.FillColor, r.circle.StrokeColor, r.circle.StrokeWidth = c, color.Transparent, 0
+	if state == DotOrange {
+		r.circle.FillColor, r.circle.StrokeColor, r.circle.StrokeWidth = color.Transparent, c, 2
+	}
+	arrow := state == DotRed
+	for _, l := range r.arrow {
+		l.StrokeColor = c
+		l.Hidden = !arrow
+	}
+	r.circle.Hidden = arrow
+	r.Layout(r.size)
 	r.circle.Refresh()
+	for _, l := range r.arrow {
+		l.Refresh()
+	}
 }
 
 func (r *statusDotRenderer) Objects() []fyne.CanvasObject {
-	return []fyne.CanvasObject{r.circle}
+	return []fyne.CanvasObject{r.circle, r.arrow[0], r.arrow[1], r.arrow[2], r.arrow[3]}
 }
 
 func (r *statusDotRenderer) Destroy() {}

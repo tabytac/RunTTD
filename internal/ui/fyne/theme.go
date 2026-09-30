@@ -3,6 +3,7 @@ package fyne
 import (
 	"fmt"
 	"image/color"
+	"math"
 	"strconv"
 	"strings"
 
@@ -27,16 +28,47 @@ type ThemePreset struct {
 	DarkHex  string
 }
 
-// ThemePresets defines the 8 hand-tuned launcher accent color options
+// ThemePresets defines the 8 launcher accent options. Each value is tuned by
+// relative luminance so the accent both carries button text at 4.5:1 and reads
+// at 3:1 as a colour on the panels; Orange and Gold go bright in dark mode and
+// take dark button text. Green and Gold stay clear of the status green and amber.
 var ThemePresets = []ThemePreset{
-	{"Green", "#2D912D", "#3D993D"},
-	{"Orange", "#E67300", "#FF8000"},
-	{"Red", "#B71C1C", "#D32F2F"},
-	{"Blue", "#1565C0", "#1976D2"},
-	{"Purple", "#6A1B9A", "#7B1FA2"},
-	{"Teal", "#00695C", "#00796B"},
-	{"Gold", "#F9A825", "#E6A700"},
-	{"Slate", "#37474F", "#455A64"},
+	{"Green", "#037C4D", "#038754"},
+	{"Orange", "#AB540A", "#F67C13"},
+	{"Red", "#CA312E", "#D63E38"},
+	{"Blue", "#206BC7", "#2B75D2"},
+	{"Purple", "#964CB5", "#A156C0"},
+	{"Teal", "#057974", "#06847F"},
+	{"Gold", "#7F6B06", "#D1B324"},
+	{"Slate", "#586F7D", "#627987"},
+}
+
+var (
+	inkOnColour = color.NRGBA{R: 23, G: 23, B: 24, A: 255}   // #171718, dark text for light fills
+	errorLight  = color.NRGBA{R: 198, G: 40, B: 40, A: 255}  // #C62828
+	errorDark   = color.NRGBA{R: 255, G: 107, B: 99, A: 255} // #FF6B63
+	warnLight   = color.NRGBA{R: 143, G: 85, B: 0, A: 255}   // #8F5500, amber dark enough for text on light panels
+)
+
+// relativeLuminance is the WCAG luminance of c, for picking text over a fill.
+func relativeLuminance(c color.Color) float64 {
+	r, g, b, _ := c.RGBA()
+	ch := func(v uint32) float64 {
+		f := float64(v) / 0xffff
+		if f <= 0.04045 {
+			return f / 12.92
+		}
+		return math.Pow((f+0.055)/1.055, 2.4)
+	}
+	return 0.2126*ch(r) + 0.7152*ch(g) + 0.0722*ch(b)
+}
+
+// onColour returns white or near-black, whichever reads better on fill.
+func onColour(fill color.Color) color.Color {
+	if 1.05/(relativeLuminance(fill)+0.05) >= 4.5 {
+		return color.White
+	}
+	return inkOnColour
 }
 
 // LauncherTheme implements Fyne's custom system theming contract
@@ -79,6 +111,21 @@ func (p *LauncherTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVarian
 		accent = p.AccentDark
 	}
 
+	switch name {
+	case theme.ColorNameForegroundOnPrimary:
+		return onColour(accent)
+	case theme.ColorNameHyperlink:
+		return accent
+	case theme.ColorNameFocus:
+		// Fyne marks a focused button only by this tint, so it must be strong
+		// enough to find at a glance; its default is a fixed 16% blue.
+		return withAlpha(accent, 153)
+	case theme.ColorNameForegroundOnError:
+		return onColour(p.Color(theme.ColorNameError, variant))
+	case theme.ColorNameForegroundOnWarning:
+		return onColour(p.Color(theme.ColorNameWarning, variant))
+	}
+
 	if variant == theme.VariantDark {
 		switch name {
 		case theme.ColorNameBackground, theme.ColorNameOverlayBackground:
@@ -95,10 +142,9 @@ func (p *LauncherTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVarian
 			return color.NRGBA{R: 49, G: 53, B: 57, A: 255} // Dark Detail Header #313539 (lighter than content)
 		case theme.ColorNameForeground:
 			return color.NRGBA{R: 230, G: 232, B: 234, A: 255} // Dark text #E6E8EA
-		case theme.ColorNameDisabled:
-			return color.NRGBA{R: 140, G: 145, B: 150, A: 255} // Dark disabled #8C9196
-		case theme.ColorNamePlaceHolder:
-			return color.NRGBA{R: 140, G: 145, B: 150, A: 255} // Dark placeholder #8C9196
+		case theme.ColorNameDisabled, theme.ColorNamePlaceHolder:
+			// Low-importance labels (row captions, field names) use Disabled too, so it has to clear 4.5:1.
+			return color.NRGBA{R: 160, G: 165, B: 170, A: 255} // Dark muted #A0A5AA
 		case theme.ColorNameInputBorder:
 			return color.NRGBA{R: 71, G: 75, B: 79, A: 255} // Dark border #474B4F
 		case theme.ColorNameSeparator:
@@ -119,6 +165,8 @@ func (p *LauncherTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVarian
 			return accent
 		case theme.ColorNameWarning:
 			return libAmber // match the UNUSED library tag (#E6A700)
+		case theme.ColorNameError:
+			return errorDark
 		}
 	} else {
 		switch name {
@@ -136,10 +184,8 @@ func (p *LauncherTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVarian
 			return color.NRGBA{R: 236, G: 238, B: 240, A: 255} // Light Detail Header #ECEEF0 (darker than content)
 		case theme.ColorNameForeground:
 			return color.NRGBA{R: 36, G: 39, B: 42, A: 255} // Light text #24272A
-		case theme.ColorNameDisabled:
-			return color.NRGBA{R: 107, G: 112, B: 117, A: 255} // Light disabled #6B7075
-		case theme.ColorNamePlaceHolder:
-			return color.NRGBA{R: 107, G: 112, B: 117, A: 255} // Light placeholder #6B7075
+		case theme.ColorNameDisabled, theme.ColorNamePlaceHolder:
+			return color.NRGBA{R: 92, G: 97, B: 102, A: 255} // Light muted #5C6166
 		case theme.ColorNameInputBorder:
 			return color.NRGBA{R: 182, G: 188, B: 193, A: 255} // Light border #B6BCC1
 		case theme.ColorNameSeparator:
@@ -159,7 +205,9 @@ func (p *LauncherTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVarian
 		case theme.ColorNamePrimary:
 			return accent
 		case theme.ColorNameWarning:
-			return libAmber // match the UNUSED library tag (#E6A700)
+			return warnLight
+		case theme.ColorNameError:
+			return errorLight
 		}
 	}
 	return p.Theme.Color(name, variant)

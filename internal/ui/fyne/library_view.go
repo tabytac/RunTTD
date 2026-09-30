@@ -102,13 +102,14 @@ func humanSize(b int64) string {
 	return fmt.Sprintf("%.1f %cB", float64(b)/float64(div), "KMGTPE"[exp])
 }
 
-// statusColors for the row color-bar and chip. Green = in use, amber = unused.
+// Status colours shared by the library chips and the profile status marks.
+// Green = in use / ready, amber = unused / update; chips carry dark text, which
+// clears 4.5:1 on all three fills where white did not.
 var (
-	libGreen  = color.NRGBA{R: 61, G: 153, B: 61, A: 255}   // #3D993D
-	libAmber  = color.NRGBA{R: 230, G: 167, B: 0, A: 255}   // #E6A700
-	libGrey   = color.NRGBA{R: 120, G: 125, B: 130, A: 255} // neutral pill for "unrecognised"
-	libChipFg = color.NRGBA{R: 255, G: 255, B: 255, A: 255} // white text on colored pills
-	dotRed    = color.NRGBA{R: 229, G: 57, B: 53, A: 255}   // #E53935 status-dot "not installed"
+	libGreen    = color.NRGBA{R: 61, G: 153, B: 61, A: 255}   // #3D993D
+	libAmber    = color.NRGBA{R: 230, G: 167, B: 0, A: 255}   // #E6A700
+	libGrey     = color.NRGBA{R: 120, G: 125, B: 130, A: 255} // #787D82, the "checking" mark
+	libChipGrey = color.NRGBA{R: 154, G: 159, B: 164, A: 255} // #9A9FA4, the "unrecognised" pill
 )
 
 // statusChip returns a small rounded colored pill with bold fg text on fill.
@@ -319,21 +320,21 @@ func (um *UIManager) libraryRow(e domain.LibraryEntry, launch func(domain.Librar
 
 	var chipText string
 	var barColor color.Color = color.Transparent
-	var chipFill color.Color = libGrey
+	var chipFill color.Color = libChipGrey
+	light := isLightTheme()
 	switch {
 	case len(e.ReferencedBy) > 0:
 		chipText = "IN USE · " + strings.Join(e.ReferencedBy, ", ")
-		barColor = libGreen
+		barColor = dotColor(DotGreen, light)
 		chipFill = libGreen
 	case e.Client == "":
 		chipText = "UNRECOGNISED"
-		chipFill = libGrey
 	default:
 		chipText = "UNUSED"
-		barColor = libAmber
+		barColor = dotColor(DotOrange, light)
 		chipFill = libAmber
 	}
-	chip := statusChip(chipText, chipFill, libChipFg)
+	chip := statusChip(chipText, chipFill, inkOnColour)
 
 	// Title row: version, muted OS/arch label, then the status pill.
 	titleObjects := []fyne.CanvasObject{titleLabel}
