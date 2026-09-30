@@ -87,27 +87,45 @@ func (um *UIManager) setAutoLaunchProfile(name string) {
 	}
 }
 
+// themeModes are the theme control's options; "System" follows the OS setting.
+var themeModes = []string{"Light", "Dark", "System"}
+
+func themeModeLabel(variant string) string {
+	switch variant {
+	case "light":
+		return "Light"
+	case "system":
+		return "System"
+	default:
+		return "Dark"
+	}
+}
+
 // showThemeCustomizer presents the preset accent colour circular items and mode toggles
 func (um *UIManager) showThemeCustomizer(pos fyne.Position) {
 	apply := um.applyAppearance
 
-	var currentMode string
-	if um.Config.ThemeVariant == "light" {
-		currentMode = "Light"
-	} else {
-		currentMode = "Dark"
-	}
+	currentMode := themeModeLabel(um.Config.ThemeVariant)
 
 	var pop *widget.PopUp
-	modeSelect := NewSegmentedRadio([]string{"Light", "Dark"}, currentMode, func(s string) {
+	var updateButtons func()
+	modeSelect := NewSegmentedRadio(themeModes, currentMode, func(s string) {
 		apply(strings.ToLower(s), um.Config.AccentPreset)
+		updateButtons()
 	}, func() { pop.Hide() })
 
 	colorGrid := container.NewGridWithColumns(4)
 	colorButtons := make([]*canvas.Rectangle, len(ThemePresets))
 
-	updateButtons := func() {
+	// Fills are re-read on every update, so the swatches follow a Light/Dark switch.
+	updateButtons = func() {
+		light := isLightTheme()
 		for i, rect := range colorButtons {
+			hex := ThemePresets[i].DarkHex
+			if light {
+				hex = ThemePresets[i].LightHex
+			}
+			rect.FillColor, _ = ParseHexColor(hex)
 			if i == um.Config.AccentPreset {
 				rect.StrokeColor = theme.Color(theme.ColorNamePrimary)
 				rect.StrokeWidth = 3
@@ -119,15 +137,9 @@ func (um *UIManager) showThemeCustomizer(pos fyne.Position) {
 		}
 	}
 
-	for i, p := range ThemePresets {
+	for i := range ThemePresets {
 		idx := i
-		hex := p.DarkHex
-		if um.Config.ThemeVariant == "light" {
-			hex = p.LightHex
-		}
-		c, _ := ParseHexColor(hex)
-
-		rect := canvas.NewRectangle(c)
+		rect := canvas.NewRectangle(color.Transparent)
 		rect.SetMinSize(fyne.NewSize(36, 36))
 		rect.CornerRadius = 4
 		colorButtons[idx] = rect

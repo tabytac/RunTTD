@@ -140,15 +140,12 @@ func mirrorResetDiff(fields []mirrorField) []string {
 // widgets from showThemeCustomizer. Both routes call um.applyAppearance so they can't drift;
 // changes persist on click and are excluded from the dialog's dirty-state.
 func (um *UIManager) buildAppearanceTab() fyne.CanvasObject {
-	var currentMode string
-	if um.Config.ThemeVariant == "light" {
-		currentMode = "Light"
-	} else {
-		currentMode = "Dark"
-	}
+	currentMode := themeModeLabel(um.Config.ThemeVariant)
 
-	modeSelect := NewSegmentedRadio([]string{"Light", "Dark"}, currentMode, func(s string) {
+	var updateButtons func()
+	modeSelect := NewSegmentedRadio(themeModes, currentMode, func(s string) {
 		um.applyAppearance(strings.ToLower(s), um.Config.AccentPreset)
+		updateButtons()
 	}, func() {
 		// buildAppearanceTab has no local onEscape closure to give this button (it only
 		// ever runs inside showSettingsView's dialog), so it reads the global directly.
@@ -162,8 +159,15 @@ func (um *UIManager) buildAppearanceTab() fyne.CanvasObject {
 	colorGrid := container.NewGridWithColumns(4)
 	colorButtons := make([]*canvas.Rectangle, len(ThemePresets))
 
-	updateButtons := func() {
+	// Fills are re-read on every update, so the swatches follow a Light/Dark switch.
+	updateButtons = func() {
+		light := isLightTheme()
 		for i, rect := range colorButtons {
+			hex := ThemePresets[i].DarkHex
+			if light {
+				hex = ThemePresets[i].LightHex
+			}
+			rect.FillColor, _ = ParseHexColor(hex)
 			if i == um.Config.AccentPreset {
 				rect.StrokeColor = theme.Color(theme.ColorNamePrimary)
 				rect.StrokeWidth = 3
@@ -175,15 +179,9 @@ func (um *UIManager) buildAppearanceTab() fyne.CanvasObject {
 		}
 	}
 
-	for i, p := range ThemePresets {
+	for i := range ThemePresets {
 		idx := i
-		hex := p.DarkHex
-		if um.Config.ThemeVariant == "light" {
-			hex = p.LightHex
-		}
-		c, _ := ParseHexColor(hex)
-
-		rect := canvas.NewRectangle(c)
+		rect := canvas.NewRectangle(color.Transparent)
 		rect.SetMinSize(fyne.NewSize(36, 36))
 		rect.CornerRadius = 4
 		colorButtons[idx] = rect
@@ -207,7 +205,7 @@ func (um *UIManager) buildAppearanceTab() fyne.CanvasObject {
 
 	content := container.NewVBox(
 		NewSectionHeader("Appearance"),
-		NewLabeledField("Theme", "Light or dark colour scheme. Changes apply instantly.", modeSelect.Container),
+		NewLabeledField("Theme", "Light, dark, or follow your system setting. Changes apply instantly.", modeSelect.Container),
 		NewLabeledField("Accent Colour", "Used for highlights, buttons, and selections. Applies instantly.", colorGrid),
 	)
 	return container.NewBorder(nil, nil, nil, nil, container.NewVScroll(content))

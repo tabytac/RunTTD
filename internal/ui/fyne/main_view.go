@@ -40,7 +40,8 @@ type mainView struct {
 	// newest deletion is recoverable, so a second one supersedes any older offer.
 	undoProfile *domain.Profile
 	undoIdx     int
-	undoGen     int // bumped per deletion; guards the stale banner auto-hide
+	undoGen     int       // bumped per deletion; guards the stale banner auto-hide
+	lastDelete  time.Time // the last Delete press or tap, for deleteRepeatGap
 
 	detailsContainer *fyne.Container
 	profileList      *profileList
@@ -624,7 +625,7 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 		mv.visibleIdx[i] = i
 	}
 
-	selectionHint := widget.NewLabel("Press 1–9 (0 for 10th) to quick-launch · Enter or double-click to launch selected · Right-click to edit")
+	selectionHint := widget.NewLabel("Enter or double-click runs the selection · 1-9 launch directly · F1 for every shortcut")
 	selectionHint.Importance = widget.LowImportance
 	selectionHint.Alignment = fyne.TextAlignCenter
 	selectionHint.Wrapping = fyne.TextWrapWord
@@ -782,44 +783,10 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 	}
 	mv.updateEmptyState()
 
-	dragHint := widget.NewLabel("Drag rows or press Alt+Up/Down to reorder")
-	dragHint.Importance = widget.LowImportance
-	dragHint.Alignment = fyne.TextAlignCenter
-
-	legendItem := func(s DotState, label string) fyne.CanvasObject {
-		d := newStatusDot()
-		d.SetState(s)
-		txt := widget.NewLabel(label)
-		txt.Importance = widget.LowImportance
-		txt.SizeName = theme.SizeNameCaptionText
-		return container.New(layout.NewCustomPaddedHBoxLayout(0), d, txt) // no dot-to-label gap; the label's own padding spaces them
-	}
-	// Marker entries are glyphs, not status dots, so they get their own swatches.
-	glyphLegend := func(glyph fyne.CanvasObject, label string) fyne.CanvasObject {
-		txt := widget.NewLabel(label)
-		txt.Importance = widget.LowImportance
-		txt.SizeName = theme.SizeNameCaptionText
-		return container.New(layout.NewCustomPaddedHBoxLayout(0), glyph, txt)
-	}
-	// Content-sized columns packed tight and centered: small gaps, spare space at the ends, dots aligned per column.
-	legendCol := func(top, bottom fyne.CanvasObject) fyne.CanvasObject {
-		return container.New(layout.NewCustomPaddedVBoxLayout(-theme.Padding()), top, bottom)
-	}
-	legend := container.NewCenter(container.New(layout.NewCustomPaddedHBoxLayout(theme.Padding()*2),
-		legendCol(legendItem(DotGreen, "Ready"), legendItem(DotGrey, "Checking")),
-		legendCol(legendItem(DotOrange, "Update"), glyphLegend(newStartupMarker(), "Startup")),
-		legendCol(legendItem(DotRed, "Uninstalled"), glyphLegend(newSetupWarning(), "Invalid")),
-	))
-
-	// Separator marks the list/footer boundary; the top group is tightened so it lines up with the one above Run Selected.
-	footerTop := container.New(layout.NewCustomPaddedVBoxLayout(-theme.Padding()),
+	footer := container.NewVBox(
 		widget.NewSeparator(),
-		container.New(layout.NewCustomPaddedVBoxLayout(-theme.Padding()-2), dragHint, legend),
+		container.NewPadded(container.NewGridWithColumns(3, mv.seeLogsBtn, manageInstallsBtn, settingsBtn)),
 	)
-	footer := container.NewPadded(container.NewVBox(
-		footerTop,
-		container.NewGridWithColumns(3, mv.seeLogsBtn, manageInstallsBtn, settingsBtn),
-	))
 
 	listArea := container.NewStack(mv.profileList, mv.noResults, mv.firstRun)
 	top := container.NewVBox(headerBand, container.NewPadded(mv.searchEntry))
@@ -868,7 +835,16 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 
 	themeToggleBtn.Importance = widget.LowImportance
 
-	headerRight := container.NewHBox(themeToggleBtn)
+	var helpBtn *viewButton
+	showHelp := func() {
+		pos := fyne.CurrentApp().Driver().AbsolutePositionForObject(helpBtn)
+		pos.Y += helpBtn.Size().Height
+		um.showHelp(pos)
+	}
+	helpBtn = um.newViewIconButton("", theme.HelpIcon(), showHelp)
+	helpBtn.Importance = widget.LowImportance
+
+	headerRight := container.NewHBox(helpBtn, themeToggleBtn)
 	headerContent := container.NewBorder(nil, nil, nil, headerRight, titleBox)
 	header := NewThemedBox(ColorNameHeader, container.NewPadded(headerContent))
 
@@ -910,6 +886,10 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 
 		if event.Name == fyne.KeyDelete {
 			mv.deleteSelected()
+			return
+		}
+		if event.Name == fyne.KeyF1 {
+			showHelp()
 			return
 		}
 
@@ -972,6 +952,11 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 	um.Window.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyComma, Modifier: fyne.KeyModifierShortcutDefault}, func(fyne.Shortcut) {
 		if mainViewGuard() {
 			um.showSettingsView()
+		}
+	})
+	um.Window.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyZ, Modifier: fyne.KeyModifierShortcutDefault}, func(fyne.Shortcut) {
+		if mainViewGuard() && mv.undoProfile != nil {
+			mv.undoDelete()
 		}
 	})
 

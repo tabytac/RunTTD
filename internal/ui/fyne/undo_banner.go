@@ -11,33 +11,31 @@ import (
 	"runttd/internal/domain"
 )
 
-// deleteSelected confirms, then removes the selected profile, reselects a
-// neighbour, and offers an undo. Refuses to delete the last remaining profile;
-// updateButtonStates already disables Delete there, this is just the backstop.
+// deleteRepeatGap is how long after a Delete press or tap another one is ignored.
+// Holding the key auto-repeats and a double-click taps twice, but undo covers only
+// the newest deletion. It is longer than the usual key-repeat delay.
+const deleteRepeatGap = time.Second
+
+// deleteSelected removes the selected profile at once and offers an undo, which
+// is the safety net, so it no longer asks first. Refuses to delete the last
+// remaining profile; updateButtonStates already disables Delete there.
 func (mv *mainView) deleteSelected() {
 	um := mv.um
-	if mv.selectedIdx < 0 {
+	now := time.Now()
+	repeat := now.Sub(mv.lastDelete) < deleteRepeatGap
+	mv.lastDelete = now // an ignored repeat still counts, so a held key never deletes again
+	if repeat || mv.selectedIdx < 0 {
 		return
 	}
 	if len(um.Config.Profiles) <= 1 {
 		um.showError("cannot delete the last profile")
 		return
 	}
-	profileName := um.Config.Profiles[mv.selectedIdx].Name
-	confirmDlg := um.newConfirmDialog("Delete profile", "Delete", "Cancel",
-		fmt.Sprintf("Are you sure you want to delete profile %q?", profileName),
-		func(confirmed bool) {
-			if confirmed {
-				mv.performDelete()
-			}
-		},
-	)
-	confirmDlg.SetConfirmImportance(widget.DangerImportance)
-	confirmDlg.Show()
+	mv.performDelete()
 }
 
 // performDelete removes the selected profile, selects a neighbour, and arms the
-// undo offer. Split from the confirm callback so a test can drive the real path.
+// undo offer.
 func (mv *mainView) performDelete() {
 	um := mv.um
 	deleted, deletedIdx := um.Config.Profiles[mv.selectedIdx], mv.selectedIdx
@@ -65,7 +63,7 @@ func (mv *mainView) performDelete() {
 }
 
 func (mv *mainView) showUndoBanner(deleted domain.Profile) {
-	mv.undoLabel.SetText(fmt.Sprintf("Deleted %q", deleted.Name))
+	mv.undoLabel.SetText(fmt.Sprintf("Deleted %q · Ctrl+Z to undo", deleted.Name))
 	mv.undoBand.Show()
 	mv.undoBand.Refresh()
 
