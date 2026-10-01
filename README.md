@@ -28,12 +28,13 @@ See [Known Issues](#known-issues) for compatibility details.
 - **Profile system.** Set up separate profiles for different saves, servers, or JGRPP versions and switch between them.
 - **Auto-download.** If the chosen client/version isn't installed locally, the launcher downloads it. Vanilla builds come from the OpenTTD CDN, JGRPP builds from GitHub releases.
 - **Version pinning.** Lock a profile to a specific version like `0.72.2`, or use `latest` to always grab the newest release.
-- **Status indicator.** A coloured dot on each profile shows at a glance whether it's ready, has an update available, or isn't installed yet. `latest` and nightly profiles check for a newer version in the background.
+- **Status indicator.** Each profile shows at a glance whether it's ready, has an update available, or isn't installed yet, and which version it will actually run. Every state has its own mark shape as well as colour, and the Run button says what it will do ("Run", "Update & run", "Download & run"). `latest` and nightly profiles check for a newer version in the background.
 - **Custom builds.** Run your own OpenTTD build by pointing a profile at its executable folder instead of a downloaded release.
 - **Auto-launch on startup.** Mark one profile to launch automatically when RunTTD opens. The launcher stays open even if auto-close is on.
 - **Quick launch.** Press `1`-`9` (or `0` for the 10th) to launch that profile instantly.
+- **Keyboard control.** Everything works from the keyboard, including the editor and Settings tabs and reordering profiles with `Alt`+`Up`/`Down`. Press `F1` (or the `?` in the header) for the full list.
 - **Update notifications.** Checks for new releases on startup and links you to the download.
-- **Custom themes.** 8 colour presets, plus a Light/Dark toggle.
+- **Custom themes.** 8 colour presets, with Light, Dark, or follow-your-system modes.
 - **Multiplayer quick-join.** Store the server address, passwords, and company info per profile, and the game opens straight to that server.
 - **Save path loading.** Point a profile at a save folder and the launcher loads the most recent `.sav` file in it.
 - **Installed-clients library.** See every downloaded version, its size on disk, and total space used; remove versions you no longer need, including a one-click cleanup of versions no profile is using.
