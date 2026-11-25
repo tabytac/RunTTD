@@ -1,0 +1,84 @@
+name: Screenshots
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'internal/**'
+      - 'cmd/**'
+      - 'go.mod'
+      - 'go.sum'
+      - '.github/workflows/screenshots.yml'
+      - '!docs/screenshots/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: screenshots-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  regenerate:
+    name: Regenerate README screenshots
+    runs-on: ubuntu-latest
+    if: github.ref_type == 'branch'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          # The branch tip, not the pushed commit, so a queued run can't commit stale PNGs.
+          ref: ${{ github.ref }}
+
+      - name: Setup Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: 'go.mod'
+          cache: true
+
+      - name: Resolve GOCACHE path
+        id: gocache
+        shell: bash
+        run: echo "dir=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Go build cache
+        uses: actions/cache@v5
+        with:
+          path: ${{ steps.gocache.outputs.dir }}
+          key: gobuild-${{ runner.os }}-screenshots-${{ hashFiles('go.sum') }}
+          restore-keys: |
+            gobuild-${{ runner.os }}-screenshots-
+            gobuild-${{ runner.os }}-
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc libgl1-mesa-dev xorg-dev
+
+      - name: Vet
+        run: go vet -tags screenshots ./...
+
+      - name: Generate screenshots
+        env:
+          LANG: en_GB.UTF-8 # Fyne localises its built-in strings
+        run: go run -tags screenshots ./cmd/screenshots docs/screenshots
+
+      - name: Commit and push changed screenshots
+        shell: bash
+        run: |
+          if [ -z "$(git status --porcelain docs/screenshots)" ]; then
+            echo "Screenshots unchanged."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- 'docs/screenshots/*.png'
+          git commit -m "Docs: regenerate README screenshots"
+          # GITHUB_TOKEN pushes don't trigger workflows, so this can't loop.
+          if ! git push origin "HEAD:$GITHUB_REF_NAME"; then
+            git pull --rebase origin "$GITHUB_REF_NAME"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi
