@@ -158,7 +158,7 @@ func (um *UIManager) showLogView(profileIdx int) {
 
 	clearBtn := newDialogButton("Clear logs", func() {
 		confirmDlg := um.newConfirmDialog("Clear logs?", "Clear", "Cancel",
-			"Remove all messages from this view? Any saved log file is left untouched.",
+			"Remove all messages from this view? Any log file on disk stays as it is.",
 			func(ok bool) {
 				if !ok {
 					return
@@ -236,7 +236,7 @@ func (um *UIManager) showLogView(profileIdx int) {
 			// The launch already in flight keeps running; um.launchCancel still
 			// targets it, so Cancel works from here even though this view's own
 			// status/progress aren't wired to that goroutine.
-			um.showToast("A launch is already in progress")
+			um.showToast("A launch is already running")
 		}
 		um.launchCancelBtn = cancelBtn
 		cancelBtn.Show()

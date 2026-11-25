@@ -287,9 +287,9 @@ func (mv *mainView) refreshDetails() {
 
 	launch := um.newSection()
 	if profile.LaunchMode == "file" {
-		um.addPathField(launch, "Save File", profile.SavePath, true)
+		um.addPathField(launch, "Save file", profile.SavePath, true)
 	} else if profile.LaunchMode == "folder" {
-		um.addPathField(launch, "Save Folder", profile.SavePath, false)
+		um.addPathField(launch, "Save folder", profile.SavePath, false)
 		label, value := filterDisplay(profile.AutoLatestFilter)
 		if profile.SaveSearchSubfolders {
 			value += " (including subfolders)"
@@ -298,11 +298,11 @@ func (mv *mainView) refreshDetails() {
 	}
 	if profile.LaunchMode == "multiplayer" || profile.ServerIpPort != "" {
 		launch.addCopyField("Server", profile.ServerIpPort)
-		launch.addField("Company Number", profile.ServerCompanyNumber, false)
-		launch.addReveal("Server Password", profile.ServerPassword)
+		launch.addField("Company number", profile.ServerCompanyNumber, false)
+		launch.addReveal("Server password", profile.ServerPassword)
 		effClient := apppkg.EffectiveClient(profile.Client, um.Config.DefaultClient)
 		if apppkg.ClientSupportsCompanyPassword(effClient) {
-			launch.addReveal("Company Password", profile.ServerCompanyPassword)
+			launch.addReveal("Company password", profile.ServerCompanyPassword)
 		}
 	}
 	launch.emit("Launch", mv.detailsContainer)
@@ -311,7 +311,7 @@ func (mv *mainView) refreshDetails() {
 	effective := apppkg.EffectiveClient(profile.Client, um.Config.DefaultClient)
 	client.addField("Client", clientDisplayName(effective), false)
 	if effective == "custom" {
-		um.addPathField(client, "Executable Folder", strings.TrimSpace(profile.CustomExecutablePath), false)
+		um.addPathField(client, "Executable folder", strings.TrimSpace(profile.CustomExecutablePath), false)
 	} else {
 		client.addField("Version", displayVersion(effective, profile.Version), false)
 	}
@@ -321,7 +321,7 @@ func (mv *mainView) refreshDetails() {
 	if profile.NoConfigSave {
 		adv.addField("No config save", "Enabled", false)
 	}
-	adv.addField("NewGRF Loading", newGRFDesc(profile.NewGRFScanMode), false)
+	adv.addField("NewGRF loading", newGRFDesc(profile.NewGRFScanMode), false)
 	um.addPathField(adv, "Config", profile.ConfigFilePath, true)
 	if profile.ExtraArgsDisabled {
 		adv.addMutedLongField("Arguments (disabled)", profile.ExtraArgs, true)

@@ -110,7 +110,7 @@ func statusSentence(p domain.Profile, st profileStatus) string {
 		}
 		return "Ready: " + build + " " + st.installed + " is installed"
 	case DotOrange:
-		return "Update available: " + build + " " + displayTag(st.client, st.upstream) + " is out (" + st.installed + " installed)"
+		return "Update available: " + build + " " + displayTag(st.client, st.upstream) + " is out, " + st.installed + " is installed"
 	case DotRed:
 		if st.client == "custom" {
 			return "The custom executable folder was not found"

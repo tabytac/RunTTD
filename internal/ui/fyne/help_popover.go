@@ -35,7 +35,7 @@ func (um *UIManager) showHelp(pos fyne.Position) {
 		key("Enter"), widget.NewLabel("Run the selected profile"),
 		key("Up, Down"), widget.NewLabel("Select a profile"),
 		key("Alt+Up/Down"), widget.NewLabel("Move the selected profile"),
-		key("Delete"), widget.NewLabel("Delete it (Ctrl+Z undoes)"),
+		key("Delete"), widget.NewLabel("Delete it. Ctrl+Z restores it"),
 		key("Ctrl+N"), widget.NewLabel("New profile"),
 		key("Ctrl+D"), widget.NewLabel("Duplicate profile"),
 		key("Ctrl+F"), widget.NewLabel("Search profiles"),
@@ -49,7 +49,7 @@ func (um *UIManager) showHelp(pos fyne.Position) {
 			container.NewVBox(NewSectionHeader("Profile status"), status),
 			container.NewVBox(NewSectionHeader("Keyboard"), keys),
 		),
-		mutedLabel("Right-click a profile to edit it; drag rows to reorder."),
+		mutedLabel("Right-click a profile to edit it. Drag rows to reorder them."),
 	)
 	c := um.Window.Canvas()
 	pop := widget.NewPopUp(container.NewPadded(content), c)

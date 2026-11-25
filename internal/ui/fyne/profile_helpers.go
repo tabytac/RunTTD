@@ -109,7 +109,7 @@ func intentParts(p domain.Profile) (verb, target string) {
 	case "multiplayer":
 		return "Launch and join the server at", valueOrDefault(p.ServerIpPort, "Server")
 	default:
-		return "Launch straight into the Main Menu", ""
+		return "Launch straight into the main menu", ""
 	}
 }
 
@@ -141,7 +141,7 @@ func newGRFDesc(mode string) string {
 	case "Q":
 		return "Skip NewGRF loading at startup"
 	case "QQ":
-		return "Disable all NewGRF scanning/loading (session-wide)"
+		return "Disable all NewGRF scanning and loading for the session"
 	default:
 		return ""
 	}

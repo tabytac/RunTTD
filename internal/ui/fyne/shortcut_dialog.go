@@ -35,7 +35,7 @@ func (um *UIManager) showShortcutDialog(profile domain.Profile) {
 	titleEntry.SetPlaceHolder("Shortcut name")
 
 	hint := NewSectionDescription(fmt.Sprintf(
-		"Creates a shortcut next to RunTTD that launches %q with no launcher window.", profile.Name))
+		"Creates a shortcut next to RunTTD that launches %q without opening the RunTTD window.", profile.Name))
 
 	create = func() {
 		path, err := apppkg.GenerateProfileShortcut(profile, titleEntry.Text)

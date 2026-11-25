@@ -58,7 +58,7 @@ func (um *UIManager) startLaunch(idx int, onStatus func(string), onProgress plat
 				// it is also the point past which cancelling stops being offered.
 				if total > 0 && done >= total {
 					fyne.Do(func() {
-						emit("Extracting (this can take a moment for large installs)")
+						emit("Extracting, which can take a moment for large installs")
 						um.hideLaunchCancel()
 					})
 				}

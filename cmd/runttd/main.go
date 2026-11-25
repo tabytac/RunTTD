@@ -71,16 +71,16 @@ only started run that also writes to stderr is the game-ended-without-a-code
 case above, which is why that one shares code 1.
 
 RunTTD is a windowed program, so an interactive prompt does not wait for it and
-bare output can tangle with the prompt. Pipe for clean text, for example
+bare output can mix with the prompt. Pipe for clean text, for example
 "RunTTD --help | more", and read an exit code through something that waits:
 
   cmd         start /wait RunTTD.exe --headless --wait -p "My Profile"
   PowerShell  (Start-Process .\RunTTD.exe -Wait -PassThru -ArgumentList
                 '--headless --wait -p "My Profile"').ExitCode
 
-Give PowerShell the arguments as one string rather than a list: a list is
-rejoined without quoting, so a profile name with a space in it arrives as two
-arguments and the second is rejected.
+Give PowerShell the arguments as one string, not a list. PowerShell rejoins a
+list without quoting, so a profile name with a space in it arrives as two
+arguments and RunTTD rejects the second.
 `
 
 // cliOptions is the parsed command line.

@@ -33,7 +33,7 @@ func ProfileSetupIssue(p domain.Profile, docsBasePath string) string {
 		if info, err := os.Stat(cfg); err != nil {
 			return "Config file override not found"
 		} else if info.IsDir() {
-			return "Config override is a folder, not a file"
+			return "Config file override is a folder, not a file"
 		}
 	}
 	return ""

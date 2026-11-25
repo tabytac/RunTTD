@@ -33,7 +33,7 @@ func (um *UIManager) browseSavePath(docsBase, startPath, title string, directory
 		selected, err = zenity.SelectFile(
 			zenity.Title(title),
 			zenity.FileFilters{
-				{Name: "OpenTTD Saves/Scenarios", Patterns: []string{"*.sav", "*.scn"}},
+				{Name: "OpenTTD saves and scenarios", Patterns: []string{"*.sav", "*.scn"}},
 			},
 			zenity.Filename(startPath),
 		)
@@ -66,9 +66,9 @@ func (um *UIManager) browseConfigPath(docsBase, startPath string) (string, error
 	defer runtime.UnlockOSThread()
 
 	selected, err := zenity.SelectFile(
-		zenity.Title("Select OpenTTD Config File"),
+		zenity.Title("Select an OpenTTD config file"),
 		zenity.FileFilters{
-			{Name: "OpenTTD Config", Patterns: []string{"*.cfg"}},
+			{Name: "OpenTTD config", Patterns: []string{"*.cfg"}},
 		},
 		zenity.Filename(startPath),
 	)
@@ -112,7 +112,7 @@ func (um *UIManager) browseDirectory(entry *widget.Entry, title, logLabel string
 			zenity.Title(title),
 			zenity.Filename(startText),
 		)
-		um.Logger.Append(fmt.Sprintf("Picker closed (%s). Err: %v", logLabel, err))
+		um.Logger.Append(fmt.Sprintf("The %s picker closed. Error: %v", logLabel, err))
 		if errors.Is(err, zenity.ErrCanceled) {
 			return // a cancel is not an error; stay silent
 		}

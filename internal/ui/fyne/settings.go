@@ -206,7 +206,7 @@ func (um *UIManager) buildAppearanceTab() fyne.CanvasObject {
 	content := container.NewVBox(
 		NewSectionHeader("Appearance"),
 		NewLabeledField("Theme", "Light, dark, or follow your system setting. Changes apply instantly.", modeSelect.Container),
-		NewLabeledField("Accent Colour", "Used for highlights, buttons, and selections. Applies instantly.", colorGrid),
+		NewLabeledField("Accent colour", "Colours highlights, buttons and selections. Changes apply instantly.", colorGrid),
 	)
 	return container.NewBorder(nil, nil, nil, nil, container.NewVScroll(content))
 }
@@ -249,7 +249,7 @@ func (um *UIManager) showSettingsView() {
 
 	parentDirEntry := newDialogEntry(onEscape, onEnter)
 	parentDirEntry.SetText(um.Config.ParentDir)
-	parentDirEntry.SetPlaceHolder("Folder where game files / executables will be automatically installed")
+	parentDirEntry.SetPlaceHolder("Folder where RunTTD installs game clients")
 	parentDirEntry.Validator = func(s string) error {
 		if strings.TrimSpace(s) == "" {
 			return errors.New("required")
@@ -262,12 +262,12 @@ func (um *UIManager) showSettingsView() {
 	var parentDirBtn *dialogButton
 	parentDirBtn = newDialogButton("Browse…", func() {
 		parentDirBtn.Disable()
-		um.browseDirectory(&parentDirEntry.Entry, "Select Parent Directory", "Parent Directory (Settings)", parentDirBtn.Enable)
+		um.browseDirectory(&parentDirEntry.Entry, "Select the parent folder", "Settings parent folder", parentDirBtn.Enable)
 	}, onEscape)
 
 	docsBasePathEntry := newDialogEntry(onEscape, onEnter)
 	docsBasePathEntry.SetText(um.Config.DocsBasePath)
-	docsBasePathEntry.SetPlaceHolder("Folder where your saves and configuration (openttd.cfg) are stored")
+	docsBasePathEntry.SetPlaceHolder("Folder that holds your saves and openttd.cfg")
 	docsBasePathEntry.Validator = func(s string) error {
 		if strings.TrimSpace(s) == "" {
 			return errors.New("required")
@@ -285,7 +285,7 @@ func (um *UIManager) showSettingsView() {
 	var docsBasePathBtn *dialogButton
 	docsBasePathBtn = newDialogButton("Browse…", func() {
 		docsBasePathBtn.Disable()
-		um.browseDirectory(&docsBasePathEntry.Entry, "Select Docs Base Path", "Docs Base Path (Settings)", docsBasePathBtn.Enable)
+		um.browseDirectory(&docsBasePathEntry.Entry, "Select the documents folder", "Settings documents folder", docsBasePathBtn.Enable)
 	}, onEscape)
 
 	// Debounced: os.Stat runs 300ms after typing pauses, off the UI thread, since
@@ -370,20 +370,20 @@ func (um *UIManager) showSettingsView() {
 	}
 
 	autoCloseCheck, autoCloseGroup := NewLabeledCheckWithDescription(
-		"Auto-close launcher when OpenTTD starts",
-		"Hides the launcher once the game opens.",
+		"Auto-close RunTTD when OpenTTD starts",
+		"Hides RunTTD once the game opens.",
 		um.Config.AutoCloseOnStart, onEscape, onEnter,
 	)
 
 	autoOpenLogCheck, autoOpenLogGroup := NewLabeledCheckWithDescription(
-		"Auto-open log panel when game starts",
-		"Opens the log panel so you can watch download/start progress.",
+		"Auto-open the log view when a launch starts",
+		"Opens the log view so you can watch the download and start-up progress.",
 		um.Config.AutoOpenLog, onEscape, onEnter,
 	)
 
 	verboseCheck, verboseGroup := NewLabeledCheckWithDescription(
-		"Verbose logging (show all messages)",
-		"Includes debug-level messages in the log panel. Useful for troubleshooting.",
+		"Verbose logging",
+		"Shows every message in the log view, including debug messages. Useful for troubleshooting.",
 		um.Config.Verbose, onEscape, onEnter,
 	)
 
@@ -393,8 +393,8 @@ func (um *UIManager) showSettingsView() {
 
 	subfolderCheck, subfolderGroup := NewLabeledCheckWithDescription(
 		"Organise downloaded clients into per-client subfolders",
-		"Keeps each client's downloaded files in a separate folder, instead of all sharing the parent folder. "+
-			"If you change this later, anything already downloaded gets fetched again.",
+		"Keeps each client's downloads in its own folder instead of sharing the parent folder. "+
+			"If you change this later, RunTTD downloads existing clients again.",
 		um.Config.SubfolderPerClient, onEscape, onEnter,
 	)
 
@@ -422,12 +422,12 @@ func (um *UIManager) showSettingsView() {
 
 	// Files & Storage: the install/save anchors plus the subfolder layout switch.
 	filesContent := container.NewVBox(
-		NewSectionHeader("Installation Paths"),
-		NewLabeledField("Parent Directory (required)",
-			"RunTTD downloads, installs, and removes game clients here.",
+		NewSectionHeader("Folders"),
+		NewLabeledField("Parent folder (required)",
+			"RunTTD downloads, installs and removes game clients here.",
 			container.NewBorder(nil, nil, nil, parentDirBtn, parentDirEntry)),
-		NewLabeledField("Docs Base Path (required)",
-			"Where your saves and configuration (openttd.cfg) live. RunTTD reads from here but never modifies your files.",
+		NewLabeledField("Documents folder (required)",
+			"Where your saves and openttd.cfg live. RunTTD reads from here but never changes your files.",
 			container.NewBorder(nil, nil, nil, container.NewHBox(validationIcon, validationLabel, docsBasePathBtn), docsBasePathEntry)),
 		subfolderGroup,
 	)
@@ -436,13 +436,13 @@ func (um *UIManager) showSettingsView() {
 
 	// Launching: the new-profile default plus everything that happens at startup.
 	launchingContent := container.NewVBox(
-		NewSectionHeader("Profile Defaults"),
-		NewLabeledField("Default Client (new profiles)",
-			"The client new profiles use by default. Change it per profile.",
+		NewSectionHeader("Profile defaults"),
+		NewLabeledField("Default client for new profiles",
+			"The client new profiles use by default. You can change it per profile.",
 			defaultClientSelect),
-		NewSectionHeader("Launch Behaviour"),
+		NewSectionHeader("Launch behaviour"),
 		NewLabeledField("Auto-launch profile on startup",
-			"Launches the chosen profile when RunTTD opens. The launcher stays open for this one startup launch even if auto-close is on.",
+			"Launches the chosen profile when RunTTD opens. RunTTD stays open after this startup launch, even if auto-close is on.",
 			autoLaunchSelect),
 		autoCloseGroup,
 		autoOpenLogGroup,
@@ -450,30 +450,30 @@ func (um *UIManager) showSettingsView() {
 	)
 	launchingBody := container.NewBorder(nil, nil, nil, nil, container.NewVScroll(launchingContent))
 
-	mirrorBanner := widget.NewLabel("Expert overrides. A value that isn't a valid https:// address is reset to the official default. Leave blank to use the default.")
+	mirrorBanner := widget.NewLabel("Expert overrides. RunTTD resets any value that isn't a valid https:// address to the official default. Leave a field blank to use the default.")
 	mirrorBanner.Wrapping = fyne.TextWrapWord
 	mirrorBanner.Importance = widget.LowImportance
 
 	// Network & System: expert-only download overrides + the build target.
 	networkContent := container.NewVBox(
-		NewSectionHeader("Download Sources"),
+		NewSectionHeader("Download sources"),
 		mirrorBanner,
-		NewLabeledField("Vanilla Releases CDN base URL",
-			"Where vanilla releases, including betas and release candidates, are fetched from.", vanillaMirrorEntry),
-		NewLabeledField("Vanilla Nightly CDN base URL", "Where nightly builds are fetched from.", nightlyMirrorEntry),
-		NewLabeledField("JGRPP GitHub API URL", "Where JGR's Patchpack releases are looked up.", jgrppApiUrlEntry),
+		NewLabeledField("Vanilla releases CDN base URL",
+			"RunTTD downloads vanilla releases, including betas and release candidates, from here.", vanillaMirrorEntry),
+		NewLabeledField("Vanilla nightly CDN base URL", "RunTTD downloads nightly builds from here.", nightlyMirrorEntry),
+		NewLabeledField("JGRPP GitHub API URL", "RunTTD looks up JGR's Patchpack releases here.", jgrppApiUrlEntry),
 		NewSectionHeader("System"),
-		NewLabeledField("OS / Build Target",
-			"Auto-detect is recommended and makes a shared config work on any PC. Override only to fetch builds for a different system.",
+		NewLabeledField("Build target",
+			"Auto-detect is recommended and lets a shared config work on any PC. Override it only to download builds for a different system.",
 			osTypeSelect),
 	)
 	networkBody := container.NewBorder(nil, nil, nil, nil, container.NewVScroll(networkContent))
 
 	tabs := newDialogTabs([]dialogTab{
-		{"Files & Storage", theme.FolderIcon(), filesBody},
+		{"Files & storage", theme.FolderIcon(), filesBody},
 		{"Launching", theme.MediaPlayIcon(), launchingBody},
 		{"Appearance", theme.ColorPaletteIcon(), um.buildAppearanceTab()},
-		{"Network & System", theme.ComputerIcon(), networkBody},
+		{"Network & system", theme.ComputerIcon(), networkBody},
 	}, onEscape)
 
 	var settingsDialog *widget.PopUp
@@ -546,14 +546,14 @@ func (um *UIManager) showSettingsView() {
 		if um.Config.SubfolderPerClient != prevSubfolderPerClient {
 			um.showInfo(
 				"Install location changed",
-				"The launcher will now look for clients in the new location and may re-download them. Existing downloads are left in place; move or delete them manually if you no longer need them.",
+				"RunTTD now looks for clients in the new location and may download them again. It leaves existing downloads where they are, so move or delete them yourself if you no longer need them.",
 			)
 		}
 
 		// sanitizeURLs (in SaveConfig) silently resets invalid mirror URLs; surface that.
 		reset := mirrorResetDiff([]mirrorField{
-			{"Vanilla Releases CDN base URL", preVanilla, um.Config.VanillaMirror},
-			{"Vanilla Nightly CDN base URL", preNightly, um.Config.NightlyMirror},
+			{"Vanilla releases CDN base URL", preVanilla, um.Config.VanillaMirror},
+			{"Vanilla nightly CDN base URL", preNightly, um.Config.NightlyMirror},
 			{"JGRPP GitHub API URL", preJgrpp, um.Config.JgrppApiUrl},
 		})
 		if len(reset) > 0 {
@@ -561,7 +561,7 @@ func (um *UIManager) showSettingsView() {
 			nightlyMirrorEntry.SetText(um.Config.NightlyMirror)
 			jgrppApiUrlEntry.SetText(um.Config.JgrppApiUrl)
 			um.showInfo("Download sources reset",
-				"These weren't valid https URLs and were restored to their official defaults:\n  - "+strings.Join(reset, "\n  - "))
+				"RunTTD restored these to their official defaults because they weren't valid https URLs:\n  - "+strings.Join(reset, "\n  - "))
 		}
 	}
 	commitSave = saveSettings
@@ -576,10 +576,10 @@ func (um *UIManager) showSettingsView() {
 	updateState := func(string) {
 		switch {
 		case strings.TrimSpace(parentDirEntry.Text) == "":
-			statusLabel.SetText("Enter a Parent Directory to continue.")
+			statusLabel.SetText("Enter a parent folder to continue.")
 			saveBtn.Disable()
 		case strings.TrimSpace(docsBasePathEntry.Text) == "":
-			statusLabel.SetText("Enter a Docs Base Path to continue.")
+			statusLabel.SetText("Enter a documents folder to continue.")
 			saveBtn.Disable()
 		default:
 			statusLabel.SetText("")
@@ -594,7 +594,7 @@ func (um *UIManager) showSettingsView() {
 			return
 		}
 		um.newConfirmDialog("Discard changes?", "Discard", "Keep editing",
-			"You have unsaved changes. Theme and accent changes are kept (they apply immediately).",
+			"You have unsaved changes. Theme and accent changes stay, because they apply immediately.",
 			func(discard bool) {
 				if discard {
 					hideSettings()

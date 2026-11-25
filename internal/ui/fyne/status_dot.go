@@ -375,7 +375,7 @@ func (um *UIManager) startUpstreamFetch(client, track string) {
 		if tag == "" {
 			// Not LogVerbose: it reads um.Config.Verbose, which settings can write while this runs.
 			if verbose {
-				um.Logger.Append(fmt.Sprintf("Upstream version check failed for %s (%s); status unknown (offline?)", client, track))
+				um.Logger.Append(fmt.Sprintf("Upstream version check failed for %s on the %s track, so its status is unknown. RunTTD may be offline", client, track))
 			}
 			um.upstream.store(key, "", failedUpstream)
 		} else {

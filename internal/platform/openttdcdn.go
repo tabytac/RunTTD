@@ -355,7 +355,7 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 				return false // authoritative manifest: short-circuit, do not guess
 			}
 			if aliasIdx > 0 {
-				logf("No %s build for %s; using %s (runs via emulation on this platform).",
+				logf("No %s build for %s, so using %s, which runs through emulation on this platform.",
 					osType, version, platformAliases[aliasIdx])
 			}
 			matchedTag := canonicalOSTag(platformAliases[aliasIdx])
@@ -382,7 +382,7 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 				return false // authoritative manifest: short-circuit, do not guess
 			}
 			if aliasIdx > 0 {
-				logf("No %s build for %s; using %s (runs via emulation on this platform).",
+				logf("No %s build for %s, so using %s, which runs through emulation on this platform.",
 					osType, version, platformAliases[aliasIdx])
 			}
 			matchedTag := canonicalOSTag(platformAliases[aliasIdx])

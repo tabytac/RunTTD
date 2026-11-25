@@ -11,7 +11,7 @@ func versionTrackHintText(clientID string) string {
 			"\"latest (Testing)\" also includes betas and release candidates."
 	case "jgrpp":
 		return "\"latest\" installs the newest stable release.\n" +
-			"To play a pre-release, manually pick the version."
+			"To play a pre-release, pick its version yourself."
 	default:
 		return ""
 	}

@@ -53,10 +53,10 @@ func sanitiseShortcutName(name string) string {
 // implementation only handles its own file format.
 func validateShortcutSpec(destDir string, spec ShortcutSpec) (string, error) {
 	if strings.TrimSpace(spec.ExePath) == "" {
-		return "", fmt.Errorf("no launcher executable to point the shortcut at")
+		return "", fmt.Errorf("no RunTTD executable to point the shortcut at")
 	}
 	if _, err := os.Stat(spec.ExePath); err != nil {
-		return "", fmt.Errorf("launcher executable %s is not readable: %w", spec.ExePath, err)
+		return "", fmt.Errorf("RunTTD executable %s is not readable: %w", spec.ExePath, err)
 	}
 	if strings.TrimSpace(destDir) == "" {
 		return "", fmt.Errorf("no folder to write the shortcut into")

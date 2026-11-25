@@ -104,7 +104,7 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 		folder := strings.TrimSpace(profile.CustomExecutablePath)
 		if folder == "" {
 			deps.status("Failed: custom executable folder is not set")
-			deps.Observer.LogImportant("Custom client selected but no executable folder is configured.")
+			deps.Observer.LogImportant("The custom client has no executable folder set.")
 			deps.failed()
 			return LaunchProfileError
 		}
@@ -115,7 +115,7 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 			return LaunchProfileError
 		}
 		deps.Observer.LogVerbose(fmt.Sprintf("Using custom executable folder: %s", folder))
-		deps.status("Starting OpenTTD from custom folder")
+		deps.status("Starting OpenTTD from the custom folder")
 		return deps.execute(context.Background(), folder, profile, client)
 	}
 
@@ -123,8 +123,8 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 	latestTrack := LatestTrack(client, requested)
 
 	if isLatestRequest {
-		deps.status(fmt.Sprintf("Resolving latest %s version (%s)", client, latestTrack))
-		deps.Observer.LogImportant(fmt.Sprintf("Resolving latest %s version (%s)", client, latestTrack))
+		deps.status(fmt.Sprintf("Resolving the latest %s version on the %s track", client, latestTrack))
+		deps.Observer.LogImportant(fmt.Sprintf("Resolving the latest %s version on the %s track", client, latestTrack))
 		version = platform.CheckForNewVersionForClientTrack(ctx, client, deps.Config, latestTrack, deps.Logger)
 		if errors.Is(ctx.Err(), context.Canceled) {
 			// A cancel here must abort the whole launch, not fall back to
@@ -140,19 +140,19 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 			// The remote lookup failed or returned nothing, typically because the
 			// download server is unreachable (offline). Skip the update check and
 			// fall back to launching the newest install already on disk.
-			deps.Observer.LogImportant("Could not reach the download server to check for a newer version; falling back to the latest local install.")
-			deps.status("Update check unavailable (offline?), using latest local install")
+			deps.Observer.LogImportant("Could not reach the download server to check for a newer version. Using the latest local install instead.")
+			deps.status("Update check unavailable, possibly offline. Using the latest local install")
 			// Highest-version install on this track (matches the online launch target
 			// and the status dot); NOT newest-by-mod-time, which a re-downloaded older build wins.
 			versionFolder := HighestInstalledFolderInRoot(deps.Config, client, latestTrack)
 			if versionFolder == "" {
-				deps.status("Failed: offline and no local install found for client")
-				deps.Observer.LogImportant("No local install found for client, and the download server could not be reached.")
+				deps.status("Failed: offline, and no local install of this client")
+				deps.Observer.LogImportant("No local install of this client was found, and the download server could not be reached.")
 				deps.failed()
 				return LaunchVersionError
 			}
 			deps.Observer.LogVerbose(fmt.Sprintf("Using latest local version folder: %s", versionFolder))
-			deps.status("Starting OpenTTD from latest local install")
+			deps.status("Starting OpenTTD from the latest local install")
 			return deps.execute(context.Background(), versionFolder, profile, client)
 		}
 	}
@@ -161,16 +161,16 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 		deps.Observer.LogImportant(fmt.Sprintf("Using requested %s version %s", client, version))
 	}
 
-	deps.status("Looking for local version folder")
+	deps.status("Looking for the local version folder")
 	versionFolder := platform.FindVersionFolderClient(platform.ClientDownloadDir(deps.Config, client), version, client, deps.Config)
 	if versionFolder == "" {
 		deps.status("Version not found locally, downloading")
-		deps.Observer.LogImportant(fmt.Sprintf("Version %s not found locally. Attempting to download for client %s.", version, client))
+		deps.Observer.LogImportant(fmt.Sprintf("Version %s is not installed. Downloading it for %s.", version, client))
 		// Block until the caller confirms before downloading a pre-1.2.0 vanilla build (no bundled graphics).
 		if (client == "vanilla" || client == "vanilla-nightly") && platform.VanillaNeedsBaseSetWarning(version) {
 			if !deps.confirm(veryOldVersionWarning(version)) {
 				deps.Observer.LogImportant(fmt.Sprintf("Cancelled: %s needs manual setup before it can run.", version))
-				deps.status("Cancelled (version needs manual setup)")
+				deps.status("Cancelled: the version needs manual setup")
 				deps.failed()
 				return LaunchCancelled
 			}
@@ -194,7 +194,7 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 		versionFolder = platform.FindVersionFolderClient(platform.ClientDownloadDir(deps.Config, client), version, client, deps.Config)
 		if versionFolder == "" {
 			deps.status("Failed: downloaded version folder could not be located")
-			deps.Observer.LogImportant("Failed to locate downloaded version.")
+			deps.Observer.LogImportant("Could not find the downloaded version folder.")
 			deps.failed()
 			return LaunchVersionError
 		}
@@ -236,5 +236,5 @@ func LaunchInstalledFolder(folder, client string, deps LaunchDeps) LaunchResult 
 func veryOldVersionWarning(version string) string {
 	return fmt.Sprintf("OpenTTD %s needs manual setup before it will run through RunTTD. "+
 		"Versions before 1.2.0 don't include free graphics, so you'll need original "+
-		"Transport Tycoon Deluxe data files to play. Some old releases also predate builds for many systems.", version)
+		"Transport Tycoon Deluxe data files to play. Some old releases also lack builds for many systems.", version)
 }

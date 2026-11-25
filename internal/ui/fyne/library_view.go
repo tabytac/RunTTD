@@ -405,7 +405,7 @@ func (um *UIManager) libraryRow(e domain.LibraryEntry, launch func(domain.Librar
 func (um *UIManager) confirmDeleteOne(e domain.LibraryEntry, busy func(bool), afterChange func()) {
 	msg := fmt.Sprintf("Delete this folder?\n\n%s\n(%s)", e.Path, humanSize(e.SizeBytes))
 	if len(e.ReferencedBy) > 0 {
-		msg += "\n\nWarning: used by profile(s): " + strings.Join(e.ReferencedBy, ", ")
+		msg += "\n\nWarning: these profiles still use it: " + strings.Join(e.ReferencedBy, ", ")
 	}
 	confirmDlg := um.newConfirmDialog("Delete installed version", "Delete", "Cancel", msg, func(ok bool) {
 		if !ok {
@@ -418,7 +418,7 @@ func (um *UIManager) confirmDeleteOne(e domain.LibraryEntry, busy func(bool), af
 			fyne.Do(func() {
 				busy(false)
 				if err != nil {
-					um.showErrorf("could not delete installed version: %w", err)
+					um.showErrorf("could not delete the installed version: %w", err)
 				} else {
 					um.Logger.Append("Deleted installed version: " + e.Path)
 				}
@@ -484,7 +484,7 @@ func (um *UIManager) confirmCleanup(orphans []domain.LibraryEntry, busy func(boo
 	if len(orphans) > maxListed {
 		list += fmt.Sprintf("\n…and %d more", len(orphans)-maxListed)
 	}
-	msg := fmt.Sprintf("Remove %d unused version(s), freeing %s?%s", len(orphans), humanSize(total), list)
+	msg := fmt.Sprintf("Remove %d unused %s, freeing %s?%s", len(orphans), plural(len(orphans), "version"), humanSize(total), list)
 	confirmDlg := um.newConfirmDialog("Clean up unused versions", "Clean up", "Cancel", msg, func(ok bool) {
 		if !ok {
 			return
@@ -504,7 +504,7 @@ func (um *UIManager) confirmCleanup(orphans []domain.LibraryEntry, busy func(boo
 			fyne.Do(func() {
 				busy(false)
 				if failed > 0 {
-					um.showErrorf("%d folder(s) could not be removed; see logs", failed)
+					um.showErrorf("could not remove %d %s; see the logs for details", failed, plural(failed, "folder"))
 				}
 				um.diskLookups.invalidate() // removed folders must not still read as installed
 				afterChange()

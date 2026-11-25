@@ -158,7 +158,7 @@ func (um *UIManager) showThemeCustomizer(pos fyne.Position) {
 	content := container.NewVBox(
 		widget.NewLabel("Theme"),
 		modeSelect.Container,
-		widget.NewLabel("Accent Colour"),
+		widget.NewLabel("Accent colour"),
 		colorGrid,
 	)
 

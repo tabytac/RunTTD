@@ -31,17 +31,17 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 	// --- Installation paths ---
 	parentDirEntry := newDialogEntry(nil, onEnter)
 	parentDirEntry.SetText(um.Config.ParentDir)
-	parentDirEntry.SetPlaceHolder("Folder where OpenTTD game files / executables will be automatically installed")
+	parentDirEntry.SetPlaceHolder("Folder where RunTTD installs game clients")
 
 	var parentDirBtn *dialogButton
 	parentDirBtn = newDialogButton("Browse…", func() {
 		parentDirBtn.Disable()
-		um.browseDirectory(&parentDirEntry.Entry, "Select Parent Directory", "Parent Directory", parentDirBtn.Enable)
+		um.browseDirectory(&parentDirEntry.Entry, "Select the parent folder", "parent folder", parentDirBtn.Enable)
 	}, nil)
 
 	docsBasePathEntry := newDialogEntry(nil, onEnter)
 	docsBasePathEntry.SetText(um.Config.DocsBasePath)
-	docsBasePathEntry.SetPlaceHolder("Folder where your saves and configuration (openttd.cfg) are stored")
+	docsBasePathEntry.SetPlaceHolder("Folder that holds your saves and openttd.cfg")
 
 	validationIcon := widget.NewIcon(theme.CancelIcon())
 	validationIcon.Hide()
@@ -51,7 +51,7 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 	var docsBasePathBtn *dialogButton
 	docsBasePathBtn = newDialogButton("Browse…", func() {
 		docsBasePathBtn.Disable()
-		um.browseDirectory(&docsBasePathEntry.Entry, "Select Docs Base Path", "Docs Base Path", docsBasePathBtn.Enable)
+		um.browseDirectory(&docsBasePathEntry.Entry, "Select the documents folder", "documents folder", docsBasePathBtn.Enable)
 	}, nil)
 
 	// --- Preferences ---
@@ -63,14 +63,14 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 
 	subfolderCheck, subfolderGroup := NewLabeledCheckWithDescription(
 		"Organise downloaded clients into per-client subfolders",
-		"Keeps each client's downloaded files in a separate folder, instead of all sharing the parent folder. "+
-			"Easiest to choose now, before anything is downloaded; you can change it later in Settings.",
+		"Keeps each client's downloads in its own folder instead of sharing the parent folder. "+
+			"This is easiest to choose now, before anything is downloaded. You can change it later in Settings.",
 		um.Config.SubfolderPerClient, nil, nil,
 	)
 
 	autoCloseCheck, autoCloseGroup := NewLabeledCheckWithDescription(
-		"Auto-close launcher when OpenTTD starts",
-		"Hides the launcher once the game opens. You can change it later in Settings.",
+		"Auto-close RunTTD when OpenTTD starts",
+		"Hides RunTTD once the game opens. You can change this later in Settings.",
 		um.Config.AutoCloseOnStart, nil, nil,
 	)
 
@@ -179,10 +179,10 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 	updateState := func(_ string) {
 		switch {
 		case strings.TrimSpace(parentDirEntry.Text) == "":
-			statusLabel.SetText("Enter a Parent Directory to continue.")
+			statusLabel.SetText("Enter a parent folder to continue.")
 			continueBtn.Disable()
 		case strings.TrimSpace(docsBasePathEntry.Text) == "":
-			statusLabel.SetText("Enter a Docs Base Path to continue.")
+			statusLabel.SetText("Enter a documents folder to continue.")
 			continueBtn.Disable()
 		case defaultClientSelect.Selected == "":
 			statusLabel.SetText("Choose a default client to continue.")
@@ -204,20 +204,20 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 	form := container.NewVBox(
 		welcomeLabel,
 		subtitle,
-		NewSectionHeader("Installation Paths"),
+		NewSectionHeader("Folders"),
 		NewLabeledField(
-			"Parent Directory (required)",
-			"RunTTD downloads, installs, and removes game clients here.",
+			"Parent folder (required)",
+			"RunTTD downloads, installs and removes game clients here.",
 			container.NewBorder(nil, nil, nil, parentDirBtn, parentDirEntry),
 		),
 		NewLabeledField(
-			"Docs Base Path (required)",
-			"Where your saves and configuration (openttd.cfg) live. RunTTD reads from here but never modifies your files.",
+			"Documents folder (required)",
+			"Where your saves and openttd.cfg live. RunTTD reads from here but never changes your files.",
 			container.NewBorder(nil, nil, nil, container.NewHBox(validationIcon, validationLabel, docsBasePathBtn), docsBasePathEntry),
 		),
 		NewSectionHeader("Preferences"),
 		NewLabeledField(
-			"Default Client (required)",
+			"Default client (required)",
 			"The client new profiles use by default. You can change it per profile.",
 			defaultClientSelect,
 		),

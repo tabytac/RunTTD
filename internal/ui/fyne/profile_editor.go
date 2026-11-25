@@ -102,12 +102,12 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 
 	customFolderEntry := newDialogEntry(onEscape, onEnter)
 	customFolderEntry.SetText(profile.CustomExecutablePath)
-	customFolderEntry.SetPlaceHolder("Folder containing openttd executable")
+	customFolderEntry.SetPlaceHolder("Folder that contains the openttd executable")
 
 	var customFolderBtn *dialogButton
 	customFolderBtn = newDialogButton("Browse…", func() {
 		customFolderBtn.Disable()
-		um.browseDirectory(&customFolderEntry.Entry, "Select Custom Executable Folder", "Custom Executable Folder", customFolderBtn.Enable)
+		um.browseDirectory(&customFolderEntry.Entry, "Select the custom executable folder", "custom executable folder", customFolderBtn.Enable)
 	}, onEscape)
 	customFolderRow := container.NewBorder(nil, nil, nil, customFolderBtn, customFolderEntry)
 
@@ -116,7 +116,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	versionTrackHint.Hide()
 
 	versionGroup := container.NewVBox(widget.NewLabel("Version"), versionEntry, versionTrackHint)
-	customFolderGroup := container.NewVBox(widget.NewLabel("Executable Folder"), customFolderRow)
+	customFolderGroup := container.NewVBox(widget.NewLabel("Executable folder"), customFolderRow)
 
 	applyVersionHint := func(clientID string) {
 		if hint := versionTrackHintText(clientID); hint != "" {
@@ -242,11 +242,11 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	updateFolderInstructions := func(filterLabel string) {
 		switch filterLabel {
 		case "Saves Only":
-			folderInstructions.SetText("Select a folder; the launcher will auto-load the most recent save inside it:")
+			folderInstructions.SetText("Select a folder. RunTTD loads the most recent save in it:")
 		case "Scenarios Only":
-			folderInstructions.SetText("Select a folder; the launcher will auto-load the most recent scenario inside it:")
+			folderInstructions.SetText("Select a folder. RunTTD loads the most recent scenario in it:")
 		default: // Saves & Scenarios
-			folderInstructions.SetText("Select a folder; the launcher will auto-load the most recent save or scenario inside it:")
+			folderInstructions.SetText("Select a folder. RunTTD loads the most recent save or scenario in it:")
 		}
 	}
 
@@ -255,7 +255,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	multiplayerOption := container.NewVBox()
 	pathManualOption := container.NewVBox()
 	folderFilterOption := container.NewVBox()
-	normalOption := widget.NewLabel("The game will launch normally to the main menu.")
+	normalOption := widget.NewLabel("The game opens at the main menu.")
 	optionsStack := container.NewVBox(normalOption, fileOption, folderOption, multiplayerOption, pathManualOption, folderFilterOption)
 
 	updateVisibility := func(mode string) {
@@ -332,7 +332,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 
 	configFileEntry := newDialogEntry(onEscape, onEnter)
 	configFileEntry.SetText(profile.ConfigFilePath)
-	configFileEntry.SetPlaceHolder("Optional path to config file (openttd.cfg)")
+	configFileEntry.SetPlaceHolder("Optional path to an openttd.cfg file")
 
 	noConfigSaveCheck := newDialogCheck("Do not save config changes on exit", func(bool) {
 		if refreshDirty != nil {
@@ -373,7 +373,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 			}()
 			path, err := um.browseConfigPath(docsBase, startPath)
 			if err != nil {
-				fyne.Do(func() { um.showErrorf("could not open config picker: %w", err) })
+				fyne.Do(func() { um.showErrorf("could not open the config picker: %w", err) })
 				return
 			}
 			if path == "" {
@@ -452,9 +452,9 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 					um.Logger.Append(fmt.Sprintf("CRITICAL: file picker panicked: %v", r))
 				}
 			}()
-			path, err := um.browseSavePath(docsBase, startPath, "Select Save or Scenario", false)
+			path, err := um.browseSavePath(docsBase, startPath, "Select a save or scenario", false)
 			if err != nil {
-				fyne.Do(func() { um.showErrorf("could not open file picker: %w", err) })
+				fyne.Do(func() { um.showErrorf("could not open the file picker: %w", err) })
 				return
 			}
 			if path == "" {
@@ -483,9 +483,9 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 					um.Logger.Append(fmt.Sprintf("CRITICAL: folder picker panicked: %v", r))
 				}
 			}()
-			path, err := um.browseSavePath(docsBase, startPath, "Select Save Folder", true)
+			path, err := um.browseSavePath(docsBase, startPath, "Select a save folder", true)
 			if err != nil {
-				fyne.Do(func() { um.showErrorf("could not open folder picker: %w", err) })
+				fyne.Do(func() { um.showErrorf("could not open the folder picker: %w", err) })
 				return
 			}
 			if path == "" {
@@ -506,17 +506,17 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	}
 	folderFilterOption.Objects = []fyne.CanvasObject{
 		widget.NewSeparator(),
-		widget.NewLabel("File Type Filter"),
+		widget.NewLabel("File type filter"),
 		container.NewHBox(autoLatestFilterRadio.Container),
 		includeSubfoldersCheck,
 	}
 	pathManualOption.Objects = []fyne.CanvasObject{
 		widget.NewSeparator(),
-		widget.NewLabel("Path (Relative or Absolute)"),
+		widget.NewLabel("Path, relative or absolute"),
 		savePathEntry,
 	}
-	companyNumGroup := container.NewVBox(widget.NewLabel("Company Number"), companyNumEntry)
-	companyPassGroup := container.NewVBox(widget.NewLabel("Company Password"), companyPassEntry)
+	companyNumGroup := container.NewVBox(widget.NewLabel("Company number"), companyNumEntry)
+	companyPassGroup := container.NewVBox(widget.NewLabel("Company password"), companyPassEntry)
 	companyDetailsRow := container.NewStack()
 
 	// Rebuild as 1 column when -P is unsupported; hiding alone strands Company Number in a half-width grid.
@@ -534,11 +534,11 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	setCompanyPasswordVisible(app.ClientSupportsCompanyPassword(companyPasswordClientID(currentClient)))
 
 	multiplayerOption.Objects = []fyne.CanvasObject{
-		NewSectionTitle("Server Connection"),
+		NewSectionTitle("Server connection"),
 		widget.NewLabel("Server IP:Port"), ipPortEntry,
-		widget.NewLabel("Server Password"), serverPassEntry,
+		widget.NewLabel("Server password"), serverPassEntry,
 		widget.NewSeparator(),
-		NewSectionTitle("Company Details"),
+		NewSectionTitle("Company details"),
 		companyDetailsRow,
 	}
 
@@ -561,12 +561,12 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		}
 
 		if strings.TrimSpace(clientSelect.Selected) == "" {
-			return false, "Client selection is required."
+			return false, "Choose a client."
 		}
 
 		if defaultClientMap[clientSelect.Selected] == "custom" {
 			if strings.TrimSpace(customFolderEntry.Text) == "" {
-				return false, "Executable folder is required for custom client."
+				return false, "A custom client needs an executable folder."
 			}
 		} else if strings.TrimSpace(versionEntry.Text) == "" {
 			return false, "Enter a version number, or use the dropdown to choose the latest or a specific release."
@@ -578,7 +578,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 
 		if strings.TrimSpace(companyNumEntry.Text) != "" {
 			if _, err := strconv.Atoi(strings.TrimSpace(companyNumEntry.Text)); err != nil {
-				return false, "Company number must be numeric."
+				return false, "Company number must be a number."
 			}
 		}
 
@@ -761,18 +761,18 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	))
 
 	advancedScroll := container.NewVScroll(container.NewVBox(
-		NewSectionTitle("OpenTTD Config Behaviour"),
-		widget.NewLabel("Config File Override (optional)"),
+		NewSectionTitle("OpenTTD config behaviour"),
+		widget.NewLabel("Config file override (optional)"),
 		container.NewBorder(nil, nil, nil, browseConfigBtn, configFileEntry),
 		noConfigSaveCheck,
 		widget.NewSeparator(),
-		NewSectionTitle("NewGRF Scan Behaviour"),
-		widget.NewLabel("Control NewGRF scanning/loading on startup:"),
+		NewSectionTitle("NewGRF scan behaviour"),
+		widget.NewLabel("How OpenTTD scans and loads NewGRFs at startup:"),
 		container.NewHBox(newgrfRadio.Container),
 		widget.NewSeparator(),
-		NewSectionTitle("Custom Command Line Arguments"),
+		NewSectionTitle("Custom command-line arguments"),
 		applyExtraArgsCheck,
-		widget.NewLabel("Specify extra flags to pass to the OpenTTD executable:"),
+		widget.NewLabel("Extra flags to pass to the OpenTTD executable:"),
 		extraArgsEntry,
 	))
 

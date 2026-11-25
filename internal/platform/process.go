@@ -67,7 +67,7 @@ func StartOpenTTD(
 			if len(appGlob) > 0 {
 				exePath = appGlob[0]
 			} else {
-				obs.LogImportant(fmt.Sprintf("Executable not found in %s (also checked .app bundles)", versionFolder))
+				obs.LogImportant(fmt.Sprintf("Executable not found in %s or its .app bundles", versionFolder))
 				return false, neverStarted
 			}
 		} else {
@@ -96,7 +96,7 @@ func StartOpenTTD(
 		return false, neverStarted
 	}
 
-	obs.LogImportant("OpenTTD started successfully")
+	obs.LogImportant("OpenTTD started")
 	obs.OnStarted()
 
 	go func() {
