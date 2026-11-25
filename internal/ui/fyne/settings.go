@@ -355,7 +355,7 @@ func (um *UIManager) showSettingsView() {
 
 	autoCloseCheck, autoCloseGroup := NewLabeledCheckWithDescription(
 		"Auto-close RunTTD when OpenTTD starts",
-		"Hides RunTTD once the game opens.",
+		"Closes RunTTD once the game opens.",
 		um.Config.AutoCloseOnStart, onEscape, onEnter,
 	)
 

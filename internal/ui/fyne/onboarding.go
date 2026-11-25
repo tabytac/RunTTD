@@ -66,7 +66,7 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 
 	autoCloseCheck, autoCloseGroup := NewLabeledCheckWithDescription(
 		"Auto-close RunTTD when OpenTTD starts",
-		"Hides RunTTD once the game opens. You can change this later in Settings.",
+		"Closes RunTTD once the game opens. You can change this later in Settings.",
 		um.Config.AutoCloseOnStart, nil, nil,
 	)
 
