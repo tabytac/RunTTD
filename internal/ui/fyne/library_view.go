@@ -236,7 +236,7 @@ func (um *UIManager) showLibraryView() {
 		listBox.Objects = nil
 		listBox.Refresh()
 		cfg := um.snapshotConfig()
-		go func() {
+		um.startAsync(func() {
 			entries := apppkg.BuildLibrary(context.Background(), cfg)
 			fyne.Do(func() {
 				if gen != scanGen {
@@ -244,7 +244,7 @@ func (um *UIManager) showLibraryView() {
 				}
 				render(entries)
 			})
-		}()
+		})
 	}
 
 	cleanupBtn = um.newLibraryButton("Clean up unused", func() {})

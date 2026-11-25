@@ -43,7 +43,7 @@ type UIManager struct {
 	setupIssues           *setupIssueCache
 	diskLookups           *diskLookupCache
 	versionLists          versionListCache
-	runAsync              func(func())                            // spawns the async caches' work; nil means a fresh goroutine
+	runAsync              func(func())                            // spawns async cache fills and scans; nil means a fresh goroutine
 	runAfter              func(time.Duration, func()) *time.Timer // delays the dialog debounces; nil means time.AfterFunc
 	profileListRefresh    func()                                  // set by the main view; safe from any goroutine, it goes through fyne.Do
 	detailsRefresh        func()                                  // set by the main view; safe from any goroutine, it goes through fyne.Do
