@@ -5,19 +5,17 @@ import (
 	"time"
 )
 
-// upstreamEntry is one per-client-track cache record. It caches only the network
-// fact (the newest upstream tag); whether that tag is installed on disk is
-// re-resolved on each render, so a download is reflected immediately rather than
+// upstreamEntry caches only the newest upstream tag for one client track. Whether
+// that tag is installed is re-resolved on each render, so a download shows without
 // waiting for the TTL.
 type upstreamEntry struct {
-	tag     string // newest upstream tag
+	tag     string
 	state   upstreamState
 	fetched time.Time
 }
 
-// upstreamCache holds the newest-upstream result per client track, keyed by
-// client ID ("jgrpp", "vanilla", "vanilla-nightly"). Reads (render) and writes
-// (background goroutines) both take the mutex.
+// upstreamCache holds the newest upstream tag per client track. Render reads and
+// background writes both take the mutex.
 type upstreamCache struct {
 	mu  sync.Mutex
 	m   map[string]upstreamEntry
@@ -33,10 +31,9 @@ func newUpstreamCache() *upstreamCache {
 	}
 }
 
-// fresh reports whether an entry should be trusted without re-fetching. Pending
-// is always fresh (a fetch is in flight). ok and failed are fresh within the TTL
-// (failure is cached as Grey; no retry until TTL expires). Absent is never fresh.
-// Caller must hold the lock.
+// fresh reports whether an entry can skip a refetch. Pending is always fresh; ok
+// and failed stay fresh for the TTL, so a failure shows Grey with no retry until
+// then. The caller must hold the lock.
 func (c *upstreamCache) fresh(e upstreamEntry, ok bool) bool {
 	if !ok {
 		return false
@@ -51,7 +48,7 @@ func (c *upstreamCache) fresh(e upstreamEntry, ok bool) bool {
 	}
 }
 
-// get returns the entry and whether it is fresh (trustworthy without re-fetch).
+// get returns the entry and whether it is fresh.
 func (c *upstreamCache) get(track string) (upstreamEntry, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -59,9 +56,8 @@ func (c *upstreamCache) get(track string) (upstreamEntry, bool) {
 	return e, c.fresh(e, ok)
 }
 
-// markPending atomically claims the fetch slot for a track. It returns true if
-// the caller should start the fetch (no fresh entry and none in flight), and
-// records a pending entry. Returns false if a fresh/pending entry already exists.
+// markPending claims the fetch slot for a track and records a pending entry. It
+// returns false if a fresh or pending entry already exists.
 func (c *upstreamCache) markPending(track string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -73,7 +69,6 @@ func (c *upstreamCache) markPending(track string) bool {
 	return true
 }
 
-// store records a completed fetch result under the lock.
 func (c *upstreamCache) store(track, tag string, state upstreamState) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

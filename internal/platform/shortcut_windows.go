@@ -12,11 +12,9 @@ import (
 	"github.com/go-ole/go-ole/oleutil"
 )
 
-// CreateShortcut writes a .lnk into destDir and returns the file it wrote.
-//
-// It drives WScript.Shell through COM, the same interface Explorer's own "Create
-// shortcut" uses, so the result is an ordinary shell link with no RunTTD-specific
-// format to maintain.
+// CreateShortcut writes a .lnk into destDir and returns its path. It drives
+// WScript.Shell through COM, the interface Explorer's own "Create shortcut" uses,
+// so the result is an ordinary shell link.
 func CreateShortcut(destDir string, spec ShortcutSpec) (path string, err error) {
 	stem, err := validateShortcutSpec(destDir, spec)
 	if err != nil {
@@ -24,13 +22,11 @@ func CreateShortcut(destDir string, spec ShortcutSpec) (path string, err error) 
 	}
 	lnkPath := filepath.Join(destDir, stem+".lnk")
 
-	// COM apartments are per-thread, so every call below has to land on the same
-	// one; a bare goroutine could be rescheduled between them.
+	// COM apartments are per-thread, and a goroutine can change threads between calls.
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
-	// A panic here would otherwise cross the COM boundary and take the process
-	// with it, and on the -H=windowsgui build that death is completely silent.
+	// A panic crossing the COM boundary kills the process, silently on the windowsgui build.
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("creating the shortcut failed: %v", r)
@@ -61,9 +57,8 @@ func CreateShortcut(destDir string, spec ShortcutSpec) (path string, err error) 
 	if err != nil {
 		return "", fmt.Errorf("could not create %s: %w", lnkPath, err)
 	}
-	// ToIDispatch borrows the variant's pointer rather than adding a reference, so
-	// releasing the interface is the whole cleanup; clearing the variant too would
-	// free it twice and take the process down with an access violation.
+	// ToIDispatch borrows the variant's pointer without a reference, so Release is the
+	// whole cleanup; clearing the variant too frees it twice and crashes the process.
 	link := created.ToIDispatch()
 	defer link.Release()
 
@@ -84,10 +79,9 @@ func CreateShortcut(destDir string, spec ShortcutSpec) (path string, err error) 
 	return lnkPath, nil
 }
 
-// windowsArgString joins args so CommandLineToArgvW splits them back into the
-// same strings. An argument needing no quotes is passed through; otherwise a
-// backslash run is doubled only where it precedes a quote (including the closing
-// one), which is the rule that parser actually applies.
+// windowsArgString joins args so CommandLineToArgvW splits them back into the same
+// strings. An argument needing no quotes passes through; otherwise a backslash run is
+// doubled only where it precedes a quote, the closing one included, as that parser does.
 func windowsArgString(args []string) string {
 	quoted := make([]string, 0, len(args))
 	for _, arg := range args {

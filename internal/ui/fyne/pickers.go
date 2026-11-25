@@ -12,8 +12,8 @@ import (
 	"github.com/ncruces/zenity"
 )
 
-// browseSavePath runs off the UI thread; docsBase is captured by the caller on
-// the UI thread, since a settings save can write um.Config mid-pick.
+// browseSavePath runs off the UI thread. The caller reads docsBase on the UI
+// thread, since a settings save can write um.Config mid-pick.
 func (um *UIManager) browseSavePath(docsBase, startPath, title string, directory bool) (string, error) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
@@ -39,7 +39,7 @@ func (um *UIManager) browseSavePath(docsBase, startPath, title string, directory
 		)
 	}
 	if errors.Is(err, zenity.ErrCanceled) {
-		return "", nil // a cancel is not an error; callers dialog on non-nil
+		return "", nil // a cancel is not an error; callers show a dialog on non-nil
 	}
 	if err != nil || selected == "" {
 		return "", err
@@ -59,8 +59,8 @@ func (um *UIManager) browseSavePath(docsBase, startPath, title string, directory
 	return selected, nil
 }
 
-// browseConfigPath runs off the UI thread; docsBase is captured by the caller
-// on the UI thread for the same reason as browseSavePath's.
+// browseConfigPath runs off the UI thread. The caller reads docsBase on the UI
+// thread, as for browseSavePath.
 func (um *UIManager) browseConfigPath(docsBase, startPath string) (string, error) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
@@ -89,14 +89,14 @@ func (um *UIManager) browseConfigPath(docsBase, startPath string) (string, error
 }
 
 // browseDirectory opens a Zenity directory picker and writes the chosen path
-// into entry; onDone (nil ok) runs on the UI thread once the picker closes.
+// into entry; onDone, which may be nil, runs on the UI thread once it closes.
 func (um *UIManager) browseDirectory(entry *widget.Entry, title, logLabel string, onDone func()) {
 	startText := entry.Text // read on the UI thread; the user can type while the picker is open
 	go func() {
 		runtime.LockOSThread()
 		defer runtime.UnlockOSThread()
 		if onDone != nil {
-			defer fyne.Do(onDone) // deferred so it also fires on cancel, error, and panic
+			defer fyne.Do(onDone) // deferred so it also runs on cancel, error and panic
 		}
 		defer func() {
 			if r := recover(); r != nil {

@@ -1,19 +1,19 @@
 package domain
 
-// ReleaseAsset represents a single downloadable artifact associated with a GitHub release
+// ReleaseAsset is one downloadable file attached to a GitHub release.
 type ReleaseAsset struct {
 	Name               string `json:"name"`
 	BrowserDownloadURL string `json:"browser_download_url"`
 }
 
-// ReleaseInfo contains GitHub release tags and associated download assets
+// ReleaseInfo holds the GitHub release fields RunTTD reads.
 type ReleaseInfo struct {
 	TagName string         `json:"tag_name"`
 	HTMLURL string         `json:"html_url"`
 	Assets  []ReleaseAsset `json:"assets"`
 }
 
-// NightlyManifestData encapsulates the list of file identifiers returned by CDN manifests
+// NightlyManifestData holds the file IDs listed in a CDN manifest.
 type NightlyManifestData struct {
 	FileIDs []string
 }

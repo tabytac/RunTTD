@@ -14,11 +14,9 @@ import (
 
 type launchPipelineFunc func(ctx context.Context, profile domain.Profile, updateStatus func(string), onProgress platform.ProgressFunc, onError func())
 
-// startLaunch runs the launch pipeline for the profile at idx, owning the
-// cross-view state: the guard, cancel, status and completion live here because
-// a launch outlives the view that starts it. onStatus and onProgress render
-// into the starting view and may be nil; status also reaches whichever profile
-// view is current. Returns false when a launch is already running.
+// startLaunch runs the pipeline for the profile at idx. It owns the guard, cancel,
+// status and completion because a launch outlives the view that starts it; onStatus
+// and onProgress may be nil. It returns false when a launch is already running.
 func (um *UIManager) startLaunch(idx int, onStatus func(string), onProgress platform.ProgressFunc) bool {
 	if um.launchInProgress || idx < 0 || idx >= len(um.Config.Profiles) {
 		return false
@@ -54,8 +52,7 @@ func (um *UIManager) startLaunch(idx int, onStatus func(string), onProgress plat
 		pipeline(ctx, profile,
 			func(status string) { fyne.Do(func() { emit(status) }) },
 			func(done, total int64) {
-				// Extraction is a synthesized status, fanned out like the rest;
-				// it is also the point past which cancelling stops being offered.
+				// The pipeline sends no status when extraction starts, so emit one; extraction cannot be cancelled.
 				if total > 0 && done >= total {
 					fyne.Do(func() {
 						emit("Extracting, which can take a moment for large installs")
@@ -72,10 +69,9 @@ func (um *UIManager) startLaunch(idx int, onStatus func(string), onProgress plat
 	return true
 }
 
-// publishLaunchStatus records a launch's progress text and shows it on the
-// current view. A launch survives a view rebuild (saving an edit, or leaving and
-// returning from the library), so it cannot write to the widgets of the view
-// that started it.
+// publishLaunchStatus shows a launch's progress on the current view. A launch
+// survives a view rebuild, such as saving an edit, so it cannot write to the
+// widgets of the view that started it.
 func (um *UIManager) publishLaunchStatus(status string) {
 	um.launchStatus = status
 	if um.mainView != nil {
@@ -92,10 +88,8 @@ func (um *UIManager) finishLaunch(failed bool, profileName string) {
 	}
 }
 
-// launchIndex starts the profile at idx, honoring the AutoOpenLog setting:
-// either open the log view or launch in the background with toast + button
-// feedback. Used by the Run button, Enter, and the digit quick-launch keys so
-// all three behave identically.
+// launchIndex starts the profile at idx, in the log view when AutoOpenLog is set.
+// Run, Enter and the digit keys all go through it.
 func (mv *mainView) launchIndex(idx int) {
 	um := mv.um
 	if idx < 0 || idx >= len(um.Config.Profiles) {
@@ -106,10 +100,8 @@ func (mv *mainView) launchIndex(idx int) {
 		um.showLogView(idx)
 		return
 	}
-	// um.launchInProgress is the cross-path guard (also checked by showLogView);
-	// mv.launchInProgress mirrors it for this view's own button/band state, since
-	// AutoOpenLog can be toggled mid-launch, switching which path a later Run
-	// takes without the launch itself having finished.
+	// um.launchInProgress guards both paths; mv.launchInProgress holds this view's band
+	// state, kept apart because AutoOpenLog can change mid-launch.
 	if um.launchInProgress {
 		return // the visible band is the feedback; a toast overlay would block Cancel for 3s
 	}
@@ -117,8 +109,7 @@ func (mv *mainView) launchIndex(idx int) {
 	mv.launchGen++
 	mv.launchLogsIdx = idx
 
-	// Reset the band to a fresh "working" state (marquee until download starts)
-	// before startLaunch publishes its first status into the phase label.
+	// Reset the band to the marquee before startLaunch publishes its first status.
 	mv.launchLogsBtn.Hide()
 	mv.launchBar.Hide()
 	mv.launchSpin.Show()
@@ -128,13 +119,13 @@ func (mv *mainView) launchIndex(idx int) {
 	lastPct := -1
 	um.startLaunch(idx, nil, func(done, total int64) {
 		if total <= 0 {
-			return // unknown size: stay on the marquee
+			return // unknown size, so stay on the marquee
 		}
 		if done >= total {
 			fyne.Do(func() {
 				mv.launchBar.Hide()
 				mv.launchSpin.Show()
-				mv.cancelBtn.Hide() // extraction isn't cancellable; stop offering to
+				mv.cancelBtn.Hide() // extraction cannot be cancelled
 			})
 			return
 		}
@@ -159,10 +150,8 @@ func (mv *mainView) launchIndex(idx int) {
 	}
 }
 
-// finishLaunch settles the band and buttons once a launch ends. It runs on
-// whichever view is on screen, which is not always the one that started the
-// launch: saving an edit or returning from the library rebuilds the view while
-// the launch goroutine carries on.
+// finishLaunch settles the band and buttons once a launch ends. It runs on the
+// current view, which may not be the one that started the launch.
 func (mv *mainView) finishLaunch(failed bool, profileName string) {
 	um := mv.um
 	mv.launchInProgress = false
@@ -173,8 +162,7 @@ func (mv *mainView) finishLaunch(failed bool, profileName string) {
 	mv.runBtn.Enable()
 	mv.updateButtonStates()
 	if failed {
-		// A cancel arrives on the same channel as a failure, but the user asked for
-		// it: red and an invitation to read the logs would be alarming.
+		// A cancel reports as a failure, but the user asked for it, so skip the red and the logs button.
 		if !strings.HasPrefix(mv.launchPhase.Text, "Cancelled") {
 			mv.launchPhase.Importance = widget.DangerImportance
 			mv.launchLogsBtn.Show()
@@ -201,18 +189,16 @@ func (mv *mainView) finishLaunch(failed bool, profileName string) {
 	}()
 }
 
-// adoptLaunch shows an already-running launch in a freshly built view, so the
-// band, its Cancel and the disabled Run all reflect a launch this view did not
-// start. Without it a rebuilt view offers an enabled Run that silently does
-// nothing, and no way to cancel the download.
+// adoptLaunch shows a running launch in a newly built view: the band, its Cancel
+// and a disabled Run. Without it the view offers an enabled Run that does nothing
+// and no way to cancel the download.
 func (mv *mainView) adoptLaunch() {
 	um := mv.um
 	mv.launchInProgress = true
 	mv.launchLogsIdx = um.launchProfileIdx
 	mv.launchPhase.Importance = widget.MediumImportance
 	mv.launchPhase.SetText(um.launchStatus)
-	// Match the state launchIndex sets up: marquee until this view sees progress
-	// of its own, which it will not, since the download reports to the old one.
+	// Stay on the marquee; download progress reports to the view that started the launch.
 	mv.launchLogsBtn.Hide()
 	mv.launchBar.Hide()
 	mv.launchSpin.Show()
@@ -224,9 +210,8 @@ func (mv *mainView) adoptLaunch() {
 	mv.runBtn.Disable()
 }
 
-// shouldAutoHide reports whether a success auto-hide timer started for gen may
-// still hide the band: only if no newer launch has bumped launchGen and none is
-// in flight.
+// shouldAutoHide reports whether the success timer for gen may still hide the
+// band; a newer or running launch keeps it shown.
 func (mv *mainView) shouldAutoHide(gen int) bool {
 	return gen == mv.launchGen && !mv.launchInProgress
 }

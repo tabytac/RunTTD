@@ -23,7 +23,7 @@ jobs:
           go-version-file: 'go.mod'
           cache: true
 
-      # Cache compiled objects (GOCACHE) so the Fyne/cgo stack isn't rebuilt from scratch.
+      # Cache GOCACHE so each run doesn't recompile the Fyne and cgo stack.
       - name: Resolve GOCACHE path
         id: gocache
         shell: bash

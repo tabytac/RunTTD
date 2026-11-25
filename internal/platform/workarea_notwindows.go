@@ -2,8 +2,8 @@
 
 package platform
 
-// WorkAreaSize is only implemented on Windows; elsewhere the window manager
-// already keeps a new window on screen.
+// WorkAreaSize reports ok=false outside Windows, where the window manager keeps a
+// new window on screen.
 func WorkAreaSize() (w, h float32, ok bool) {
 	return 0, 0, false
 }

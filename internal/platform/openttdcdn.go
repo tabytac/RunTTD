@@ -19,7 +19,8 @@ var (
 	cdnNightlyBuildRe  = regexp.MustCompile(`href="(?:https?://[^"]*/)?([0-9]{8}-[^"]+)/"`)
 )
 
-// parseHrefFolders returns first-seen, de-duplicated capture-group-1 values; clean is a nil-safe per-capture transform (nil = identity) and "" results are skipped.
+// parseHrefFolders returns the distinct capture-group-1 values in first-seen order,
+// skipping empty ones. clean transforms each capture and may be nil.
 func parseHrefFolders(html string, re *regexp.Regexp, clean func(string) string) []string {
 	set := map[string]bool{}
 	out := []string{}
@@ -40,23 +41,23 @@ func parseHrefFolders(html string, re *regexp.Regexp, clean func(string) string)
 	return out
 }
 
-// ParseCDNVersionFoldersFromHTML extracts version numbers from the scraped HTML folder index of official OpenTTD CDN stable mirrors
+// ParseCDNVersionFoldersFromHTML returns the version folder names in a CDN stable index page.
 func ParseCDNVersionFoldersFromHTML(html string) []string {
 	return parseHrefFolders(html, cdnVersionFolderRe, strings.TrimSpace)
 }
 
-// ParseCDNYearFoldersFromHTML extracts the year folder listings from the CDN root index HTML
+// ParseCDNYearFoldersFromHTML returns the year folder names in the CDN root index page.
 func ParseCDNYearFoldersFromHTML(html string) []string {
 	return parseHrefFolders(html, cdnYearFolderRe, nil)
 }
 
-// ParseNightlyBuildFoldersFromHTML parses HTML directory contents for nightly timestamp builds
+// ParseNightlyBuildFoldersFromHTML returns the dated nightly build folder names in a year index page.
 func ParseNightlyBuildFoldersFromHTML(html string) []string {
 	return parseHrefFolders(html, cdnNightlyBuildRe, strings.TrimSpace)
 }
 
-// ParseReleaseManifest processes a CDN manifest YAML and extracts the file IDs.
-// Used for both stable releases and nightlies; both manifests share the `- id:` shape.
+// ParseReleaseManifest returns the `- id:` entries of a CDN manifest. Stable and
+// nightly manifests share this shape.
 func ParseReleaseManifest(text string) domain.NightlyManifestData {
 	out := domain.NightlyManifestData{FileIDs: []string{}}
 	for _, line := range strings.Split(text, "\n") {
@@ -71,14 +72,14 @@ func ParseReleaseManifest(text string) domain.NightlyManifestData {
 	return out
 }
 
-// NightlyPlatformAliases resolves architecture patterns used for nightlies (re-mapping from ClientPlatformAliases)
+// NightlyPlatformAliases returns the same aliases as ClientPlatformAliases.
 func NightlyPlatformAliases(cfg *domain.Config) []string {
 	return ClientPlatformAliases(cfg)
 }
 
-// preferredExtsForOS lists acceptable archive extensions, most-preferred first.
-// Old folders need several (Linux gained .tar.xz only at 1.4.0; macOS used .dmg
-// then .zip). .exe/.pdb/.deb/source/docs are intentionally absent.
+// preferredExtsForOS lists acceptable archive extensions, most preferred first. Old
+// folders need several, since Linux gained .tar.xz only at 1.4.0 and macOS used .dmg
+// before .zip. Installers, symbols, packages, source and docs are left out on purpose.
 func preferredExtsForOS(osType string) []string {
 	switch {
 	case strings.Contains(osType, "linux"):
@@ -90,10 +91,9 @@ func preferredExtsForOS(osType string) []string {
 	}
 }
 
-// selectManifestAsset returns the first manifest id matching an alias (outer loop,
-// canonical first) and a preferred extension (inner). aliasIndex is the matched
-// alias position, or -1 if nothing matched; aliasIndex > 0 means a cross-arch
-// fallback was used and the caller should log a note.
+// selectManifestAsset returns the first id matching an alias and a preferred extension,
+// with aliases as the outer loop so canonical wins. The index is the matched alias, or
+// -1 if none; an index above 0 means a cross-arch fallback, which the caller logs.
 func selectManifestAsset(ids, aliases, exts []string) (string, int) {
 	for ai, alias := range aliases {
 		alias = strings.ToLower(strings.TrimSpace(alias))
@@ -112,7 +112,7 @@ func selectManifestAsset(ids, aliases, exts []string) (string, int) {
 	return "", -1
 }
 
-// osDisplayHint returns a short human-readable OS word for skip messages.
+// osDisplayHint returns the OS name shown in skip messages.
 func osDisplayHint(osType string) string {
 	switch {
 	case strings.Contains(osType, "linux"):
@@ -124,7 +124,7 @@ func osDisplayHint(osType string) string {
 	}
 }
 
-// FetchNightlyManifest downloads manifest.yaml for a specific nightly tag build
+// FetchNightlyManifest fetches and parses manifest.yaml for a nightly build.
 func FetchNightlyManifest(ctx context.Context, base, year, version string) (domain.NightlyManifestData, error) {
 	url := fmt.Sprintf("%s/%s/%s/manifest.yaml", strings.TrimRight(base, "/"), year, version)
 	resp, err := doGETWithRetry(ctx, httpClient, url)
@@ -142,8 +142,8 @@ func FetchNightlyManifest(ctx context.Context, base, year, version string) (doma
 	return ParseReleaseManifest(string(body)), nil
 }
 
-// FetchReleaseManifest downloads manifest.yaml for a stable release. Unlike the
-// nightly path, the URL has no year segment: {base}/{version}/manifest.yaml.
+// FetchReleaseManifest fetches and parses manifest.yaml for a stable release. Unlike
+// nightlies, the URL has no year segment, for example {base}/{version}/manifest.yaml.
 func FetchReleaseManifest(ctx context.Context, base, version string) (domain.NightlyManifestData, error) {
 	url := fmt.Sprintf("%s/%s/manifest.yaml", strings.TrimRight(base, "/"), version)
 	resp, err := doGETWithRetry(ctx, httpClient, url)
@@ -161,7 +161,8 @@ func FetchReleaseManifest(ctx context.Context, base, version string) (domain.Nig
 	return ParseReleaseManifest(string(body)), nil
 }
 
-// FetchRecentNightlyVersions scrapes years and retrieves up to the limit of latest nightly build folders
+// FetchRecentNightlyVersions returns up to limit nightly build folders, newest first,
+// scraping the year folders from the newest down.
 func FetchRecentNightlyVersions(ctx context.Context, base string, limit int) ([]string, error) {
 	if limit <= 0 {
 		return []string{}, nil
@@ -223,7 +224,8 @@ func FetchRecentNightlyVersions(ctx context.Context, base string, limit int) ([]
 	return all, nil
 }
 
-// FetchAvailableVersionsForClient gathers versions based on client configuration settings
+// FetchAvailableVersionsForClient lists the downloadable versions of client, from
+// GitHub for jgrpp and from the CDN for vanilla.
 func FetchAvailableVersionsForClient(ctx context.Context, client string, cfg *domain.Config) ([]string, error) {
 	switch client {
 	case "jgrpp":
@@ -237,7 +239,6 @@ func FetchAvailableVersionsForClient(ctx context.Context, client string, cfg *do
 			return FetchRecentNightlyVersions(ctx, base, 10)
 		}
 
-		// Scrape stable CDN version folders from index
 		base := cfg.VanillaMirror
 		if base == "" {
 			base = domain.DefaultVanillaMirror
@@ -260,17 +261,17 @@ func FetchAvailableVersionsForClient(ctx context.Context, client string, cfg *do
 	}
 }
 
-// CheckForNewVersionForClient fetches the latest version tag name from CDN / GitHub
+// CheckForNewVersionForClient returns the latest stable version tag for client, or "" on failure.
 func CheckForNewVersionForClient(ctx context.Context, client string, cfg *domain.Config) string {
 	return CheckForNewVersionForClientTrack(ctx, client, cfg, "stable", nil)
 }
 
-// CheckForNewVersionForClientTrack returns version filtered by track (stable / testing).
-// logger (nil-safe) receives the reason when the lookup fails.
+// CheckForNewVersionForClientTrack returns the newest version tag for client on track,
+// or "" on failure. A jgrpp failure reason goes to logger, which may be nil.
 func CheckForNewVersionForClientTrack(ctx context.Context, client string, cfg *domain.Config, track string, logger *Logger) string {
 	switch client {
 	case "jgrpp":
-		// Stable-only: /releases/latest excludes pre-releases. A testing track would branch on `track` here.
+		// /releases/latest excludes pre-releases, so jgrpp ignores track and stays on stable.
 		return CheckForNewVersion(ctx, cfg, logger)
 	case "vanilla", "vanilla-nightly":
 		versions, err := FetchAvailableVersionsForClient(ctx, client, cfg)
@@ -293,7 +294,8 @@ func CheckForNewVersionForClientTrack(ctx context.Context, client string, cfg *d
 	}
 }
 
-// DownloadAndExtractVersionForClientWithLogger downloads a client package and outputs status tracking messages
+// DownloadAndExtractVersionForClientWithLogger installs version of client into its
+// download directory, logging progress and failures. It reports whether it succeeded.
 func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, client string, cfg *domain.Config, logger *Logger, progress ProgressFunc) bool {
 	logf := func(format string, args ...any) {
 		if logger != nil {
@@ -352,7 +354,7 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 			id, aliasIdx := selectManifestAsset(manifest.FileIDs, platformAliases, preferredExtsForOS(osType))
 			if id == "" {
 				logf("No %s build exists for nightly %s; install skipped.", osDisplayHint(osType), version)
-				return false // authoritative manifest: short-circuit, do not guess
+				return false // the manifest is authoritative, so don't guess URLs
 			}
 			if aliasIdx > 0 {
 				logf("No %s build for %s, so using %s, which runs through emulation on this platform.",
@@ -379,7 +381,7 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 			id, aliasIdx := selectManifestAsset(manifest.FileIDs, platformAliases, preferredExtsForOS(osType))
 			if id == "" {
 				logf("No %s build exists for %s; install skipped.", osDisplayHint(osType), version)
-				return false // authoritative manifest: short-circuit, do not guess
+				return false // the manifest is authoritative, so don't guess URLs
 			}
 			if aliasIdx > 0 {
 				logf("No %s build for %s, so using %s, which runs through emulation on this platform.",

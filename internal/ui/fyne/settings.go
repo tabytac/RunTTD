@@ -19,19 +19,18 @@ import (
 	"runttd/internal/platform"
 )
 
-// Default Client selector options shared by the onboarding screen and the
-// global settings dialog. defaultClientMap is label->config value;
-// revDefaultClientMap is the inverse. Default Client is a required, always-set
-// value, so there is no "(none)" option.
+// Default client options for onboarding and the settings dialog. defaultClientMap
+// maps label to config value and revDefaultClientMap is the inverse. The default
+// client is always set, so there is no none option.
 var (
 	defaultClientOptions = []string{"Vanilla OpenTTD (Releases)", "Vanilla OpenTTD (Nightly)", "JGRPP", "Custom Executable"}
 	defaultClientMap     = map[string]string{"Vanilla OpenTTD (Releases)": "vanilla", "Vanilla OpenTTD (Nightly)": "vanilla-nightly", "JGRPP": "jgrpp", "Custom Executable": "custom"}
 	revDefaultClientMap  = map[string]string{"vanilla": "Vanilla OpenTTD (Releases)", "vanilla-nightly": "Vanilla OpenTTD (Nightly)", "jgrpp": "JGRPP", "custom": "Custom Executable"}
 )
 
-// A stored OSType of "" means auto-detect (resolved per machine via
-// platform.DefaultOSType()), so a shared config works on any PC; the other
-// values are explicit overrides. osDisplayLabel supplies the friendly labels.
+// An empty stored OSType means auto-detect, resolved per machine by
+// platform.DefaultOSType, so a shared config works on any PC. The other values
+// are explicit overrides.
 const osAutoLabelPrefix = "Auto-detect"
 
 var osTypeValues = []string{
@@ -40,13 +39,12 @@ var osTypeValues = []string{
 	"macos-universal",
 }
 
-// osAutoLabel annotates the auto-detect option with what this PC resolves to.
 func osAutoLabel(detected string) string {
 	return fmt.Sprintf("%s (this PC: %s)", osAutoLabelPrefix, osDisplayLabel(detected))
 }
 
-// osTypeOptions returns the dropdown labels: auto-detect, the explicit values,
-// and any non-empty stored tag that is unknown (preserved so it is never lost).
+// osTypeOptions keeps an unknown stored tag as an extra option, so a save
+// doesn't drop it.
 func osTypeOptions(detected, stored string) []string {
 	opts := []string{osAutoLabel(detected)}
 	for _, v := range osTypeValues {
@@ -67,7 +65,6 @@ func knownOSType(value string) bool {
 	return false
 }
 
-// osTypeValueToLabel maps a stored OSType to its dropdown label ("" -> auto).
 func osTypeValueToLabel(detected, value string) string {
 	if value == "" {
 		return osAutoLabel(detected)
@@ -78,7 +75,6 @@ func osTypeValueToLabel(detected, value string) string {
 	return value
 }
 
-// osTypeLabelToValue maps a selected label back to the stored OSType (auto -> "").
 func osTypeLabelToValue(detected, label string) string {
 	if label == osAutoLabel(detected) || strings.HasPrefix(label, osAutoLabelPrefix) {
 		return ""
@@ -93,9 +89,9 @@ func osTypeLabelToValue(detected, label string) string {
 
 const autoLaunchOffLabel = "Off (don't auto-launch)"
 
-// autoLaunchOptions builds the Behavior-tab dropdown options. Index 0 is the
-// "off" sentinel; each profile is prefixed with its 1-based position so a
-// profile named exactly like the sentinel can't collide with it (Fyne's Select keys purely on the option string).
+// autoLaunchOptions puts the off sentinel first and numbers each profile, so a
+// profile named like the sentinel can't collide with it. Fyne's Select keys on
+// the option string alone.
 func autoLaunchOptions(profiles []domain.Profile) ([]string, map[string]int) {
 	opts := []string{autoLaunchOffLabel}
 	labelToIdx := make(map[string]int, len(profiles))
@@ -123,9 +119,8 @@ func autoLaunchSelectedLabel(profiles []domain.Profile, stored string) string {
 
 type mirrorField struct{ name, preSave, stored string }
 
-// mirrorResetDiff returns the display names of URL fields whose non-empty pre-save
-// text differs from the value the config kept after sanitizeURLs ran (i.e. it was
-// rejected and reset). Empty/blank input is never reported; blank means "use default".
+// mirrorResetDiff returns the URL fields whose non-blank input sanitizeURLs
+// rejected and reset. Blank input means the default, so it is never reported.
 func mirrorResetDiff(fields []mirrorField) []string {
 	var reset []string
 	for _, f := range fields {
@@ -136,9 +131,8 @@ func mirrorResetDiff(fields []mirrorField) []string {
 	return reset
 }
 
-// buildAppearanceTab builds the settings Appearance pane, reusing the theme/accent
-// widgets from showThemeCustomizer. Both routes call um.applyAppearance so they can't drift;
-// changes persist on click and are excluded from the dialog's dirty-state.
+// buildAppearanceTab builds the settings Appearance pane. Its changes save on
+// click through um.applyAppearance, so the dialog's dirty state ignores them.
 func (um *UIManager) buildAppearanceTab() fyne.CanvasObject {
 	currentMode := themeModeLabel(um.Config.ThemeVariant)
 
@@ -147,10 +141,7 @@ func (um *UIManager) buildAppearanceTab() fyne.CanvasObject {
 		um.applyAppearance(strings.ToLower(s), um.Config.AccentPreset)
 		updateButtons()
 	}, func() {
-		// buildAppearanceTab has no local onEscape closure to give this button (it only
-		// ever runs inside showSettingsView's dialog), so it reads the global directly.
-		// Safe: showSettingsView assigns settingsOnEscape before Show() and clears it in
-		// hideSettings, and the nil check covers construction order regardless.
+		// No local onEscape here; settingsOnEscape is set before Show and nil-checked.
 		if um.settingsOnEscape != nil {
 			um.settingsOnEscape()
 		}
@@ -186,8 +177,7 @@ func (um *UIManager) buildAppearanceTab() fyne.CanvasObject {
 		rect.CornerRadius = 4
 		colorButtons[idx] = rect
 
-		// A bare button here would swallow Escape just by holding focus, unlike the
-		// Light/Dark control directly above it.
+		// A bare button would swallow Escape while focused.
 		btn := newDialogButton("", func() {
 			um.applyAppearance(um.Config.ThemeVariant, idx)
 			updateButtons()
@@ -211,8 +201,8 @@ func (um *UIManager) buildAppearanceTab() fyne.CanvasObject {
 	return container.NewBorder(nil, nil, nil, nil, container.NewVScroll(content))
 }
 
-// findTitleLabel locates the modal's title label by text so refreshDirty can
-// retitle it; matching by text avoids coupling to NewModalDialog's frame layout.
+// findTitleLabel finds the modal's title label by text so refreshDirty can
+// retitle it without depending on NewModalDialog's layout.
 func findTitleLabel(root fyne.CanvasObject, text string) *widget.Label {
 	switch o := root.(type) {
 	case *widget.Label:
@@ -229,11 +219,9 @@ func findTitleLabel(root fyne.CanvasObject, text string) *widget.Label {
 	return nil
 }
 
-// showSettingsView shows a dialog to edit global settings
 func (um *UIManager) showSettingsView() {
-	// cancelOrConfirm/commitSave are defined later (they need widgets built below), but the
-	// dialog* wrappers constructed from here on need something to forward Escape/Enter to
-	// right away; onEscape/onEnter close over the vars so they resolve once assigned.
+	// The dialog wrappers below need Escape and Enter targets before these exist;
+	// onEscape and onEnter close over the vars, so they resolve once assigned.
 	var cancelOrConfirm func()
 	var commitSave func()
 	onEscape := func() {
@@ -288,12 +276,9 @@ func (um *UIManager) showSettingsView() {
 		um.browseDirectory(&docsBasePathEntry.Entry, "Select the documents folder", "Settings documents folder", docsBasePathBtn.Enable)
 	}, onEscape)
 
-	// Debounced: os.Stat runs 300ms after typing pauses, off the UI thread, since
-	// the path can be an unreachable network share (cancel-and-reset, not just a
-	// discard-if-stale check, so a burst of keystrokes triggers exactly one stat).
-	// docsCheckGuard additionally covers Timer.Stop()'s documented gap (it can't
-	// cancel a callback that already started): a slow, superseded check is
-	// dropped by generation rather than allowed to overwrite a newer result.
+	// os.Stat runs off the UI thread 300ms after typing stops, since the path may
+	// be an unreachable network share. Timer.Stop can't cancel a started callback,
+	// so docsCheckGuard drops a superseded result by generation.
 	var docsCheckTimer *time.Timer
 	var docsCheckGuard debounceGuard
 	updateDocsValidation := func(path string) {
@@ -301,7 +286,7 @@ func (um *UIManager) showSettingsView() {
 			docsCheckTimer.Stop()
 		}
 		if path == "" {
-			docsCheckGuard.next() // supersede any in-flight check; there's nothing to show
+			docsCheckGuard.next() // supersede any running check
 			validationIcon.Hide()
 			validationLabel.Hide()
 			return
@@ -312,7 +297,7 @@ func (um *UIManager) showSettingsView() {
 			_, statErr := os.Stat(cfgPath)
 			fyne.Do(func() {
 				if !docsCheckGuard.current(gen) {
-					return // superseded by a newer check
+					return
 				}
 				if statErr == nil {
 					validationIcon.SetResource(theme.ConfirmIcon())
@@ -329,7 +314,7 @@ func (um *UIManager) showSettingsView() {
 
 	updateDocsValidation(docsBasePathEntry.Text)
 
-	// blank = use default; otherwise must be a valid https URL (shared with the stored-config guard).
+	// Blank means the default; domain.IsValidHTTPSURL also guards the stored config.
 	httpsOrBlankValidator := func(s string) error {
 		if strings.TrimSpace(s) == "" || domain.IsValidHTTPSURL(s) {
 			return nil
@@ -362,8 +347,7 @@ func (um *UIManager) showSettingsView() {
 	nightlyMirrorEntry.AlwaysShowValidationError = true
 	nightlyMirrorEntry.Validate()
 
-	// Default client selector. Pre-selects the configured client; an unknown or
-	// empty stored value simply leaves the dropdown unselected.
+	// An unknown or empty stored client leaves the dropdown unselected.
 	defaultClientSelect := newDialogSelect(defaultClientOptions, func(string) {}, onEscape, onEnter)
 	if label, ok := revDefaultClientMap[um.Config.DefaultClient]; ok {
 		defaultClientSelect.SetSelected(label)
@@ -398,9 +382,8 @@ func (um *UIManager) showSettingsView() {
 		um.Config.SubfolderPerClient, onEscape, onEnter,
 	)
 
-	// Dirty-state compares live widget values to a baseline snapshot, never an
-	// OnChanged flag (Entry.OnChanged fires on SetText). Appearance is excluded
-	// from the snapshot because it persists live on click.
+	// Dirty state compares widget values to a baseline, since Entry.OnChanged also
+	// fires on SetText. Appearance saves on click, so the snapshot leaves it out.
 	type settingsSnapshot struct {
 		parentDir, docsBasePath                    string
 		subfolder, autoClose, autoOpenLog, verbose bool
@@ -420,7 +403,6 @@ func (um *UIManager) showSettingsView() {
 	baseline := current()
 	isDirty := func() bool { return current() != baseline }
 
-	// Files & Storage: the install/save anchors plus the subfolder layout switch.
 	filesContent := container.NewVBox(
 		NewSectionHeader("Folders"),
 		NewLabeledField("Parent folder (required)",
@@ -431,10 +413,9 @@ func (um *UIManager) showSettingsView() {
 			container.NewBorder(nil, nil, nil, container.NewHBox(validationIcon, validationLabel, docsBasePathBtn), docsBasePathEntry)),
 		subfolderGroup,
 	)
-	// Scroll as the Border center so its 32px MinSize can't balloon the modal.
+	// The scroll is the Border centre, so its 32px MinSize can't grow the modal.
 	filesBody := container.NewBorder(nil, nil, nil, nil, container.NewVScroll(filesContent))
 
-	// Launching: the new-profile default plus everything that happens at startup.
 	launchingContent := container.NewVBox(
 		NewSectionHeader("Profile defaults"),
 		NewLabeledField("Default client for new profiles",
@@ -454,7 +435,6 @@ func (um *UIManager) showSettingsView() {
 	mirrorBanner.Wrapping = fyne.TextWrapWord
 	mirrorBanner.Importance = widget.LowImportance
 
-	// Network & System: expert-only download overrides + the build target.
 	networkContent := container.NewVBox(
 		NewSectionHeader("Download sources"),
 		mirrorBanner,
@@ -477,11 +457,10 @@ func (um *UIManager) showSettingsView() {
 	}, onEscape)
 
 	var settingsDialog *widget.PopUp
-	var refreshDirty func() // assigned below once the dialog exists; captured early by resetBtn
+	var refreshDirty func() // assigned once the dialog exists; resetBtn captures it first
 
-	// hideSettings clears the scoped-Escape refs (Task 11) on every dialog hide so a
-	// stale overlay ref can't mis-route a later Escape. The pending path check goes
-	// with it: its result would render into a dialog that no longer exists.
+	// hideSettings clears the scoped Escape refs so a stale one can't misroute a
+	// later Escape, and drops the pending path check, whose dialog is gone.
 	hideSettings := func() {
 		if docsCheckTimer != nil {
 			docsCheckTimer.Stop()
@@ -494,11 +473,10 @@ func (um *UIManager) showSettingsView() {
 
 	saveSettings := func() {
 		if strings.TrimSpace(parentDirEntry.Text) == "" || strings.TrimSpace(docsBasePathEntry.Text) == "" {
-			return // backstop; the disabled button is the primary guard
+			return // backstop; the disabled button is the main guard
 		}
-		// Full value snapshot (Profiles is a slice but this handler never mutates it),
-		// so a failed save can revert everything below, including what SaveConfig's
-		// own sanitizeURLs rewrites in place before the write is attempted.
+		// A failed save reverts to this copy, including what sanitizeURLs rewrites in
+		// place. The shared Profiles slice is safe, since this handler never writes it.
 		prevConfig := *um.Config
 		prevSubfolderPerClient := um.Config.SubfolderPerClient
 		preVanilla, preNightly, preJgrpp := vanillaMirrorEntry.Text, nightlyMirrorEntry.Text, jgrppApiUrlEntry.Text
@@ -528,16 +506,15 @@ func (um *UIManager) showSettingsView() {
 
 		if !um.saveConfigOrWarn() {
 			*um.Config = prevConfig
-			return // leave the dialog open so the edits aren't lost; the user can retry
+			return // keep the dialog open so the user can retry
 		}
-		// ParentDir/SubfolderPerClient may have moved where installs are searched,
-		// and a mirror or API URL change makes cached upstream tags come from the
-		// wrong source; invalidate unconditionally so a stale answer can't survive.
+		// The folder settings move where installs are searched, and a URL change
+		// stales the cached upstream tags, so invalidate everything.
 		um.diskLookups.invalidate()
 		um.upstream.invalidate()
 		um.versionLists.invalidate()
 		if um.profileListRefresh != nil {
-			um.profileListRefresh() // move the §14 startup marker if AutoLaunchProfile changed here
+			um.profileListRefresh() // moves the startup marker if AutoLaunchProfile changed
 		}
 		if settingsDialog != nil {
 			hideSettings()
@@ -550,7 +527,7 @@ func (um *UIManager) showSettingsView() {
 			)
 		}
 
-		// sanitizeURLs (in SaveConfig) silently resets invalid mirror URLs; surface that.
+		// SaveConfig's sanitizeURLs resets invalid URLs and reports nothing, so tell the user.
 		reset := mirrorResetDiff([]mirrorField{
 			{"Vanilla releases CDN base URL", preVanilla, um.Config.VanillaMirror},
 			{"Vanilla nightly CDN base URL", preNightly, um.Config.NightlyMirror},
@@ -571,8 +548,7 @@ func (um *UIManager) showSettingsView() {
 	statusLabel.Wrapping = fyne.TextWrapWord
 	statusLabel.Importance = widget.LowImportance
 
-	// updateState is the real Save gate; Fyne only auto-validates Entry, so a new
-	// required field must be wired in here.
+	// updateState gates Save; Fyne validates only Entry, so wire new required fields in here.
 	updateState := func(string) {
 		switch {
 		case strings.TrimSpace(parentDirEntry.Text) == "":
@@ -586,8 +562,6 @@ func (um *UIManager) showSettingsView() {
 			saveBtn.Enable()
 		}
 	}
-	// cancelOrConfirm closes the dialog directly when clean, else asks before discarding.
-	// Reused by the Cancel button and (Task 11) the scoped Escape handler.
 	cancelOrConfirm = func() {
 		if !isDirty() {
 			hideSettings()
@@ -603,8 +577,8 @@ func (um *UIManager) showSettingsView() {
 	}
 	cancelBtn := newDialogButton("Cancel", cancelOrConfirm, onEscape)
 
-	// Reset stages the factory defaults into the widgets (persisted only on Save);
-	// theme/accent persist immediately via applyAppearance (persist-on-click model).
+	// Reset fills the widgets with defaults that save only on Save; theme and
+	// accent save at once through applyAppearance.
 	resetBtn := newDialogButton("Reset to defaults", func() {
 		um.newConfirmDialog("Reset to defaults?", "Reset", "Cancel",
 			"Reset all settings to their defaults? Your profiles are not affected.",
@@ -618,31 +592,29 @@ func (um *UIManager) showSettingsView() {
 				vanillaMirrorEntry.SetText("")
 				nightlyMirrorEntry.SetText("")
 				jgrppApiUrlEntry.SetText("")
-				osTypeSelect.SetSelected(osTypeValueToLabel(osDetected, "")) // auto-detect
+				osTypeSelect.SetSelected(osTypeValueToLabel(osDetected, ""))
 				autoCloseCheck.SetChecked(false)
 				autoOpenLogCheck.SetChecked(false)
 				verboseCheck.SetChecked(false)
 				autoLaunchSelect.SetSelected(autoLaunchOffLabel)
-				// DefaultClient is left as-is (optional; see spec §12).
-				um.applyAppearance("dark", 0) // persists immediately (persist-on-click model)
+				// DefaultClient keeps its value.
+				um.applyAppearance("dark", 0) // saves immediately
 				updateState("")
 				refreshDirty()
 			}).Show()
 	}, onEscape)
-	resetBtn.Importance = widget.LowImportance // its confirm carries the warning; a filled button outranked Save
+	resetBtn.Importance = widget.LowImportance // its confirm carries the warning; a filled button would outrank Save
 
-	// statusLabel sits below the tabs (above the toolbar) so the blocking hint is visible from any tab.
+	// statusLabel sits below the tabs so the blocking hint shows on every tab.
 	content := container.NewBorder(nil, statusLabel, nil, nil, tabs)
 	settingsDialog = NewModalDialog(um.Window.Canvas(), "Global settings", content, resetBtn, cancelBtn, saveBtn)
-	// ModalPopUp isn't drag-resizable; this is the initial size, kept honest by the Border-centred scrolls.
+	// ModalPopUp isn't resizable; the Border-centred scrolls hold this size.
 	settingsDialog.Resize(fyne.NewSize(760, 560))
 
-	// Scope the Escape handler to this overlay by identity; cleared on hide via hideSettings.
 	um.settingsOverlay = settingsDialog
 	um.settingsOnEscape = cancelOrConfirm
 
 	titleLabel := findTitleLabel(settingsDialog.Content, "Global settings")
-	// refreshDirty reflects unsaved edits: Save turns high-importance and the title gains " *".
 	refreshDirty = func() {
 		dirty := isDirty()
 		if dirty {

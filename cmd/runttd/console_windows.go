@@ -9,9 +9,9 @@ import (
 
 const attachParentProcess = ^uintptr(0) // ATTACH_PARENT_PROCESS
 
-// attachParentConsole joins the console RunTTD was started from, which a
-// windowsgui binary otherwise detaches from, sending --help and every stderr
-// message nowhere. Redirected handles are left alone so pipes still work.
+// attachParentConsole attaches to the console RunTTD was started from. Without it
+// a windowsgui binary has no console, so --help and stderr print nowhere. It
+// leaves redirected handles alone so pipes still work.
 func attachParentConsole() {
 	outValid := stdHandleValid(syscall.STD_OUTPUT_HANDLE)
 	errValid := stdHandleValid(syscall.STD_ERROR_HANDLE)
@@ -20,7 +20,7 @@ func attachParentConsole() {
 	}
 	attach := syscall.NewLazyDLL("kernel32.dll").NewProc("AttachConsole")
 	if r, _, _ := attach.Call(attachParentProcess); r == 0 {
-		return // no parent console: a double-click or a scheduled run
+		return // no parent console, as with a double-click or a scheduled run
 	}
 	if !outValid {
 		if f, err := os.OpenFile("CONOUT$", os.O_WRONLY, 0); err == nil {

@@ -26,8 +26,8 @@ func valueOrDefault(val, def string) string {
 	return val
 }
 
-// trimSavePrefix strips any leading save/ or save\ segments; the launch path
-// re-joins SavePath against docs/save, so a stored "save/" prefix would double up.
+// trimSavePrefix strips leading save/ or save\ segments. The launch path joins
+// SavePath to docs/save, so a stored "save/" prefix would appear twice.
 func trimSavePrefix(p string) string {
 	for {
 		lowered := strings.ToLower(p)
@@ -40,9 +40,8 @@ func trimSavePrefix(p string) string {
 }
 
 // pathExistsWarning returns a "<label> not found" warning if raw resolves to a
-// missing path, or "" when empty or present. Relative paths resolve against base
-// (the same resolution the launch path uses), so the warning matches what would
-// actually happen at launch.
+// missing path, or "" if raw is empty or exists. Relative paths resolve against
+// base, as they do at launch, so the warning matches the launch.
 func pathExistsWarning(label, raw, base string) string {
 	p := strings.TrimSpace(raw)
 	if p == "" {
@@ -65,16 +64,15 @@ func carryForwardAutoLaunch(oldName, newName, stored string) string {
 	return stored
 }
 
-// showProfileEditor displays the edit modal popup for creating or updating profiles
+// showProfileEditor opens the editor modal; isNew creates a profile instead of editing profileIdx.
 func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	var profile domain.Profile
 	if !isNew {
 		profile = um.Config.Profiles[profileIdx]
 	}
 
-	// cancelOrConfirm/commitSave are defined later (they need widgets built below), but the
-	// dialog* wrappers constructed from here on need something to forward Escape/Enter to
-	// right away; onEscape/onEnter close over the vars so they resolve once assigned.
+	// cancelOrConfirm and commitSave need widgets built below, but the dialog wrappers
+	// need Escape and Enter targets now, so onEscape and onEnter call them through the vars.
 	var cancelOrConfirm func()
 	var commitSave func()
 	onEscape := func() {
@@ -88,7 +86,6 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		}
 	}
 
-	// Form fields
 	nameEntry := newDialogEntry(onEscape, onEnter)
 	nameEntry.SetText(profile.Name)
 	nameEntry.SetPlaceHolder("Profile name")
@@ -111,7 +108,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	}, onEscape)
 	customFolderRow := container.NewBorder(nil, nil, nil, customFolderBtn, customFolderEntry)
 
-	// Text set per client by applyVersionHint; a failed fetch replaces it until the client changes.
+	// applyVersionHint sets the text per client; a failed fetch replaces it until the client changes.
 	versionTrackHint := NewSectionDescription("")
 	versionTrackHint.Hide()
 
@@ -138,10 +135,8 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		applyVersionHint(clientID)
 	}
 
-	// Client selection (Vanilla OpenTTD Releases/Nightly, JGRPP, Custom Executable).
-	// versionFetchGuard drops a slow fetch's result if a newer one has been started
-	// since (e.g. the user switches client A -> B -> A quickly), so it can't
-	// overwrite the newer client's already-applied options with a stale list.
+	// versionFetchGuard drops a slow fetch's result once a newer fetch has started,
+	// so a quick client switch can't overwrite the options with a stale list.
 	var versionFetchGuard debounceGuard
 	fetchVersionsForClient := func(clientID string) {
 		gen := versionFetchGuard.next()
@@ -187,8 +182,8 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	var setCompanyPasswordVisible func(visible bool)
 	// hideEditor is defined later (it needs editDialog), but saveProfile below must call it.
 	var hideEditor func()
-	// refreshDirty is defined later (it needs editDialog's title label); guarded nil checks
-	// let the radios below reference it before then, matching updateState's own pattern.
+	// refreshDirty needs editDialog's title label, so it is defined later; nil checks
+	// let the radios below call it before then.
 	var refreshDirty func()
 	initializingClientSelection := true
 	clientSelect := NewSegmentedRadio(defaultClientOptions, "", func(s string) {
@@ -209,7 +204,6 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 			updateState()
 		}
 	}, onEscape)
-	// Preselect client and version display for new and existing profiles.
 	currentClient := app.EffectiveClient(profile.Client, um.Config.DefaultClient)
 	versionEntry.SetOptions(defaultVersionOptions(currentClient))
 	versionEntry.SetText(displayVersion(currentClient, profile.Version))
@@ -220,7 +214,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	initializingClientSelection = false
 	fetchVersionsForClient(currentClient)
 
-	// Auto-detect mode for legacy configs or unsaved changes
+	// Infer the launch mode for legacy configs that don't store one.
 	if profile.LaunchMode == "" {
 		if profile.ServerIpPort != "" {
 			profile.LaunchMode = "multiplayer"
@@ -301,7 +295,6 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		}
 	}, onEscape)
 
-	// Multiplayer fields
 	ipPortEntry := newDialogEntry(onEscape, onEnter)
 	ipPortEntry.SetText(profile.ServerIpPort)
 	ipPortEntry.SetPlaceHolder("host:port")
@@ -320,7 +313,6 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	companyNumEntry.SetText(profile.ServerCompanyNumber)
 	companyNumEntry.SetPlaceHolder("Optional company number")
 
-	// Save fields
 	savePathEntry := newDialogEntry(onEscape, onEnter)
 	savePathEntry.SetText(profile.SavePath)
 	savePathEntry.SetPlaceHolder("Path to file or folder")
@@ -341,9 +333,8 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	}, onEscape, onEnter)
 	noConfigSaveCheck.SetChecked(profile.NoConfigSave)
 
-	// Checked means "apply", matching the entry's plain-English intent; the stored
-	// field is inverted (ExtraArgsDisabled) so an old profile with the field absent
-	// still defaults to applied, not silently dropped.
+	// The stored field, ExtraArgsDisabled, is the inverse of this check, so an old
+	// profile without the field still applies its arguments.
 	applyExtraArgsCheck := newDialogCheck("Apply custom arguments at launch", func(bool) {
 		if refreshDirty != nil {
 			refreshDirty()
@@ -351,12 +342,11 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	}, onEscape, onEnter)
 	applyExtraArgsCheck.SetChecked(!profile.ExtraArgsDisabled)
 
-	// browseConfigBtn is declared via var/assign (not :=) so its own onTapped
-	// closure below can reference it to disable/re-enable itself around the picker.
+	// browseConfigBtn is declared first so its own callback can disable and re-enable it.
 	var browseConfigBtn *dialogButton
 	browseConfigBtn = newDialogButton("Browse…", func() {
-		browseConfigBtn.Disable() // stops a second picker stacking on top while this one is open
-		// Widget and config reads stay on the UI thread; both can change mid-pick.
+		browseConfigBtn.Disable() // stops a second picker opening on top of this one
+		// Read widgets and config on the UI thread; both can change during the pick.
 		docsBase := um.Config.DocsBasePath
 		startPath := strings.TrimSpace(configFileEntry.Text)
 		if startPath == "" && docsBase != "" {
@@ -384,7 +374,6 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	}, onEscape)
 	browseConfigBtn.Icon = theme.FileIcon()
 
-	// NewGRF scan mode selection
 	newgrfLabelMap := map[string]string{
 		"":   "Default",
 		"Q":  "Skip Startup",
@@ -402,7 +391,6 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		}
 	}, onEscape)
 
-	// Auto-Latest Filter selection
 	filterLabelMap := map[string]string{
 		"both": "Saves & Scenarios",
 		"sav":  "Saves Only",
@@ -519,7 +507,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	companyPassGroup := container.NewVBox(widget.NewLabel("Company password"), companyPassEntry)
 	companyDetailsRow := container.NewStack()
 
-	// Rebuild as 1 column when -P is unsupported; hiding alone strands Company Number in a half-width grid.
+	// Rebuild as one column when -P is unsupported; hiding alone leaves Company number in a half-width grid.
 	setCompanyPasswordVisible = func(visible bool) {
 		companyDetailsRow.Objects = nil
 		if visible {
@@ -529,8 +517,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		}
 		companyDetailsRow.Refresh()
 	}
-	// Set initial visibility now that the helper is assigned (companyNumEntry/
-	// companyPassEntry are constructed above, so this can't run any earlier).
+	// The helper and both company entries now exist, so set the initial visibility here.
 	setCompanyPasswordVisible(app.ClientSupportsCompanyPassword(companyPasswordClientID(currentClient)))
 
 	multiplayerOption.Objects = []fyne.CanvasObject{
@@ -585,15 +572,8 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		return true, ""
 	}
 
-	// pathCheckTimer debounces the two disk-touching warnings below: validate()'s
-	// own checks are pure and show instantly, but a stat on an unreachable network
-	// share must not run on every keystroke (cancel-and-reset, so a burst of
-	// keystrokes triggers exactly one pair of stats, 300ms after typing pauses).
-	// pathCheckGuard additionally covers Timer.Stop()'s documented gap (it can't
-	// cancel a callback that already started): a slow, superseded check is
-	// dropped by generation rather than allowed to overwrite a newer result,
-	// including validate()'s own instant message, which a stale check could
-	// otherwise clobber after the fact.
+	// pathCheckTimer delays the disk stats until typing pauses, since a stat on an unreachable share is slow.
+	// pathCheckGuard drops a check that Timer.Stop could not cancel, so it can't overwrite a newer message.
 	var pathCheckTimer *time.Timer
 	var pathCheckGuard debounceGuard
 	setStatus := func() {
@@ -602,18 +582,16 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		}
 		ok, message := validate()
 		if !ok {
-			pathCheckGuard.next() // supersede any in-flight check; this message wins
+			pathCheckGuard.next() // drop any running check so this message stays
 			statusLabel.SetText(message)
 			statusLabel.Refresh()
 			return
 		}
 
-		// Capture widget values now (UI thread); the timer callback below must not
-		// touch Fyne widgets off-thread, only these plain strings and the disk.
+		// Read widgets now, on the UI thread; the timer callback runs off it and uses only these strings.
 		configPath := configFileEntry.Text
 		docsBase := um.Config.DocsBasePath
-		// Save path is only used in file/folder mode; resolve it the way launch
-		// does (relative to docs/save, after stripping a leading save/ prefix).
+		// Only file and folder modes use the save path; resolve it as launch does.
 		mode := modeMap[modeSelect.Selected]
 		checkSave := mode == "file" || mode == "folder"
 		rawSave := trimSavePrefix(strings.TrimSpace(savePathEntry.Text))
@@ -673,7 +651,6 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		profile.SaveSearchSubfolders = includeSubfoldersCheck.Checked
 		profile.ExtraArgs = strings.TrimSpace(extraArgsEntry.Text)
 
-		// Persist NewGRF scan mode
 		if sel := newgrfRadio.Selected; sel != "" {
 			if v, ok := revNewgrfLabelMap[sel]; ok {
 				profile.NewGRFScanMode = v
@@ -704,9 +681,8 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 			profile.ServerIpPort = ""
 		}
 
-		// Snapshot what save is about to overwrite, so a failed write can be fully
-		// undone: leaving any of this applied would let a later, unrelated save
-		// (drag-reorder, an accent click) silently persist an edit the user discarded.
+		// Snapshot what the save overwrites so a failed write can be undone in full;
+		// otherwise a later, unrelated save would persist the discarded edit.
 		var prevProfile domain.Profile
 		if !isNew {
 			prevProfile = um.Config.Profiles[profileIdx]
@@ -736,9 +712,8 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		}
 		hideEditor()
 		if runAfter {
-			// Launch via the rebuilt main view so it honors AutoOpenLog and shows
-			// the launch band, rather than always forcing the log view open.
-			um.suppressAutoCloseOnce = false // Save & Run is a manual launch; don't inherit a stale startup-suppression.
+			// Launch through the rebuilt main view so it honours AutoOpenLog and shows the launch band.
+			um.suppressAutoCloseOnce = false // Save & run is a manual launch; clear any stale startup suppression
 			um.pendingLaunchIdx = savedIdx
 		}
 		um.Window.SetContent(um.makeMainView())
@@ -791,8 +766,8 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		saveAndRunBtn.SetText("Create & run")
 	}
 
-	// Dirty-state compares live widget values to a baseline snapshot, the same
-	// approach the settings dialog uses, so Cancel/Escape can't silently discard edits.
+	// Dirty state compares live widget values to a baseline, as the settings dialog
+	// does, so Cancel and Escape can ask before discarding edits.
 	type profileSnapshot struct {
 		name, client, version, customFolder, mode                 string
 		ipPort, serverPass, companyNum, companyPass               string
@@ -815,8 +790,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	isDirty := func() bool { return current() != baseline }
 
 	hideEditor = func() {
-		// The pending path check goes with the dialog: its result would render
-		// into widgets that no longer exist on screen.
+		// Stop the pending path check; its result would land in widgets that are gone.
 		if pathCheckTimer != nil {
 			pathCheckTimer.Stop()
 		}
@@ -874,7 +848,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	editDialog = NewModalDialog(um.Window.Canvas(), dialogTitle, form, cancelBtn, saveBtn, saveAndRunBtn)
 	editDialog.Resize(fyne.NewSize(850, 600))
 
-	// Scope the Escape handler to this overlay by identity; cleared on hide via hideEditor.
+	// Scope the Escape handler to this overlay by identity; hideEditor clears it.
 	um.editorOverlay = editDialog
 	um.editorOnEscape = cancelOrConfirm
 

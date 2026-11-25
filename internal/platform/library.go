@@ -52,9 +52,8 @@ func managedRoots(cfg *domain.Config) []string {
 	return roots
 }
 
-// DeleteInstalledVersion removes a folder only if it sits strictly inside a
-// managed download root (never a root itself), guarding against deleting the
-// parent or anything outside it.
+// DeleteInstalledVersion removes path only if it sits strictly inside a managed
+// download root, never a root itself or anything outside one.
 func DeleteInstalledVersion(cfg *domain.Config, path string) error {
 	abs, err := filepath.Abs(path)
 	if err != nil {
@@ -83,11 +82,11 @@ var versionRe = regexp.MustCompile(`(\d+\.\d+(?:\.\d+)?)`)
 // nightlyDateTokenRe captures the YYYYMMDD build date of a nightly folder name.
 var nightlyDateTokenRe = regexp.MustCompile(`^openttd-((?:19|20)\d{6})`)
 
-// osTagRe matches the trailing OS/arch tag. The linux branch covers any variant
-// (generic, dedicated, debian-*, ubuntu-*) ending in a known arch, not just generic.
+// osTagRe matches the trailing OS tag. Its linux branch accepts any variant ending in
+// a known arch, such as generic, dedicated, debian-* or ubuntu-*.
 var osTagRe = regexp.MustCompile(`(?i)-(windows-(?:win64|win32|arm64)|mingw-(?:win64|win32)|linux-[a-z0-9-]+-(?:amd64|arm64|i386)|macos-universal)$`)
 
-// classifyClientFolder returns the client a folder belongs to, or "" if unrecognized.
+// classifyClientFolder returns the client a folder belongs to, or "" if unrecognised.
 func classifyClientFolder(name string) string {
 	lname := strings.ToLower(name)
 	if strings.Contains(lname, "jgrpp") {
@@ -103,10 +102,10 @@ func classifyClientFolder(name string) string {
 }
 
 // ScanInstalledVersions returns one InstalledVersion per immediate subfolder of
-// the managed download directories, classified by client (Client == "" if none).
+// the managed download directories, with Client empty when unrecognised.
 func ScanInstalledVersions(cfg *domain.Config) []domain.InstalledVersion {
 	var out []domain.InstalledVersion
-	seen := map[string]bool{} // guard against a path appearing under two roots
+	seen := map[string]bool{} // a path may appear under two roots
 	for _, root := range managedRoots(cfg) {
 		entries, err := os.ReadDir(root)
 		if err != nil {
@@ -114,7 +113,7 @@ func ScanInstalledVersions(cfg *domain.Config) []domain.InstalledVersion {
 		}
 		for _, entry := range entries {
 			if !entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
-				continue // skip dot-prefixed temp/backup dirs (.extract-, .bak-)
+				continue // skip .extract- and .bak- temp dirs
 			}
 			path := filepath.Join(root, entry.Name())
 			if seen[path] {
@@ -140,9 +139,8 @@ func ScanInstalledVersions(cfg *domain.Config) []domain.InstalledVersion {
 	return out
 }
 
-// parseVersionFromName extracts a version token for display/sort: a nightly's
-// YYYYMMDD build date formatted YYYY-MM-DD, else everything from the dotted
-// version to the OS tag, so pre-release suffixes (16.0-beta2) survive.
+// parseVersionFromName returns a nightly's build date as YYYY-MM-DD, else the text
+// from the dotted version to the OS tag, so suffixes such as 16.0-beta2 survive.
 func parseVersionFromName(name string) string {
 	l := strings.ToLower(name)
 	if m := nightlyDateTokenRe.FindStringSubmatch(l); len(m) == 2 {
@@ -160,20 +158,19 @@ func parseVersionFromName(name string) string {
 	return name[loc[0]:end]
 }
 
-// VersionFromFolder returns the display version of an install folder path, the
-// same token the library shows for it.
+// VersionFromFolder returns the version the library shows for an install folder path.
 func VersionFromFolder(path string) string {
 	return parseVersionFromName(filepath.Base(path))
 }
 
 // IsPreReleaseVersion reports whether a version tag is a beta or release candidate,
-// i.e. one the "stable" track never resolves to.
+// which the stable track never resolves to.
 func IsPreReleaseVersion(version string) bool {
 	lower := strings.ToLower(version)
 	return strings.Contains(lower, "-rc") || strings.Contains(lower, "beta")
 }
 
-// parseOSTag returns the trailing OS/arch tag (lowercased), or "" if absent.
+// parseOSTag returns the lowercased trailing OS tag, or "" if absent.
 func parseOSTag(name string) string {
 	m := osTagRe.FindStringSubmatch(name)
 	if len(m) == 2 {
@@ -182,15 +179,13 @@ func parseOSTag(name string) string {
 	return ""
 }
 
-// linuxFileManagers are tried in order when xdg-open has no directory handler
-// (e.g. under WSLg, which ships no desktop session or file manager).
+// linuxFileManagers are tried in order when xdg-open has no directory handler, as
+// under WSLg, which ships no desktop session or file manager.
 var linuxFileManagers = []string{"nautilus", "dolphin", "thunar", "nemo", "pcmanfm", "caja"}
 
-// RevealInFileManager opens the given folder in the OS file manager.
-//
-// Must NOT set the no-window SysProcAttr: HideWindow/CREATE_NO_WINDOW would
-// suppress the very Explorer window we want (Start() then returns nil and the
-// click silently does nothing).
+// RevealInFileManager opens path in the OS file manager. It must not set the
+// no-window SysProcAttr, which hides the Explorer window; Start still returns nil,
+// so the click does nothing.
 func RevealInFileManager(path string) error {
 	switch runtime.GOOS {
 	case "windows":
@@ -202,14 +197,14 @@ func RevealInFileManager(path string) error {
 	}
 }
 
-// revealFileLinuxTarget is the path to open when revealing a file on Linux: its
-// parent directory, since Linux file managers lack a portable "select" flag.
+// revealFileLinuxTarget returns the parent directory of path, since Linux file
+// managers lack a portable select flag.
 func revealFileLinuxTarget(path string) string {
 	return filepath.Dir(path)
 }
 
-// RevealFileInFileManager opens the folder containing path with the file
-// selected (Windows/macOS); on Linux it opens the parent directory.
+// RevealFileInFileManager opens the folder containing path with the file selected
+// on Windows and macOS; on Linux it only opens the folder.
 func RevealFileInFileManager(path string) error {
 	switch runtime.GOOS {
 	case "windows":
@@ -221,9 +216,8 @@ func RevealFileInFileManager(path string) error {
 	}
 }
 
-// revealLinux Run()s xdg-open (so a non-zero "no handler" exit is detected, not
-// mistaken for success) and falls back through linuxFileManagers, returning an
-// error if nothing worked.
+// revealLinux tries xdg-open, then each of linuxFileManagers. It waits on xdg-open
+// so a non-zero "no handler" exit counts as failure.
 func revealLinux(path string) error {
 	if _, err := exec.LookPath("xdg-open"); err == nil {
 		if err := exec.Command("xdg-open", path).Run(); err == nil {

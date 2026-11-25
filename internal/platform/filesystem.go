@@ -14,7 +14,7 @@ import (
 	"runttd/internal/domain"
 )
 
-// DefaultOSType returns the platform-specific release package naming classification
+// DefaultOSType returns the release asset OS tag for the running platform.
 func DefaultOSType() string {
 	switch runtime.GOOS {
 	case "windows":
@@ -33,9 +33,8 @@ func DefaultOSType() string {
 	}
 }
 
-// resolveOSType returns the OS/arch tag lowercased, falling back to the detected
-// default when blank ("Auto-detect"). Always non-empty: match assets against this,
-// never raw cfg.OSType (an empty tag substring-matches everything).
+// resolveOSType returns the lowercased OS tag, or the detected default when blank.
+// Match assets against it, never raw cfg.OSType, since an empty tag substring-matches everything.
 func resolveOSType(cfg *domain.Config) string {
 	var osType string
 	if cfg != nil {
@@ -47,14 +46,9 @@ func resolveOSType(cfg *domain.Config) string {
 	return strings.ToLower(osType)
 }
 
-// ClientPlatformAliases resolves lowercase platform tags for filename/manifest
-// matching, canonical first. Windows lists include cross-arch fallbacks (64-bit
-// and ARM64 Windows run x86/x64 binaries via WOW64/emulation); macOS and Linux
-// do not (a 32-bit Linux binary often won't launch on a pure-64-bit system).
-// Matching is naive strings.Contains, so the bare "win32" token (for 0.1.0's
-// prefix-less openttd-0.1.0-win32.zip) MUST stay last or it would shadow
-// "windows-win32". Keep "win32" last.
-// clientPlatformAliasOverrides holds the order-critical cross-arch fallback chains (canonical first, bare "win32" last); other OS types fall back to [osType].
+// clientPlatformAliasOverrides holds the order-critical alias chains, canonical first. Only
+// Windows gets cross-arch fallbacks, run via WOW64 or emulation. Matching uses strings.Contains,
+// so the bare "win32" for 0.1.0's assets must stay last or it shadows "windows-win32".
 var clientPlatformAliasOverrides = map[string][]string{
 	"windows-win64":   {"windows-win64", "mingw-win64", "windows-win32", "win32"},
 	"windows-win32":   {"windows-win32", "mingw-win32", "win32"},
@@ -70,7 +64,8 @@ func ClientPlatformAliases(cfg *domain.Config) []string {
 	return []string{osType}
 }
 
-// FolderMatchesAnyAlias verifies if a folder name contains any specified OS platform alias
+// FolderMatchesAnyAlias reports whether name contains any alias. Aliases are lowercased
+// and name is not, so callers pass it lowercased.
 func FolderMatchesAnyAlias(name string, aliases []string) bool {
 	for _, alias := range aliases {
 		alias = strings.ToLower(strings.TrimSpace(alias))
@@ -84,8 +79,8 @@ func FolderMatchesAnyAlias(name string, aliases []string) bool {
 	return false
 }
 
-// canonicalOSTag maps the bare "win32" token (filename-only alias for 0.1.0's
-// prefix-less asset) to the canonical folder tag; all other tags pass through.
+// canonicalOSTag maps the bare "win32" filename alias to the folder tag "windows-win32";
+// other tags pass through.
 func canonicalOSTag(tag string) string {
 	if tag == "win32" {
 		return "windows-win32"
@@ -94,19 +89,16 @@ func canonicalOSTag(tag string) string {
 }
 
 // osTagStart marks where the OS tag begins in an extracted folder name; the
-// version slice is everything between "openttd-" and this boundary.
+// version slice runs from "openttd-" to this boundary.
 var osTagStart = regexp.MustCompile(`-(?:windows|mingw|macos|macosx|linux)\b`)
 
-// jgrppOSTagStart is osTagStart's jgrpp counterpart, matched case-insensitively
-// because jgrpp's MINGW custom builds tag their OS in upper case (MINGW-winNN)
-// unlike every other build this launcher installs.
+// jgrppOSTagStart is osTagStart for jgrpp. It ignores case because jgrpp's MINGW
+// builds tag their OS in upper case, as in MINGW-winNN.
 var jgrppOSTagStart = regexp.MustCompile(`(?i)-(?:windows|mingw|macos|macosx|linux)\b`)
 
-// jgrppVersionMatchesFolder reports whether a jgrpp folder is exactly the
-// requested version, the same exact-match rule VersionMatchesFolder applies to
-// vanilla: comparing the version slice (between "jgrpp-" and the OS tag) for
-// equality, so a pin on "0.46.1" never matches an installed "0.46.12" folder,
-// and "0.66" never matches a "0.66-rc1" pre-release.
+// jgrppVersionMatchesFolder applies the VersionMatchesFolder rule to jgrpp, comparing
+// the slice between "jgrpp-" and the OS tag. A pin on "0.46.1" never matches "0.46.12",
+// and "0.66" never matches "0.66-rc1".
 func jgrppVersionMatchesFolder(name, version string) bool {
 	idx := strings.Index(name, "jgrpp-")
 	if idx < 0 {
@@ -120,8 +112,8 @@ func jgrppVersionMatchesFolder(name, version string) bool {
 }
 
 // VersionMatchesFolder reports whether a vanilla folder is exactly the requested
-// version. It compares the version slice (between the "openttd-" prefix and the
-// OS tag) for equality, so "1.2.0" never matches a "1.2.0-beta1" folder.
+// version. It compares the slice between "openttd-" and the OS tag, so "1.2.0"
+// never matches a "1.2.0-beta1" folder.
 func VersionMatchesFolder(name, version string) bool {
 	n := strings.TrimPrefix(name, "openttd-")
 	if loc := osTagStart.FindStringIndex(n); loc != nil {
@@ -140,7 +132,7 @@ func ClientDownloadDir(cfg *domain.Config, client string) string {
 	return cfg.ParentDir
 }
 
-// logExtractOutput appends non-empty extractor output lines to the logger, if any
+// logExtractOutput logs each non-empty line of extractor output; logger may be nil.
 func logExtractOutput(logger *Logger, out []byte) {
 	if logger == nil || len(out) == 0 {
 		return
@@ -154,7 +146,8 @@ func logExtractOutput(logger *Logger, out []byte) {
 	}
 }
 
-// runExtractor runs an extraction command with no console window, logging its output, reporting a clear error if the tool is missing or extraction fails
+// runExtractor runs cmd with no console window and logs its output. It fails early
+// if tool is not on PATH.
 func runExtractor(tool, archivePath string, cmd *exec.Cmd, logger *Logger) error {
 	if _, err := exec.LookPath(tool); err != nil {
 		return fmt.Errorf("%q not found on PATH; install it to extract %s", tool, filepath.Base(archivePath))
@@ -175,7 +168,7 @@ func hasTarExt(name string) bool {
 		strings.HasSuffix(name, ".tar.gz")
 }
 
-// ExtractArchive decompresses tar.xz, zip, or dmg archives depending on current operating system capabilities
+// ExtractArchive extracts a tarball, zip or dmg into destDir with the platform's own tools.
 func ExtractArchive(archivePath, destDir string, logger *Logger) error {
 	if hasTarExt(archivePath) {
 		cmd := exec.Command("tar", "-xf", archivePath, "-C", destDir)
@@ -186,9 +179,8 @@ func ExtractArchive(archivePath, destDir string, logger *Logger) error {
 	}
 	// .zip
 	if runtime.GOOS == "windows" {
-		// Expand-Archive's parameter binder cannot read $args[N], so the paths
-		// are embedded directly, single-quoted with '' escaping to stay injection-safe.
-		// $ProgressPreference is silenced so the progress bar is not captured as noise.
+		// Expand-Archive can't bind $args[N], so the paths are embedded with '' escaping to stay injection-safe.
+		// Silencing $ProgressPreference keeps the progress bar out of the captured output.
 		script := fmt.Sprintf(
 			"$ProgressPreference='SilentlyContinue'; Expand-Archive -LiteralPath '%s' -DestinationPath '%s' -Force",
 			strings.ReplaceAll(archivePath, "'", "''"),
@@ -207,7 +199,8 @@ func ExtractArchive(archivePath, destDir string, logger *Logger) error {
 	return runExtractor("unzip", archivePath, cmd, logger)
 }
 
-// ExtractDMG mounts a macOS DMG and copies over any contained .app bundles into target directory
+// ExtractDMG mounts a DMG and copies its .app bundles into a folder under destDir
+// named after the image.
 func ExtractDMG(dmgPath, destDir string) error {
 	if _, err := exec.LookPath("hdiutil"); err != nil {
 		return fmt.Errorf("%q not found on PATH; install it to extract %s", "hdiutil", filepath.Base(dmgPath))
@@ -250,7 +243,8 @@ func ExtractDMG(dmgPath, destDir string) error {
 	return nil
 }
 
-// FindVersionFolderClient finds client-specific installations using matching platform architecture aliases
+// FindVersionFolderClient returns the folder in parentDir holding client's version for
+// this platform, or "" if none.
 func FindVersionFolderClient(parentDir, version, client string, cfg *domain.Config) string {
 	entries, err := os.ReadDir(parentDir)
 	if err != nil {
@@ -261,7 +255,7 @@ func FindVersionFolderClient(parentDir, version, client string, cfg *domain.Conf
 
 	for _, entry := range entries {
 		if !entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
-			continue // skip dot-prefixed temp/backup dirs (.extract-, .bak-)
+			continue // skip .extract- and .bak- temp dirs
 		}
 		name := entry.Name()
 		switch client {
@@ -293,16 +287,15 @@ func FindVersionFolderClient(parentDir, version, client string, cfg *domain.Conf
 	return ""
 }
 
-// FindLatestSaveFile returns the newest game file in gamePath matching the
-// specified save filter, by mod time. includeSubfolders extends the search to
-// the whole tree; directory symlinks are never followed either way.
+// FindLatestSaveFile returns the most recently modified file in gamePath matching
+// filter. includeSubfolders searches the whole tree; directory symlinks are never followed.
 func FindLatestSaveFile(gamePath string, filter string, includeSubfolders bool) string {
 	var latestFile string
 	var latestTime time.Time
 
 	_ = filepath.WalkDir(gamePath, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
-			return nil // unreadable entry: skip it rather than abort the search
+			return nil // skip an unreadable entry rather than abort the search
 		}
 		if entry.IsDir() {
 			if !includeSubfolders && path != gamePath {
@@ -337,7 +330,8 @@ func FindLatestSaveFile(gamePath string, filter string, includeSubfolders bool) 
 	return latestFile
 }
 
-// ResolveConfigPath searches candidate directories and returns the absolute config path
+// ResolveConfigPath returns the first existing runttd-config.json in the working
+// directory, the executable's directory or its parent, else the first candidate.
 func ResolveConfigPath() string {
 	candidates := make([]string, 0, 3)
 
@@ -370,7 +364,7 @@ func ResolveConfigPath() string {
 	return "runttd-config.json"
 }
 
-// ResolveLogPath returns the resolved log file path located next to the config file
+// ResolveLogPath returns the log.txt path next to the config file.
 func ResolveLogPath(configPath string) string {
 	return filepath.Join(filepath.Dir(configPath), "log.txt")
 }

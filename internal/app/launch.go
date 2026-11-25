@@ -18,7 +18,7 @@ type LaunchResult int
 const (
 	LaunchStarted      LaunchResult = iota
 	LaunchCancelled                 // ctx was cancelled, or the confirm gate declined
-	LaunchProfileError              // the profile's own setup (its custom folder) is unusable
+	LaunchProfileError              // the custom or install folder is unusable
 	LaunchVersionError              // the version could not be resolved, downloaded, or located
 	LaunchStartError                // the install is present but the game did not start
 )
@@ -35,16 +35,15 @@ type LaunchDeps struct {
 	OnProgress   platform.ProgressFunc
 	OnError      func()
 
-	// InvalidateCaches is called once a download has landed a new folder on disk.
+	// InvalidateCaches is called after a download adds a new folder on disk.
 	InvalidateCaches func()
 
-	// Confirm gates the download of a pre-1.2.0 vanilla build (no bundled
-	// graphics) and blocks until answered. A nil Confirm declines.
+	// Confirm asks before downloading a pre-1.2.0 vanilla build, which has no
+	// bundled graphics, and blocks until answered. A nil Confirm declines.
 	Confirm func(message string) bool
 
 	// OnProcessStarted, when set, receives a function that blocks until the game
-	// exits and returns its exit code. Leaving it nil keeps the launcher's
-	// fire-and-forget behaviour: the game is started and never waited on.
+	// exits and returns its exit code. When nil, nothing waits on the game.
 	OnProcessStarted func(wait func() int)
 }
 
@@ -71,8 +70,7 @@ func (d LaunchDeps) confirm(message string) bool {
 }
 
 // execute starts the game from versionFolder and reports the outcome. ctx must
-// not be cancellable: cancelling after the game has started would kill it
-// through exec.CommandContext.
+// not be cancellable, since exec.CommandContext kills the game on cancel.
 func (d LaunchDeps) execute(ctx context.Context, versionFolder string, profile domain.Profile, client string) LaunchResult {
 	started, wait := platform.StartOpenTTD(ctx, versionFolder, profile, d.Config.DocsBasePath, ClientSupportsCompanyPassword(client), d.Observer)
 	if !started {
@@ -88,9 +86,8 @@ func (d LaunchDeps) execute(ctx context.Context, versionFolder string, profile d
 }
 
 // LaunchProfile runs the resolve, ensure-installed and start pipeline for one
-// profile. ctx governs only the version check and the download/extract step;
-// cancelling it is how the Cancel button works. The game starts on its own
-// context, for the reason execute documents.
+// profile. ctx covers only the version check and the download, and the Cancel
+// button cancels it. The game starts on its own context, as execute requires.
 func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps) LaunchResult {
 	deps.status("Resolving profile and version")
 	deps.Observer.LogImportant(fmt.Sprintf("Launching profile %q", profile.Name))
@@ -127,23 +124,18 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 		deps.Observer.LogImportant(fmt.Sprintf("Resolving the latest %s version on the %s track", client, latestTrack))
 		version = platform.CheckForNewVersionForClientTrack(ctx, client, deps.Config, latestTrack, deps.Logger)
 		if errors.Is(ctx.Err(), context.Canceled) {
-			// A cancel here must abort the whole launch, not fall back to
-			// launching whatever's already installed; that would be Cancel
-			// silently not cancelling, and the launch band would show a
-			// dishonest "Launched" straight after the user clicked Cancel.
+			// Abort here; falling back to a local install would show "Launched"
+			// after the user clicked Cancel.
 			deps.Observer.LogImportant("Cancelled: version check was cancelled by the user.")
 			deps.status("Cancelled")
 			deps.failed()
 			return LaunchCancelled
 		}
 		if version == "" {
-			// The remote lookup failed or returned nothing, typically because the
-			// download server is unreachable (offline). Skip the update check and
-			// fall back to launching the newest install already on disk.
 			deps.Observer.LogImportant("Could not reach the download server to check for a newer version. Using the latest local install instead.")
 			deps.status("Update check unavailable, possibly offline. Using the latest local install")
-			// Highest-version install on this track (matches the online launch target
-			// and the status dot); NOT newest-by-mod-time, which a re-downloaded older build wins.
+			// Pick by version, as the status dot does; by mod time a re-downloaded
+			// older build would win.
 			versionFolder := HighestInstalledFolderInRoot(deps.Config, client, latestTrack)
 			if versionFolder == "" {
 				deps.status("Failed: offline, and no local install of this client")
@@ -166,7 +158,7 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 	if versionFolder == "" {
 		deps.status("Version not found locally, downloading")
 		deps.Observer.LogImportant(fmt.Sprintf("Version %s is not installed. Downloading it for %s.", version, client))
-		// Block until the caller confirms before downloading a pre-1.2.0 vanilla build (no bundled graphics).
+		// Pre-1.2.0 vanilla builds have no bundled graphics.
 		if (client == "vanilla" || client == "vanilla-nightly") && platform.VanillaNeedsBaseSetWarning(version) {
 			if !deps.confirm(veryOldVersionWarning(version)) {
 				deps.Observer.LogImportant(fmt.Sprintf("Cancelled: %s needs manual setup before it can run.", version))
@@ -187,8 +179,7 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 			deps.failed()
 			return LaunchVersionError
 		}
-		// A new folder landed on disk; the dot cache's answers for this client are
-		// now stale regardless of which view (or none) is showing when this completes.
+		// The new folder makes the status dot cache stale, whichever view is showing.
 		deps.invalidateCaches()
 		deps.status("Download complete, resolving extracted folder")
 		versionFolder = platform.FindVersionFolderClient(platform.ClientDownloadDir(deps.Config, client), version, client, deps.Config)
@@ -200,9 +191,8 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 		}
 	}
 
-	// A cancel can land here with nothing left to interrupt (e.g. the version was
-	// already installed locally, so the download step above never even ran);
-	// check explicitly rather than launching anyway just because nothing failed.
+	// When the version was already installed, no step above checked ctx, so check
+	// for a cancel here before starting.
 	if errors.Is(ctx.Err(), context.Canceled) {
 		deps.Observer.LogImportant("Cancelled: launch was cancelled by the user before starting OpenTTD.")
 		deps.status("Cancelled")
@@ -215,10 +205,9 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 	return deps.execute(context.Background(), versionFolder, profile, client)
 }
 
-// LaunchInstalledFolder starts the game from an already-installed folder with
-// no profile settings: main menu, no save, no server, no extra arguments. The
-// folder is launched as-is, never re-resolved through version matching, so two
-// same-version installs differing only by OS tag cannot collapse into one.
+// LaunchInstalledFolder starts the game from folder at the main menu, with no
+// profile settings. It skips version matching, so two same-version installs that
+// differ only by OS tag stay distinct.
 func LaunchInstalledFolder(folder, client string, deps LaunchDeps) LaunchResult {
 	if _, err := os.Stat(folder); err != nil {
 		deps.status("Failed: install folder does not exist")
@@ -231,8 +220,8 @@ func LaunchInstalledFolder(folder, client string, deps LaunchDeps) LaunchResult 
 	return deps.execute(context.Background(), folder, domain.Profile{}, client)
 }
 
-// veryOldVersionWarning is the text put to Confirm before downloading a
-// pre-1.2.0 build, so the GUI dialog and a headless refusal describe the same problem.
+// veryOldVersionWarning is the Confirm text for a pre-1.2.0 download, shared by
+// the GUI dialog and the headless refusal.
 func veryOldVersionWarning(version string) string {
 	return fmt.Sprintf("OpenTTD %s needs manual setup before it will run through RunTTD. "+
 		"Versions before 1.2.0 don't include free graphics, so you'll need original "+

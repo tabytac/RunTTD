@@ -16,11 +16,9 @@ import (
 	"runttd/internal/platform"
 )
 
-// startUpdateCheck shows the update pill if a newer RunTTD release exists.
-// The GitHub check runs at most once per app run; the result is cached on the
-// UIManager and reused on later view constructions, so navigating back to the
-// main view does not re-hit the API or make the pill flicker. On any error, no
-// update, or a dev build, the header is left unchanged.
+// startUpdateCheck shows the update pill if a newer RunTTD release exists. The
+// GitHub check runs once per app run and later views reuse the cached result, so
+// returning to the main view neither calls the API again nor flickers the pill.
 func (um *UIManager) startUpdateCheck(headerRight *fyne.Container) {
 	um.updateHeader = headerRight
 	if um.updateChecked {
@@ -47,9 +45,8 @@ func (um *UIManager) startUpdateCheck(headerRight *fyne.Container) {
 	}()
 }
 
-// addUpdatePill prepends an accent-coloured "update available" pill to the header
-// (left of the theme button) that opens the release page when clicked. Must be
-// called on the main goroutine (inside fyne.Do or a UI callback).
+// addUpdatePill prepends a pill that opens the release page to the header. Call
+// it on the UI thread, inside fyne.Do or a UI callback.
 func (um *UIManager) addUpdatePill(headerRight *fyne.Container, tag, releaseURL string) {
 	pill := um.newViewButton("↻  Update to "+tag, func() {
 		if u, perr := neturl.Parse(releaseURL); perr == nil {
@@ -59,14 +56,12 @@ func (um *UIManager) addUpdatePill(headerRight *fyne.Container, tag, releaseURL 
 		}
 	})
 	pill.Importance = widget.HighImportance
-	// Prepend so the pill sits left of the theme toggle button.
 	headerRight.Objects = append([]fyne.CanvasObject{pill}, headerRight.Objects...)
 	headerRight.Refresh()
 }
 
-// applyAppearance persists the theme variant + accent preset and applies them live.
-// Shared by the header palette popover and the settings Appearance tab so the two
-// entry points can't drift.
+// applyAppearance saves and applies the theme variant and accent preset. The
+// header palette popover and the settings Appearance tab both call it.
 func (um *UIManager) applyAppearance(variant string, presetIdx int) {
 	um.Config.ThemeVariant = variant
 	um.Config.AccentPreset = presetIdx
@@ -76,9 +71,9 @@ func (um *UIManager) applyAppearance(variant string, presetIdx int) {
 	um.saveConfigOrWarn()
 }
 
-// setAutoLaunchProfile records the single startup profile (or "" for off), persists,
-// and refreshes the list so the marker moves. The writer for the instant main-view
-// toggle; the settings dialog writes the field in its batch save then calls profileListRefresh.
+// setAutoLaunchProfile saves the startup profile, empty for off, and refreshes
+// the list so the marker moves. The main-view toggle uses it; the settings
+// dialog writes the field in its own save.
 func (um *UIManager) setAutoLaunchProfile(name string) {
 	um.Config.AutoLaunchProfile = name
 	um.saveConfigOrWarn()
@@ -87,7 +82,7 @@ func (um *UIManager) setAutoLaunchProfile(name string) {
 	}
 }
 
-// themeModes are the theme control's options; "System" follows the OS setting.
+// themeModes are the theme control's options; System follows the OS setting.
 var themeModes = []string{"Light", "Dark", "System"}
 
 func themeModeLabel(variant string) string {
@@ -101,7 +96,7 @@ func themeModeLabel(variant string) string {
 	}
 }
 
-// showThemeCustomizer presents the preset accent colour circular items and mode toggles
+// showThemeCustomizer opens the header popover for theme mode and accent colour.
 func (um *UIManager) showThemeCustomizer(pos fyne.Position) {
 	apply := um.applyAppearance
 

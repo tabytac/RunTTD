@@ -1,6 +1,5 @@
 package domain
 
-// Profile represents a launch profile configured by the user
 type Profile struct {
 	Name                  string `json:"name"`
 	Version               string `json:"version"`
@@ -13,10 +12,10 @@ type Profile struct {
 	ServerCompanyPassword string `json:"serverCompanyPassword"`
 	LaunchMode            string `json:"launchMode"` // "", "file", "folder", "multiplayer"
 	AutoLatestFilter      string `json:"autoLatestFilter"`
-	SaveSearchSubfolders  bool   `json:"saveSearchSubfolders"` // folder mode searches the whole tree; zero-value false keeps the top-level-only search of profiles saved before this field existed
+	SaveSearchSubfolders  bool   `json:"saveSearchSubfolders"` // folder mode also searches subfolders; the false zero value keeps older profiles searching the top level only
 	ExtraArgs             string `json:"extraArgs"`
-	Client                string `json:"client"`               // "jgrpp", "vanilla", "vanilla-nightly", "custom"; empty resolves via app.EffectiveClient (config default, else "jgrpp")
-	CustomExecutablePath  string `json:"customExecutablePath"` // folder containing openttd binary; only used when Client=="custom"
+	Client                string `json:"client"`               // "jgrpp", "vanilla", "vanilla-nightly", "custom"; empty resolves via app.EffectiveClient
+	CustomExecutablePath  string `json:"customExecutablePath"` // folder holding the openttd binary; used only by the custom client
 	NewGRFScanMode        string `json:"newgrfScanMode"`       // "" | "Q" | "QQ"
-	ExtraArgsDisabled     bool   `json:"extraArgsDisabled"`    // true skips ExtraArgs at launch but keeps the text; zero-value false preserves prior always-applied behaviour for profiles saved before this field existed
+	ExtraArgsDisabled     bool   `json:"extraArgsDisabled"`    // true skips ExtraArgs at launch but keeps the text; the false zero value keeps older profiles applying them
 }

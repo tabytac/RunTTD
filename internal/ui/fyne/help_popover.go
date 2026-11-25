@@ -8,8 +8,8 @@ import (
 	"fyne.io/fyne/v2/widget"
 )
 
-// showHelp opens the status legend and shortcut list, which used to take a
-// permanent block of the sidebar. pos is where the popover's top left goes.
+// showHelp opens the status legend and shortcut list in a popover with its top
+// left at pos.
 func (um *UIManager) showHelp(pos fyne.Position) {
 	mark := func(s DotState) fyne.CanvasObject {
 		d := newStatusDot()

@@ -2,6 +2,6 @@
 
 package main
 
-// attachParentConsole is Windows-only: elsewhere a terminal-started process
-// already has its terminal.
+// attachParentConsole is a no-op outside Windows, where a process started from a
+// terminal already has that terminal.
 func attachParentConsole() {}

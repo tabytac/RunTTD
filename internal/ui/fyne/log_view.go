@@ -17,12 +17,11 @@ import (
 	"runttd/internal/platform"
 )
 
-// OnStarted is the ProcessObserver callback triggered when OpenTTD starts successfully
+// OnStarted implements ProcessObserver.
 func (um *UIManager) OnStarted() {
 	um.OnOpenTTDStarted()
 }
 
-// showToast shows a temporary notification at the bottom of the window
 func (um *UIManager) showToast(message string) {
 	toast := widget.NewLabel(message)
 	toast.Alignment = fyne.TextAlignCenter
@@ -35,8 +34,7 @@ func (um *UIManager) showToast(message string) {
 	}
 	um.toasts[pop] = true
 
-	// Bottom centre, sized to the message but never wider than the window, so a
-	// long message truncates instead of starting off the left edge.
+	// Cap the width at the window's, so a long message truncates instead of starting off the left edge.
 	size := um.Window.Content().Size()
 	textW := fyne.MeasureText(message, theme.TextSize(), toast.TextStyle).Width
 	popWidth := min(textW+4*theme.InnerPadding(), size.Width-2*theme.InnerPadding())
@@ -52,7 +50,7 @@ func (um *UIManager) showToast(message string) {
 	}()
 }
 
-// hideLaunchCancel hides whichever log view's Cancel button is currently on screen.
+// hideLaunchCancel hides the Cancel button of the log view on screen, if any.
 func (um *UIManager) hideLaunchCancel() {
 	if um.launchCancelBtn != nil {
 		um.launchCancelBtn.Hide()
@@ -60,9 +58,8 @@ func (um *UIManager) hideLaunchCancel() {
 	}
 }
 
-// openingLaunchStatus is the status a log view opens on. A launch already in
-// flight is not restarted by opening this view, so its own progress is the
-// honest thing to show rather than a fixed opening line that never advances.
+// openingLaunchStatus is the status a log view opens on. Opening the view does not
+// restart a launch in flight, so it shows that launch's progress, not a fixed line.
 func (um *UIManager) openingLaunchStatus(isLaunch bool) string {
 	if isLaunch && um.launchInProgress && um.launchStatus != "" {
 		return um.launchStatus
@@ -70,9 +67,9 @@ func (um *UIManager) openingLaunchStatus(isLaunch bool) string {
 	return "Preparing launch"
 }
 
-// launchViewProfileIdx redirects a log-view request to the launch already in
-// flight. Opening this view will not start the requested profile, so describing
-// it would caption one launch's logs with another launch's details.
+// launchViewProfileIdx redirects a log view request to the launch in flight. The
+// view will not start the requested profile, so describing it would label one
+// launch's logs with another launch's details.
 func (um *UIManager) launchViewProfileIdx(requested int) int {
 	if requested >= 0 && um.launchInProgress && um.launchProfileIdx >= 0 && um.launchProfileIdx < len(um.Config.Profiles) {
 		return um.launchProfileIdx
@@ -80,7 +77,7 @@ func (um *UIManager) launchViewProfileIdx(requested int) int {
 	return requested
 }
 
-// showLogView shows a screen with live logs while launching a profile or in standalone mode
+// showLogView shows live logs, and launches the profile when profileIdx is not negative.
 func (um *UIManager) showLogView(profileIdx int) {
 	var profile domain.Profile
 	isLaunch := profileIdx >= 0
@@ -108,8 +105,8 @@ func (um *UIManager) showLogView(profileIdx int) {
 
 	logBox := newLogList(um.routeViewKey)
 
-	// Poll the logger by its change counter, so an unchanged buffer costs nothing
-	// and a full one (fixed length) still shows new lines.
+	// Poll the logger's change counter; an unchanged buffer costs nothing, and a full
+	// fixed-length one still shows new lines.
 	var lastSeq uint64
 	updateLogDisplay := func() {
 		seq := um.Logger.Seq()
@@ -122,7 +119,6 @@ func (um *UIManager) showLogView(profileIdx int) {
 	}
 	updateLogDisplay()
 
-	// Start a goroutine to periodically update the log display
 	done := make(chan struct{})
 	go func() {
 		ticker := time.NewTicker(500 * time.Millisecond)
@@ -213,9 +209,7 @@ func (um *UIManager) showLogView(profileIdx int) {
 	}
 	um.Window.SetContent(content)
 
-	// Launch through the shared runner so the guard, cancel, status and
-	// completion behave identically to a launch started from the profile view;
-	// only the rendering here (the status binding) is this view's own.
+	// Launch through the shared runner, as the profile view does; only the status binding is this view's own.
 	if isLaunch {
 		lastPct := -1
 		started := um.startLaunch(profileIdx, func(status string) {
@@ -223,7 +217,7 @@ func (um *UIManager) showLogView(profileIdx int) {
 			_ = statusBinding.Set(status)
 		}, func(done, total int64) {
 			if total <= 0 || done >= total {
-				return // unknown size or extracting: the status sink carries those
+				return // unknown size or extracting; the status callback reports those
 			}
 			pct := int(done * 100 / total)
 			if pct == lastPct {
@@ -233,9 +227,7 @@ func (um *UIManager) showLogView(profileIdx int) {
 			_ = statusBinding.Set(fmt.Sprintf("Downloading… %d%%", pct))
 		})
 		if !started {
-			// The launch already in flight keeps running; um.launchCancel still
-			// targets it, so Cancel works from here even though this view's own
-			// status/progress aren't wired to that goroutine.
+			// um.launchCancel still targets the running launch, so Cancel works here though its progress does not show.
 			um.showToast("A launch is already running")
 		}
 		um.launchCancelBtn = cancelBtn
@@ -243,9 +235,8 @@ func (um *UIManager) showLogView(profileIdx int) {
 	}
 }
 
-// launchProfile adapts the app-layer pipeline to this UIManager. ctx governs
-// only the version-check and download/extract steps; cancelling it is how the
-// Cancel button works.
+// launchProfile adapts the app-layer pipeline to this UIManager. Cancelling ctx,
+// which the Cancel button does, stops only the version check, download and extract.
 func (um *UIManager) launchProfile(ctx context.Context, profile domain.Profile, updateStatus func(status string), onProgress platform.ProgressFunc, onError func()) {
 	apppkg.LaunchProfile(ctx, profile, apppkg.LaunchDeps{
 		Config:           um.snapshotConfig(),
@@ -260,8 +251,8 @@ func (um *UIManager) launchProfile(ctx context.Context, profile domain.Profile, 
 }
 
 // confirmVeryOldVersion asks whether to download a build that needs manual setup
-// and blocks until the user answers. Callers are background goroutines, so the
-// dialog is raised through fyne.Do.
+// and blocks until the user answers. Callers run on background goroutines, so
+// fyne.Do raises the dialog.
 func (um *UIManager) confirmVeryOldVersion(message string) bool {
 	proceed := make(chan bool, 1)
 	fyne.Do(func() {

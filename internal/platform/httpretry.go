@@ -10,7 +10,8 @@ import (
 	"time"
 )
 
-// downloadClient is used for large archive transfers; it has no total timeout so a slow body transfer is never capped, relying on transport-level timeouts and the caller's context deadline instead
+// downloadClient has no total timeout, so a slow archive transfer is never cut off.
+// Transport timeouts and the caller's context deadline bound it instead.
 var downloadClient = &http.Client{
 	Transport: &http.Transport{
 		DialContext: (&net.Dialer{
@@ -36,7 +37,7 @@ func retryAfterDelay(resp *http.Response) time.Duration {
 	if v == "" {
 		return 0
 	}
-	// Retry-After may be either delay-seconds or an HTTP-date (RFC 7231).
+	// RFC 7231 allows Retry-After as either delay-seconds or an HTTP-date.
 	if secs, err := strconv.Atoi(v); err == nil {
 		if secs < 0 {
 			return 0
@@ -65,12 +66,13 @@ func sleepCtx(ctx context.Context, d time.Duration) error {
 	}
 }
 
-// doGETWithRetry performs a GET on url, retrying only transient failures (transport errors, 429, 5xx) with context-aware backoff; non-retryable responses such as 404 are returned unchanged, and the caller must close the returned Body
+// doGETWithRetry GETs url, retrying only transport errors, 429 and 5xx with
+// context-aware backoff. Any other response, such as 404, is returned unchanged.
+// The caller must close the returned Body.
 func doGETWithRetry(ctx context.Context, client *http.Client, url string) (*http.Response, error) {
 	var lastErr error
 	totalAttempts := len(retryBackoffs) + 1
 
-	// wait before the next attempt
 	var nextDelay time.Duration
 
 	for attempt := 0; attempt < totalAttempts; attempt++ {

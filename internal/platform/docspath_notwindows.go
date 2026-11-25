@@ -8,14 +8,11 @@ import (
 	"runtime"
 )
 
-// GetDocumentsDir returns the user's documents-equivalent folder
-// macOS: ~/Documents
-// Linux: ~/.local/share
+// GetDocumentsDir returns ~/Documents on macOS and ~/.local/share on other Unix systems.
 func GetDocumentsDir() string {
 	homeDir, _ := os.UserHomeDir()
 	if runtime.GOOS == "darwin" {
 		return filepath.Join(homeDir, "Documents")
 	}
-	// Linux / other Unix
 	return filepath.Join(homeDir, ".local", "share")
 }

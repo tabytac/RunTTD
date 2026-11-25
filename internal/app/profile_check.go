@@ -8,11 +8,9 @@ import (
 	"runttd/internal/platform"
 )
 
-// ProfileSetupIssue reports why launching p would silently miss its configured
-// intent, or "" when it wouldn't. Resolution mirrors StartOpenTTD via the
-// shared platform helpers. It does blocking disk I/O on the profile's save/config
-// paths, which may be absolute and on a slow or unreachable network share, so
-// callers must run it off the UI thread (see the fyne setupIssueCache).
+// ProfileSetupIssue reports why launching p would miss its configured intent, or ""
+// when it wouldn't. It resolves paths as StartOpenTTD does and blocks on disk I/O,
+// possibly on a slow network share, so callers must run it off the UI thread.
 func ProfileSetupIssue(p domain.Profile, docsBasePath string) string {
 	switch p.LaunchMode {
 	case "file", "folder":

@@ -16,9 +16,9 @@ import (
 // the newest deletion. It is longer than the usual key-repeat delay.
 const deleteRepeatGap = time.Second
 
-// deleteSelected removes the selected profile at once and offers an undo, which
-// is the safety net, so it no longer asks first. Refuses to delete the last
-// remaining profile; updateButtonStates already disables Delete there.
+// deleteSelected removes the selected profile without asking, since the undo offer
+// covers mistakes. It refuses the last profile; updateButtonStates already
+// disables Delete there.
 func (mv *mainView) deleteSelected() {
 	um := mv.um
 	now := time.Now()
@@ -67,7 +67,7 @@ func (mv *mainView) showUndoBanner(deleted domain.Profile) {
 	mv.undoBand.Show()
 	mv.undoBand.Refresh()
 
-	// Through startAsync so tests can drive a delete without leaving a timer running.
+	// startAsync lets tests drive a delete without leaving a timer running.
 	gen := mv.undoGen
 	mv.um.startAsync(func() {
 		time.Sleep(10 * time.Second)
@@ -79,15 +79,15 @@ func (mv *mainView) showUndoBanner(deleted domain.Profile) {
 	})
 }
 
-// armUndo records the pending restore; a later deletion always wins the slot.
+// armUndo records the pending restore; a later deletion replaces it.
 func (mv *mainView) armUndo(deleted domain.Profile, idx int) {
 	mv.undoProfile = &deleted
 	mv.undoIdx = idx
 	mv.undoGen++
 }
 
-// shouldAutoHideUndo reports whether the timer started for gen may still retire
-// the banner: only if no later deletion has bumped undoGen.
+// shouldAutoHideUndo reports whether the timer started for gen may still hide the
+// banner, which holds only while no later deletion has bumped undoGen.
 func (mv *mainView) shouldAutoHideUndo(gen int) bool {
 	return gen == mv.undoGen
 }
@@ -97,9 +97,9 @@ func (mv *mainView) hideUndoBanner() {
 	mv.undoBand.Hide()
 }
 
-// undoDelete puts the pending profile back at the index it was deleted from and
-// reselects it. A failed save rolls the restore back, so memory can't diverge
-// from disk while the banner still claims the profile is recoverable.
+// undoDelete puts the pending profile back at its old index and reselects it. A
+// failed save rolls the restore back, so memory matches disk while the banner
+// still offers the undo.
 func (mv *mainView) undoDelete() {
 	um := mv.um
 	if mv.undoProfile == nil {
@@ -118,8 +118,7 @@ func (mv *mainView) undoDelete() {
 	um.SelectedProfileName = restored.Name
 	mv.selectedIdx = indexOfProfileByName(um.Config.Profiles, restored.Name)
 	mv.recomputeVisible()
-	// The filter can have changed since the delete; a restore the user cannot see
-	// looks like nothing happened, so clear it rather than restore off-screen.
+	// The filter may have changed since the delete; clear it so the restored profile is visible.
 	if mv.displayPos(mv.selectedIdx) < 0 {
 		mv.filterText = ""
 		mv.searchEntry.SetText("")
@@ -135,8 +134,8 @@ func (mv *mainView) undoDelete() {
 	mv.updateEmptyState()
 }
 
-// restoreProfileAt reinserts p at idx (clamped to the ends) and returns a new
-// slice, leaving profiles untouched so a caller can roll back to it.
+// restoreProfileAt returns a new slice with p inserted at idx, clamped to the ends.
+// It leaves profiles unchanged so a caller can roll back to it.
 func restoreProfileAt(profiles []domain.Profile, p domain.Profile, idx int) []domain.Profile {
 	if idx < 0 {
 		idx = 0

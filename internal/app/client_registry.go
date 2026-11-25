@@ -18,15 +18,14 @@ var (
 	ErrUnknownClient = errors.New("unknown client ID")
 )
 
-// RegisterClient maps a Client identifier to its implementation instance.
-// This is thread-safe and can be called from main initialization or test mocks.
+// RegisterClient adds c to the registry under c.ID(). It is safe for concurrent use.
 func RegisterClient(c Client) {
 	registryMu.Lock()
 	defer registryMu.Unlock()
 	clientRegistry[c.ID()] = c
 }
 
-// RegisterBuiltInClients registers the standard built-in engine tracks (JGRPP, Stable Vanilla, Nightly Vanilla, and Custom)
+// RegisterBuiltInClients registers the JGRPP, vanilla, vanilla nightly and custom clients.
 func RegisterBuiltInClients() {
 	RegisterClient(&jgrppClient{})
 	RegisterClient(&vanillaClient{isNightly: false})
@@ -34,8 +33,7 @@ func RegisterBuiltInClients() {
 	RegisterClient(&customClient{})
 }
 
-// GetClient retrieves the Client implementation mapped to the specified identifier.
-// Returns nil if the client is not registered.
+// GetClient returns the Client registered under id, or nil.
 func GetClient(id string) Client {
 	registryMu.RLock()
 	defer registryMu.RUnlock()
@@ -72,8 +70,8 @@ func (j *jgrppClient) FindInstalled(ctx context.Context, version string, cfg *do
 	return folder, nil
 }
 
-// customClient is a placeholder for user-managed executables: version listing
-// and lookup are no-ops, since the profile carries the folder directly.
+// customClient covers user-managed executables. Version listing and lookup are
+// no-ops, since the profile carries the folder directly.
 type customClient struct{}
 
 func (c *customClient) ID() string          { return "custom" }
@@ -108,9 +106,7 @@ func (v *vanillaClient) FindInstalled(ctx context.Context, version string, cfg *
 	return folder, nil
 }
 
-// Convenience wrappers that query the thread-safe registry with context.
-
-// withClient runs fn against the registered clientID, or returns a zero value and wrapped ErrUnknownClient if it is unknown.
+// withClient runs fn on the client registered as clientID, or returns ErrUnknownClient.
 func withClient[T any](clientID string, fn func(Client) (T, error)) (T, error) {
 	if c := GetClient(clientID); c != nil {
 		return fn(c)

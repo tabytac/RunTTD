@@ -2,10 +2,9 @@ package fyne
 
 import "fyne.io/fyne/v2"
 
-// handleDialogKey runs onEscape/onEnter for a key event and reports whether it
-// consumed the key. Shift+Enter isn't special-cased here: multiline fields use
-// their own wrapper that never sets onEnter, so a plain Entry always treats
-// Enter as "submit" and a multiline Entry always treats it as "newline".
+// handleDialogKey runs onEscape or onEnter and reports whether it used the key.
+// Multiline fields use a wrapper that never sets onEnter, so Enter submits from
+// a plain Entry and adds a newline in a multiline one.
 func handleDialogKey(ev *fyne.KeyEvent, onEscape, onEnter func()) bool {
 	switch ev.Name {
 	case fyne.KeyEscape:

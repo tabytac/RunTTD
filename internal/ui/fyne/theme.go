@@ -22,17 +22,16 @@ const (
 	ColorNameTransparent  fyne.ThemeColorName = "launcherTransparent"
 )
 
-// ThemePreset represents a user accent color selection
+// ThemePreset is an accent colour with its light and dark mode values.
 type ThemePreset struct {
 	Name     string
 	LightHex string
 	DarkHex  string
 }
 
-// ThemePresets defines the 8 launcher accent options. Each value is tuned by
-// relative luminance so the accent both carries button text at 4.5:1 and reads
-// at 3:1 as a colour on the panels; Orange and Gold go bright in dark mode and
-// take dark button text. Green and Gold stay clear of the status green and amber.
+// ThemePresets are the accent options. Each value carries button text at 4.5:1
+// and reads at 3:1 on the panels; Orange and Gold go bright in dark mode and take
+// dark button text. Green and Gold stay clear of the status green and amber.
 var ThemePresets = []ThemePreset{
 	{"Green", "#037C4D", "#038754"},
 	{"Orange", "#AB540A", "#F67C13"},
@@ -72,7 +71,7 @@ func onColour(fill color.Color) color.Color {
 	return inkOnColour
 }
 
-// LauncherTheme implements Fyne's custom system theming contract
+// LauncherTheme is the app's Fyne theme, with a variant override and accent colours.
 type LauncherTheme struct {
 	fyne.Theme
 	OverrideVariant *fyne.ThemeVariant
@@ -80,7 +79,7 @@ type LauncherTheme struct {
 	AccentLight     color.NRGBA
 }
 
-// UpdateAccent dynamically changes primary elements colors based on preset selections and light/dark configurations
+// UpdateAccent applies an accent preset and variant to the running app.
 func (p *LauncherTheme) UpdateAccent(presetIdx int, variant string) {
 	preset := ThemePresets[presetIdx]
 	light, _ := ParseHexColor(preset.LightHex)
@@ -101,7 +100,7 @@ func (p *LauncherTheme) UpdateAccent(presetIdx int, variant string) {
 	fyne.CurrentApp().Settings().SetTheme(p)
 }
 
-// Color maps customized colors to the application UI widgets
+// Color returns the launcher palette, falling back to the embedded Fyne theme.
 func (p *LauncherTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVariant) color.Color {
 	if p.OverrideVariant != nil {
 		variant = *p.OverrideVariant
@@ -142,11 +141,11 @@ func (p *LauncherTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVarian
 		case ColorNameHeader:
 			return color.NRGBA{R: 43, G: 46, B: 49, A: 255} // Dark Header #2B2E31
 		case ColorNameDetailHeader:
-			return color.NRGBA{R: 49, G: 53, B: 57, A: 255} // Dark Detail Header #313539 (lighter than content)
+			return color.NRGBA{R: 49, G: 53, B: 57, A: 255} // Dark Detail Header #313539, lighter than content
 		case theme.ColorNameForeground:
 			return color.NRGBA{R: 230, G: 232, B: 234, A: 255} // Dark text #E6E8EA
 		case theme.ColorNameDisabled, theme.ColorNamePlaceHolder:
-			// Low-importance labels (row captions, field names) use Disabled too, so it has to clear 4.5:1.
+			// Row captions and field names use Disabled too, so it must clear 4.5:1.
 			return color.NRGBA{R: 160, G: 165, B: 170, A: 255} // Dark muted #A0A5AA
 		case theme.ColorNameInputBorder:
 			return color.NRGBA{R: 71, G: 75, B: 79, A: 255} // Dark border #474B4F
@@ -167,7 +166,7 @@ func (p *LauncherTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVarian
 		case theme.ColorNamePrimary:
 			return accent
 		case theme.ColorNameWarning:
-			return libAmber // match the UNUSED library tag (#E6A700)
+			return libAmber // matches the UNUSED library tag, #E6A700
 		case theme.ColorNameError:
 			return errorDark
 		}
@@ -184,7 +183,7 @@ func (p *LauncherTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVarian
 		case ColorNameHeader:
 			return color.NRGBA{R: 221, G: 225, B: 228, A: 255} // Light Header #DDE1E4
 		case ColorNameDetailHeader:
-			return color.NRGBA{R: 236, G: 238, B: 240, A: 255} // Light Detail Header #ECEEF0 (darker than content)
+			return color.NRGBA{R: 236, G: 238, B: 240, A: 255} // Light Detail Header #ECEEF0, darker than content
 		case theme.ColorNameForeground:
 			return color.NRGBA{R: 36, G: 39, B: 42, A: 255} // Light text #24272A
 		case theme.ColorNameDisabled, theme.ColorNamePlaceHolder:
@@ -194,9 +193,9 @@ func (p *LauncherTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVarian
 		case theme.ColorNameSeparator:
 			return color.NRGBA{R: 196, G: 201, B: 205, A: 255} // Light separator #C4C9CD
 		case theme.ColorNameButton:
-			return color.NRGBA{R: 232, G: 235, B: 237, A: 255} // Light button #E8EBED; white vanished against the near-white panels
+			return color.NRGBA{R: 232, G: 235, B: 237, A: 255} // Light button #E8EBED; white is invisible on the near-white panels
 		case theme.ColorNameDisabledButton:
-			return color.NRGBA{R: 243, G: 244, B: 245, A: 255} // Light disabled button #F3F4F5, paler than an enabled one
+			return color.NRGBA{R: 243, G: 244, B: 245, A: 255} // Light disabled button #F3F4F5, paler than an enabled button
 		case theme.ColorNameMenuBackground:
 			return color.NRGBA{R: 255, G: 255, B: 255, A: 255} // Light menu #FFFFFF
 		case theme.ColorNameScrollBar:
@@ -224,21 +223,19 @@ func withAlpha(c color.Color, alpha uint8) color.Color {
 	return color.NRGBA{R: uint8(r >> 8), G: uint8(g >> 8), B: uint8(b >> 8), A: alpha}
 }
 
-// ThemedBox renders custom theme-aware backgrounds behind GUI panels
+// ThemedBox draws a theme colour behind its content and follows theme changes.
 type ThemedBox struct {
 	widget.BaseWidget
 	Content   fyne.CanvasObject
 	ColorName fyne.ThemeColorName
 }
 
-// NewThemedBox creates a container decorated with theme colors
 func NewThemedBox(colorName fyne.ThemeColorName, content fyne.CanvasObject) *ThemedBox {
 	b := &ThemedBox{Content: content, ColorName: colorName}
 	b.ExtendBaseWidget(b)
 	return b
 }
 
-// CreateRenderer creates the UI render layout for our themed container box
 func (b *ThemedBox) CreateRenderer() fyne.WidgetRenderer {
 	rect := canvas.NewRectangle(theme.Color(b.ColorName))
 	return &themedBoxRenderer{rect: rect, content: b.Content, b: b}
@@ -271,7 +268,7 @@ func (r *themedBoxRenderer) Objects() []fyne.CanvasObject {
 
 func (r *themedBoxRenderer) Destroy() {}
 
-// SegmentedRadio renders interactive grouped buttons matching a single radio value state
+// SegmentedRadio is a row of buttons that acts as a radio group.
 type SegmentedRadio struct {
 	Container *fyne.Container
 	Selected  string
@@ -280,10 +277,9 @@ type SegmentedRadio struct {
 	OnChanged func(string)
 }
 
-// NewSegmentedRadio renders a row of equal-sized toggle buttons. onEscape is
-// forwarded from each button so a segmented option holding focus doesn't
-// swallow a modal's Escape (see dialogButton; Enter just activates the
-// focused option, matching every other button in the modal).
+// NewSegmentedRadio builds a row of equal-sized toggle buttons. Each button
+// forwards onEscape, so a focused option doesn't swallow a modal's Escape;
+// Enter activates the focused option, as on every other modal button.
 func NewSegmentedRadio(options []string, initial string, onChanged func(string), onEscape func()) *SegmentedRadio {
 	s := &SegmentedRadio{
 		Options:   options,
@@ -316,7 +312,6 @@ func NewSegmentedRadio(options []string, initial string, onChanged func(string),
 	return s
 }
 
-// SetSelected toggles the highlighted button state to denote active selection
 func (s *SegmentedRadio) SetSelected(label string) {
 	s.Selected = label
 	for _, b := range s.Buttons {
@@ -341,7 +336,7 @@ func (s *SegmentedRadio) Refresh() {
 	s.Container.Refresh()
 }
 
-// ParseHexColor decodes a hexadecimal hex color string (#FFFFFF) to a NRGBA color model
+// ParseHexColor parses a six-digit hex colour, with or without a leading #.
 func ParseHexColor(s string) (color.NRGBA, error) {
 	s = strings.TrimPrefix(s, "#")
 	if len(s) != 6 {

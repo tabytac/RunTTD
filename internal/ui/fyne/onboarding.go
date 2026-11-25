@@ -14,7 +14,6 @@ import (
 	"runttd/internal/domain"
 )
 
-// makeOnboardingView creates the first-run configuration screen
 func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 	welcomeLabel := widget.NewLabel("Set up RunTTD · " + versionCaption(um.Version))
 	welcomeLabel.TextStyle = fyne.TextStyle{Bold: true, Italic: false}
@@ -23,12 +22,10 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 	subtitle := NewSectionDescription("Confirm your installation folders and preferences to get started.")
 	subtitle.Alignment = fyne.TextAlignCenter
 
-	// Every field's Enter routes here; the action itself is defined once the
-	// widgets it reads exist.
+	// Every field's Enter calls tryContinue, which is assigned once the widgets it reads exist.
 	var tryContinue func()
 	onEnter := func() { tryContinue() }
 
-	// --- Installation paths ---
 	parentDirEntry := newDialogEntry(nil, onEnter)
 	parentDirEntry.SetText(um.Config.ParentDir)
 	parentDirEntry.SetPlaceHolder("Folder where RunTTD installs game clients")
@@ -54,8 +51,7 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 		um.browseDirectory(&docsBasePathEntry.Entry, "Select the documents folder", "documents folder", docsBasePathBtn.Enable)
 	}, nil)
 
-	// --- Preferences ---
-	// Default Client is required: starts unselected (unless config has one) and gates Continue below.
+	// The default client is required; it starts unselected unless the config has one.
 	defaultClientSelect := newDialogSelect(defaultClientOptions, func(string) {}, nil, onEnter)
 	if label, ok := revDefaultClientMap[um.Config.DefaultClient]; ok {
 		defaultClientSelect.SetSelected(label)
@@ -77,7 +73,7 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 	statusLabel := widget.NewLabel("")
 	statusLabel.Wrapping = fyne.TextWrapWord
 
-	// validate is the Continue handler's backstop; the disabled button + live hint (updateState) are the primary guard.
+	// validate backs up the Continue handler; updateState's disabled button and hint are the main guard.
 	validate := func() bool {
 		return strings.TrimSpace(parentDirEntry.Text) != "" &&
 			strings.TrimSpace(docsBasePathEntry.Text) != "" &&
@@ -99,8 +95,8 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 		}
 		// First write of the config; a failure here means setup runs again next launch.
 		if err := domain.SaveConfig(um.ConfigPath, um.Config); err != nil {
-			// Stay on setup, with FirstRun intact: clearing it before a failed
-			// save would let a later window-close write skip setup for good.
+			// Stay on setup with FirstRun intact; clearing it before a failed save
+			// would let a later window-close write skip setup for good.
 			um.showErrorf("could not save your settings to %s: %w", um.ConfigPath, err)
 			return
 		}
@@ -109,16 +105,15 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 		um.Window.SetContent(um.makeMainView())
 	}, nil)
 	continueBtn.Importance = widget.HighImportance
-	// Enter from anywhere on the screen, including with nothing focused, which is
-	// how the view opens: there is no other view to inherit a key handler from.
+	// The canvas handler makes Enter work with nothing focused, which is how the view opens.
 	tryContinue = func() {
 		if !continueBtn.Disabled() {
 			continueBtn.OnTapped()
 		}
 	}
 	um.Window.Canvas().SetOnTypedKey(func(ev *fyne.KeyEvent) {
-		// A dialog on top (the failed-save error) owns the keys: Enter must
-		// answer it, not re-run the save and stack a second dialog over it.
+		// A dialog on top, such as the failed-save error, takes the keys. Enter
+		// answers it rather than re-running the save and stacking a second dialog.
 		if top := um.activeOverlay(); top != nil {
 			switch ev.Name {
 			case fyne.KeyReturn, fyne.KeyEnter:
@@ -136,12 +131,8 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 		}
 	})
 
-	// Debounced: os.Stat runs 300ms after typing pauses, off the UI thread, since
-	// the path can be an unreachable network share (cancel-and-reset, not just a
-	// discard-if-stale check, so a burst of keystrokes triggers exactly one stat).
-	// docsCheckGuard additionally covers Timer.Stop()'s documented gap (it can't
-	// cancel a callback that already started): a slow, superseded check is
-	// dropped by generation rather than allowed to overwrite a newer result.
+	// docsCheckTimer stats off the UI thread once typing pauses, since the path can be an unreachable share.
+	// docsCheckGuard drops a check that Timer.Stop could not cancel, so it can't overwrite a newer result.
 	var docsCheckTimer *time.Timer
 	var docsCheckGuard debounceGuard
 	updateDocsValidation := func(path string) {
@@ -149,7 +140,7 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 			docsCheckTimer.Stop()
 		}
 		if path == "" {
-			docsCheckGuard.next() // supersede any in-flight check; there's nothing to show
+			docsCheckGuard.next() // drop any running check; there is nothing to show
 			validationIcon.Hide()
 			validationLabel.Hide()
 			return
@@ -175,7 +166,7 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 		})
 	}
 
-	// updateState gates Continue on the required inputs, with the hint naming what's missing rather than leaving the button inertly greyed out.
+	// updateState gates Continue on the required inputs, and the hint names what is missing.
 	updateState := func(_ string) {
 		switch {
 		case strings.TrimSpace(parentDirEntry.Text) == "":

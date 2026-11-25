@@ -17,7 +17,7 @@ type dialogTab struct {
 	body  fyne.CanvasObject
 }
 
-// tabButton is one tab of a dialogTabs bar: a focusable button whose Left and
+// tabButton is one tab of a dialogTabs bar, a focusable button whose Left and
 // Right arrows step to the neighbouring tab.
 type tabButton struct {
 	dialogButton
@@ -35,9 +35,9 @@ func (b *tabButton) TypedKey(key *fyne.KeyEvent) {
 	}
 }
 
-// newDialogTabs is AppTabs rebuilt from focusable buttons. Fyne's own tab buttons
-// take no keyboard focus and hidden tabs are skipped by Tab traversal, so with
-// AppTabs a keyboard user could never leave the first tab.
+// newDialogTabs is AppTabs rebuilt from focusable buttons. Fyne's tab buttons
+// take no focus and Tab skips hidden tabs, so with AppTabs a keyboard user can't
+// leave the first tab.
 func newDialogTabs(tabs []dialogTab, onEscape func()) fyne.CanvasObject {
 	buttons := make([]*tabButton, len(tabs))
 	marks := make([]*ThemedBox, len(tabs))

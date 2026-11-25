@@ -6,11 +6,9 @@ import (
 	"runttd/internal/domain"
 )
 
-// Client is the registry contract for an engine track: its identity and
-// display name, its selectable version list, and where a version is installed.
-// The launch pipeline is deliberately not behind it; launch.go dispatches on
-// client ID directly, since resolving and downloading need track, logger and
-// progress plumbing plus per-client policy this interface does not carry.
+// Client is the registry contract for an engine track: its ID, display name,
+// selectable versions and install lookup. LaunchProfile dispatches on client ID
+// instead, since it needs track, logger and progress plumbing the interface lacks.
 type Client interface {
 	ID() string
 	DisplayName() string

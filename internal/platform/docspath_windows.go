@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// GetDocumentsDir returns the user's actual Documents folder on Windows, respecting any folder redirection
+// GetDocumentsDir returns the user's Documents folder, honouring folder redirection.
 func GetDocumentsDir() string {
 	cmd := exec.Command("powershell", "-NoProfile", "-Command", "[Environment]::GetFolderPath('MyDocuments')")
 	// Runs on every GUI startup; without this the child flashes a console window.
@@ -21,7 +21,6 @@ func GetDocumentsDir() string {
 			return dir
 		}
 	}
-	// Fallback
 	homeDir, _ := os.UserHomeDir()
 	return filepath.Join(homeDir, "Documents")
 }

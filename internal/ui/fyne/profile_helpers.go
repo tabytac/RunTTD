@@ -30,7 +30,7 @@ func mutedLabel(text string) *widget.Label {
 	return l
 }
 
-// versionCaption formats the app version for display; blank/whitespace builds read "dev".
+// versionCaption formats the app version for display; a blank version reads "dev".
 func versionCaption(version string) string {
 	if v := strings.TrimSpace(version); v != "" {
 		return v
@@ -51,10 +51,9 @@ func indexOfProfileByName(profiles []domain.Profile, name string) int {
 	return -1
 }
 
-// reorderProfiles moves the profile at from to Fyne's drag-list destination to
-// (draggedTo: insert before whatever currently sits there) and returns a new
-// slice; profiles is left untouched. Callers re-resolve any selection by name
-// afterward (indexOfProfileByName), since the move can shift other indices too.
+// reorderProfiles returns a new slice with the profile at from inserted before
+// Fyne's drag destination to, leaving profiles unchanged. The move can shift other
+// indices, so callers re-resolve any selection by name.
 func reorderProfiles(profiles []domain.Profile, from, to int) []domain.Profile {
 	if to > from {
 		to--
@@ -85,7 +84,7 @@ func restoredProfileName(profiles []domain.Profile, base string) string {
 	return candidate
 }
 
-// uniqueProfileName returns "base Copy", escalating to "base Copy (2)", "(3)"... on case-insensitive collision.
+// uniqueProfileName returns "base Copy", or "base Copy (n)" with the lowest free n, compared case-insensitively.
 func uniqueProfileName(profiles []domain.Profile, base string) string {
 	candidate := base + " Copy"
 	for n := 2; indexOfProfileByName(profiles, candidate) >= 0; n++ {
@@ -124,7 +123,7 @@ func folderItemNoun(filter string) string {
 	}
 }
 
-// filterDisplay maps an auto-latest filter to a grammar-matched (label, value): plural "File types" for both, singular otherwise.
+// filterDisplay maps an auto-latest filter to its label and value; the label is plural only for both types.
 func filterDisplay(filter string) (label, value string) {
 	switch filter {
 	case "sav":

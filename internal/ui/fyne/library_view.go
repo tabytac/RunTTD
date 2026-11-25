@@ -18,9 +18,8 @@ import (
 	"runttd/internal/platform"
 )
 
-// osDisplayLabel maps a raw OS/arch tag to a friendly label, or returns it as-is.
-// Linux is handled generically so non-generic builds (dedicated, debian, ubuntu)
-// read as "Linux x64 (dedicated)" etc. rather than going untagged.
+// osDisplayLabel maps an OS and arch tag to a display label, or returns an unknown
+// tag unchanged. A Linux distro build keeps its name, as in "Linux x64 (debian)".
 func osDisplayLabel(tag string) string {
 	switch tag {
 	case "windows-win64":
@@ -55,15 +54,15 @@ func osDisplayLabel(tag string) string {
 			return "Linux dedicated server" // headless, not a playable client
 		}
 		if i := strings.IndexByte(variant, '-'); i > 0 {
-			variant = variant[:i] // "debian-bookworm" -> "debian"
+			variant = variant[:i] // "debian-bookworm" becomes "debian"
 		}
 		return "Linux " + arch + " (" + variant + ")"
 	}
 	return tag
 }
 
-// clientDisplayName maps a client id to its library group header label; the
-// registry is the one table of client names, so the two cannot drift.
+// clientDisplayName labels a library group from the client registry, the one
+// table of client names, so the labels cannot drift from it.
 func clientDisplayName(client string) string {
 	if name := apppkg.ClientDisplayName(client); name != "" {
 		return name
@@ -88,7 +87,6 @@ func shortClientLabel(client, defaultClient string) string {
 	}
 }
 
-// humanSize formats a byte count as a short human-readable string.
 func humanSize(b int64) string {
 	const unit = 1024
 	if b < unit {
@@ -102,9 +100,8 @@ func humanSize(b int64) string {
 	return fmt.Sprintf("%.1f %cB", float64(b)/float64(div), "KMGTPE"[exp])
 }
 
-// Status colours shared by the library chips and the profile status marks.
-// Green = in use / ready, amber = unused / update; chips carry dark text, which
-// clears 4.5:1 on all three fills where white did not.
+// Status colours shared by the library chips and the profile status marks. Chips
+// use dark text, which reaches 4.5:1 contrast on all three fills.
 var (
 	libGreen    = color.NRGBA{R: 61, G: 153, B: 61, A: 255}   // #3D993D
 	libAmber    = color.NRGBA{R: 230, G: 167, B: 0, A: 255}   // #E6A700
@@ -113,8 +110,8 @@ var (
 )
 
 // inUseNames lists up to two profile names for an IN USE chip, then a count. The
-// chip is plain canvas text inside the row's HBox, so its full width becomes the
-// window's minimum: every "latest" profile points at the same newest install.
+// chip is canvas text in the row's HBox, so its full width sets the window's
+// minimum, and every "latest" profile shares the newest install.
 func inUseNames(names []string) string {
 	const maxNames, maxRunes = 2, 24
 	shown := make([]string, 0, maxNames)
@@ -131,7 +128,6 @@ func inUseNames(names []string) string {
 	return out
 }
 
-// statusChip returns a small rounded colored pill with bold fg text on fill.
 func statusChip(text string, fill, fg color.Color) fyne.CanvasObject {
 	label := canvas.NewText(text, fg)
 	label.TextStyle = fyne.TextStyle{Bold: true}
@@ -141,17 +137,17 @@ func statusChip(text string, fill, fg color.Color) fyne.CanvasObject {
 	return container.NewStack(bg, container.NewPadded(label))
 }
 
-// newLibraryButton returns a library-view button that answers F5 as well as
-// Escape. Buttons are the only focusable widgets in this view, and a focused one
-// swallows both keys before the canvas fallback in main_view.go sees them.
+// newLibraryButton returns a button that answers F5 and Escape. Buttons are the
+// only focusable widgets in this view, and a focused one takes both keys before
+// the canvas fallback in main_view.go sees them.
 func (um *UIManager) newLibraryButton(label string, tapped func()) *dialogButton {
 	b := newDialogButton(label, tapped, um.runViewEscape)
 	b.onRefresh = um.runLibraryRescan
 	return b
 }
 
-// showLibraryView presents the full-screen Installed Clients library, opening in
-// a scanning state and populating rows on a background goroutine.
+// showLibraryView shows the installed clients library and scans for its rows on a
+// background goroutine.
 func (um *UIManager) showLibraryView() {
 	summary := widget.NewLabel("Scanning installed clients…")
 	summary.TextStyle = fyne.TextStyle{Bold: true}
@@ -171,8 +167,8 @@ func (um *UIManager) showLibraryView() {
 
 	var cleanupBtn *dialogButton
 	var rescan func()
-	var busyControls func(active bool) // toggles the surrounding controls off while a delete or one-off launch runs
-	var busy func(active bool)         // delete's bracket: busyControls plus the Removing… summary line
+	var busyControls func(active bool) // disables the view's controls during a delete or one-off launch
+	var busy func(active bool)         // busyControls plus the Removing… summary, for a delete
 
 	render := func(entries []domain.LibraryEntry) {
 		listBox.Objects = nil
@@ -180,7 +176,6 @@ func (um *UIManager) showLibraryView() {
 		unusedCount := 0
 		var orphans []domain.LibraryEntry
 
-		// Empty state.
 		if len(entries) == 0 {
 			summary.SetText("No clients installed yet")
 			empty := widget.NewLabel("Versions you download will appear here.")
@@ -193,7 +188,7 @@ func (um *UIManager) showLibraryView() {
 			return
 		}
 
-		// Tally totals/orphans up front (orphan = no profile AND a recognized client).
+		// An orphan has no profile and a recognised client.
 		for _, e := range entries {
 			total += e.SizeBytes
 			if len(e.ReferencedBy) == 0 && e.Client != "" {
@@ -203,7 +198,6 @@ func (um *UIManager) showLibraryView() {
 			}
 		}
 
-		// Render grouped by client, version-desc within each group.
 		launch := func(e domain.LibraryEntry) { um.launchInstalledEntry(e, busyControls) }
 		for _, g := range apppkg.GroupLibrary(entries, um.Config) {
 			head := NewSectionHeader(fmt.Sprintf("%s: %d %s",
@@ -214,7 +208,6 @@ func (um *UIManager) showLibraryView() {
 			}
 		}
 
-		// Summary: emphasize reclaimable space.
 		if unusedCount > 0 {
 			summary.SetText(fmt.Sprintf("%d %s · %s total · %d unused · %s reclaimable",
 				len(entries), plural(len(entries), "version"), humanSize(total), unusedCount, humanSize(unusedBytes)))
@@ -236,8 +229,7 @@ func (um *UIManager) showLibraryView() {
 		scanGen++
 		gen := scanGen
 		summary.SetText("Scanning installed clients…")
-		// The rows are about to be replaced, and a focused one would keep answering
-		// Enter for a folder that may already be gone.
+		// A focused row would keep answering Enter for a folder that may be gone.
 		if f, ok := um.Window.Canvas().Focused().(fyne.CanvasObject); ok && containsObject(listBox, f) {
 			um.Window.Canvas().Unfocus()
 		}
@@ -262,24 +254,18 @@ func (um *UIManager) showLibraryView() {
 	refreshBtn := um.newLibraryButton("Refresh", func() { rescan() })
 	refreshBtn.Icon = theme.ViewRefreshIcon()
 
-	// A delete can be slow (a large or network-hosted folder), so it runs off the UI
-	// thread; busyControls disables the surrounding controls for that stretch, and
-	// also brackets a one-off launch's brief start window. render()'s own
-	// Enable/Disable of cleanupBtn on completion is left alone: rescan (called
-	// after busy(false)) re-derives whether anything is still unused. Per-row delete
-	// buttons are deliberately left enabled, so two different rows can delete
-	// concurrently; each targets its own path, and a stale rescan from one is
-	// superseded by the other's, so this is accepted rather than gated.
+	// Deletes run off the UI thread, and rescan, not busy(false), restores cleanupBtn.
+	// Row delete buttons stay enabled; concurrent deletes hit different paths and the last rescan wins.
 	busyControls = func(active bool) {
 		deleting = active
 		if active {
-			um.viewEscape = nil // Escape leaves this view too, so it goes with the disabled Back button
+			um.viewEscape = nil // Escape also leaves the view, so it is disabled with Back
 			backBtn.Disable()
 			cleanupBtn.Disable()
 			refreshBtn.Disable()
 			return
 		}
-		// A slower concurrent delete can land after Back; don't revive a dead view's hook.
+		// A slower concurrent delete can finish after Back; do not restore a closed view's hook.
 		if um.libraryRescan != nil {
 			um.viewEscape = back
 		}
@@ -302,7 +288,7 @@ func (um *UIManager) showLibraryView() {
 		nil, nil,
 		container.NewVScroll(container.NewPadded(listBox)),
 	)
-	// A rescan mid-delete re-enables the very controls busy() just disabled.
+	// A rescan during a delete would re-enable the controls busy() disabled.
 	um.libraryRescan = func() {
 		if !deleting {
 			rescan()
@@ -313,9 +299,6 @@ func (um *UIManager) showLibraryView() {
 	rescan()
 }
 
-// pluralVersions returns the singular/plural noun for a group header count
-// ("versions", or "folders" for the unrecognised group).
-// plural returns noun with an "s" appended unless n == 1.
 func plural(n int, noun string) string {
 	if n == 1 {
 		return noun
@@ -331,10 +314,10 @@ func pluralVersions(n int, client string) string {
 	return plural(n, noun)
 }
 
-// libraryRow builds one grouped row: status color-bar, version title with an
-// inline status chip, muted size/date, and labelled actions.
+// libraryRow builds one row: a status colour bar, the version title with a status
+// chip, the size and date, and labelled actions.
 func (um *UIManager) libraryRow(e domain.LibraryEntry, launch func(domain.LibraryEntry), busy func(bool), afterChange func()) fyne.CanvasObject {
-	// Title is the version (client is the group header); fall back to folder base.
+	// The group header names the client, so the title is the version or folder name.
 	titleText := e.Version
 	if titleText == "" {
 		titleText = filepath.Base(e.Path)
@@ -360,7 +343,6 @@ func (um *UIManager) libraryRow(e domain.LibraryEntry, launch func(domain.Librar
 	}
 	chip := statusChip(chipText, chipFill, inkOnColour)
 
-	// Title row: version, muted OS/arch label, then the status pill.
 	titleObjects := []fyne.CanvasObject{titleLabel}
 	if e.OSTag != "" {
 		osLabel := widget.NewLabel(osDisplayLabel(e.OSTag))
@@ -386,7 +368,7 @@ func (um *UIManager) libraryRow(e domain.LibraryEntry, launch func(domain.Librar
 		um.confirmDeleteOne(e, busy, afterChange)
 	})
 	deleteBtn.Icon = theme.DeleteIcon()
-	deleteBtn.Importance = widget.LowImportance // a red fill on every row was the loudest thing on screen; the confirm is red
+	deleteBtn.Importance = widget.LowImportance // red is kept for the confirm dialog
 
 	titleRow := container.NewHBox(titleObjects...)
 	left := container.NewVBox(titleRow, meta)
@@ -399,9 +381,9 @@ func (um *UIManager) libraryRow(e domain.LibraryEntry, launch func(domain.Librar
 	return container.NewPadded(rowInner)
 }
 
-// confirmDeleteOne asks before deleting a single folder, warning if referenced. The
-// delete runs off the UI thread (RemoveAll can be slow on a large or network-hosted
-// folder); busy(true/false) brackets it so the window doesn't look frozen meanwhile.
+// confirmDeleteOne asks before deleting one folder and warns if a profile uses it.
+// RemoveAll can be slow on a large or network-hosted folder, so the delete runs off
+// the UI thread between busy(true) and busy(false).
 func (um *UIManager) confirmDeleteOne(e domain.LibraryEntry, busy func(bool), afterChange func()) {
 	msg := fmt.Sprintf("Delete this folder?\n\n%s\n(%s)", e.Path, humanSize(e.SizeBytes))
 	if len(e.ReferencedBy) > 0 {
@@ -423,8 +405,7 @@ func (um *UIManager) confirmDeleteOne(e domain.LibraryEntry, busy func(bool), af
 					um.Logger.Append("Deleted installed version: " + e.Path)
 				}
 				um.diskLookups.invalidate() // a removed folder must not still read as installed
-				// Always rescan, success or failure: it re-derives the summary and
-				// cleanupBtn's enabled state, which busy(false) alone doesn't restore.
+				// Rescan even on failure; busy(false) alone does not restore the summary or cleanupBtn.
 				afterChange()
 			})
 		}()
@@ -433,11 +414,9 @@ func (um *UIManager) confirmDeleteOne(e domain.LibraryEntry, busy func(bool), af
 	confirmDlg.Show()
 }
 
-// launchInstalledEntry starts a one-off launch of an installed folder, as it
-// sits on disk and with no profile settings. It shares the cross-path launch
-// guard with profile launches; busy disables the view's controls for the brief
-// start window, so Back cannot land while the guard is set and hit adoptLaunch
-// with no profile index to adopt. Feedback is a toast or an error dialog.
+// launchInstalledEntry starts an installed folder as it sits on disk, with no
+// profile settings. busy covers the start window, so Back cannot reach adoptLaunch
+// while the shared launch guard is set and no profile index exists to adopt.
 func (um *UIManager) launchInstalledEntry(e domain.LibraryEntry, busy func(bool)) {
 	if um.launchInProgress {
 		um.showToast("A launch is already running")
@@ -470,8 +449,7 @@ func (um *UIManager) launchInstalledEntry(e domain.LibraryEntry, busy func(bool)
 
 // confirmCleanup removes all orphan folders after a single confirm, off the UI thread.
 func (um *UIManager) confirmCleanup(orphans []domain.LibraryEntry, busy func(bool), afterChange func()) {
-	// The message is a plain label in a modal clamped to the window, so a long
-	// list would push the buttons out of reach; past a handful it summarises.
+	// The modal is clamped to the window, so a long list would push the buttons out of reach.
 	const maxListed = 8
 	var list string
 	var total int64

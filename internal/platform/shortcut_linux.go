@@ -9,9 +9,8 @@ import (
 	"strings"
 )
 
-// CreateShortcut writes an XDG .desktop entry into destDir and returns the file
-// it wrote. The executable bit is set because several desktops refuse to launch
-// an entry without it.
+// CreateShortcut writes an XDG .desktop entry into destDir and returns its path.
+// It sets the executable bit because several desktops refuse to launch an entry without it.
 func CreateShortcut(destDir string, spec ShortcutSpec) (string, error) {
 	stem, err := validateShortcutSpec(destDir, spec)
 	if err != nil {
@@ -49,9 +48,9 @@ func desktopValue(s string) string {
 	return r.Replace(s)
 }
 
-// desktopExecValue builds the Exec line. The spec quotes arguments with double
-// quotes, escapes a handful of characters inside them with a backslash, and
-// reserves a literal percent as "%%" because %f, %U and friends are field codes.
+// desktopExecValue builds the Exec line. The spec double-quotes arguments,
+// backslash-escapes some characters inside them, and writes a literal percent as
+// "%%" because %f, %U and the like are field codes.
 func desktopExecValue(exe string, args []string) string {
 	quoted := make([]string, 0, len(args)+1)
 	for _, part := range append([]string{exe}, args...) {

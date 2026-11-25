@@ -7,17 +7,17 @@ import (
 	"time"
 )
 
-// Logger manages the launcher diagnostics logging session, supporting both in-memory buffering and file writing
+// Logger keeps the session log in memory, capped at 2000 lines, and can also
+// append each line to a file. It is safe for concurrent use.
 type Logger struct {
 	mu         sync.Mutex
-	seq        uint64 // bumped on every change; the line count stops moving once the buffer is full
+	seq        uint64 // bumped on every change, since the line count stops at the cap
 	lines      []string
 	logToFile  bool
 	logPath    string
 	fileWarned bool
 }
 
-// NewLogger instantiates a new Logger instance
 func NewLogger(logToFile bool, logPath string) *Logger {
 	return &Logger{logToFile: logToFile, logPath: logPath}
 }
@@ -32,7 +32,7 @@ func appendToLogFile(path, msg string) error {
 	return err
 }
 
-// Append logs a new message to the memory buffer and optionally persists it to the file path
+// Append adds s to the in-memory log and, when file logging is on, to the log file.
 func (l *Logger) Append(s string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -42,8 +42,8 @@ func (l *Logger) Append(s string) {
 		l.lines = l.lines[len(l.lines)-2000:]
 	}
 	if l.logToFile {
-		// One in-memory note, not one per line: the file log is the documented
-		// diagnostic channel, so it must not fail without a trace anywhere.
+		// Warn once in memory, not per line; the file log is the main diagnostic
+		// channel, so its failure must leave a trace.
 		if err := appendToLogFile(l.logPath, s); err != nil && !l.fileWarned {
 			l.fileWarned = true
 			l.lines = append(l.lines, fmt.Sprintf("Log to file is on, but %s could not be written: %v", l.logPath, err))
@@ -51,7 +51,7 @@ func (l *Logger) Append(s string) {
 	}
 }
 
-// GetAll returns a copy of all log messages collected in the current session
+// GetAll returns a copy of the in-memory session log.
 func (l *Logger) GetAll() []string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -76,7 +76,8 @@ func (l *Logger) Clear() {
 	l.lines = nil
 }
 
-// AppendToLogFileRaw exposes the raw log file writing capability for bootstrapping and panic recovery logging
+// AppendToLogFileRaw writes msg to the log file and ignores errors, for use before
+// a Logger exists or during panic recovery.
 func AppendToLogFileRaw(path, msg string) {
 	appendToLogFile(path, msg)
 }

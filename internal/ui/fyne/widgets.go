@@ -7,8 +7,8 @@ import (
 	fyneadvancedlist "github.com/dweymouth/fyne-advanced-list"
 )
 
-// rightClickButton is a profile row: a button that also handles right-clicks,
-// and hands the view back every key it does not use.
+// rightClickButton is a profile row. It handles right-clicks and hands the view
+// every key it does not use.
 type rightClickButton struct {
 	widget.Button
 	onSecondaryTapped func()
@@ -31,8 +31,8 @@ func (b *rightClickButton) TappedSecondary(_ *fyne.PointEvent) {
 	}
 }
 
-// TypedKey makes Enter "launch" and Space "select". Space skips OnTapped, whose
-// 450ms double-tap detection is for the mouse: two quick Spaces must not launch.
+// TypedKey makes Enter launch and Space select. Space skips OnTapped, whose
+// 450ms double-tap detection is for the mouse, so two quick Spaces can't launch.
 func (b *rightClickButton) TypedKey(ev *fyne.KeyEvent) {
 	switch ev.Name {
 	case fyne.KeyReturn, fyne.KeyEnter:
@@ -50,9 +50,8 @@ func (b *rightClickButton) TypedKey(ev *fyne.KeyEvent) {
 	}
 }
 
-// profileList is the profile view's list. The stock list uses only Space and the
-// arrows and drops every other key, so while it held focus Enter, Delete, F5,
-// Escape and the quick-launch digits all did nothing.
+// profileList is the profile view's list. The stock list uses Space and the
+// arrows and drops every other key, so it would block the view's accelerators.
 type profileList struct {
 	fyneadvancedlist.List
 	onKey      func(*fyne.KeyEvent)
@@ -77,10 +76,9 @@ func (l *profileList) TypedKey(ev *fyne.KeyEvent) {
 	}
 }
 
-// viewButton is a Button for the profile view that hands back the keys it does
-// not use. Fyne delivers a key to the focused widget or the canvas but never
-// both, so a Tab-focused stock button silently eats the view's accelerators:
-// the quick-launch digits, Delete, F5 and Escape all die on it.
+// viewButton is a profile view Button that hands back the keys it does not use.
+// Fyne delivers a key to the focused widget or the canvas, never both, so a
+// focused stock button would block the view's accelerators.
 type viewButton struct {
 	widget.Button
 	onKey func(*fyne.KeyEvent)
@@ -102,7 +100,7 @@ func (um *UIManager) newViewIconButton(label string, icon fyne.Resource, tapped 
 func (b *viewButton) TypedKey(key *fyne.KeyEvent) {
 	switch key.Name {
 	case fyne.KeyReturn, fyne.KeyEnter:
-		b.Tapped(nil) // activating the focused button beats the view's Enter-to-launch
+		b.Tapped(nil) // the focused button wins over the view's Enter to launch
 		return
 	case fyne.KeySpace:
 		b.Button.TypedKey(key)
@@ -113,8 +111,8 @@ func (b *viewButton) TypedKey(key *fyne.KeyEvent) {
 	}
 }
 
-// searchEntry is an Entry that invokes onEscape when Escape is pressed, and
-// onEnter for Enter, which the on-screen hint promises launches the selection.
+// searchEntry is an Entry that runs onEscape on Escape and onEnter on Enter;
+// the on-screen hint says Enter launches the selection.
 type searchEntry struct {
 	widget.Entry
 	onEscape, onEnter func()
@@ -142,9 +140,8 @@ func (e *searchEntry) TypedKey(key *fyne.KeyEvent) {
 	e.Entry.TypedKey(key)
 }
 
-// dialogEntry is a single-line Entry (including password entries) that routes
-// Escape/Enter to a modal's cancel/save actions regardless of which field in
-// the modal currently has focus (see docs/superpowers/specs on keyboard/focus).
+// dialogEntry is a single-line or password Entry that routes Escape and Enter
+// to a modal's cancel and save actions, whichever field has focus.
 type dialogEntry struct {
 	widget.Entry
 	onEscape, onEnter func()
@@ -163,10 +160,9 @@ func (e *dialogEntry) TypedKey(key *fyne.KeyEvent) {
 	e.Entry.TypedKey(key)
 }
 
-// dialogSelectEntry is a SelectEntry (a combo box: free text plus a dropdown)
-// that routes Escape/Enter the same way as dialogEntry. SelectEntry has no
-// TypedKey override of its own (it inherits Entry's directly), so this needs
-// the same forwarding treatment.
+// dialogSelectEntry is a SelectEntry that routes Escape and Enter as
+// dialogEntry does. SelectEntry inherits Entry's TypedKey, so it needs the
+// same wrapper.
 type dialogSelectEntry struct {
 	widget.SelectEntry
 	onEscape, onEnter func()
@@ -187,8 +183,7 @@ func (e *dialogSelectEntry) TypedKey(key *fyne.KeyEvent) {
 }
 
 // dialogMultiLineEntry is a multiline Entry for modal forms. It never forwards
-// Enter (a multiline field's Enter always means "insert a newline"), and Tab
-// moves focus to the next widget instead of inserting a literal tab character.
+// Enter, which inserts a newline, and Tab moves focus instead of typing a tab.
 type dialogMultiLineEntry struct {
 	widget.Entry
 	onEscape func()
@@ -203,9 +198,8 @@ func newDialogMultiLineEntry(onEscape func()) *dialogMultiLineEntry {
 
 func (e *dialogMultiLineEntry) TypedKey(key *fyne.KeyEvent) {
 	if key.Name == fyne.KeyTab {
-		// fyne.KeyEvent carries no modifier; a multiline Entry's own typedKeyTab
-		// checks the driver directly (entry.go) for the same reason, since this
-		// wrapper intercepts Tab before that stock handling ever runs.
+		// fyne.KeyEvent carries no modifiers, so ask the driver for Shift, as
+		// Entry's own Tab handling does; this wrapper runs before that.
 		shift := false
 		if dd, ok := fyne.CurrentApp().Driver().(desktop.Driver); ok {
 			shift = dd.CurrentKeyModifiers()&fyne.KeyModifierShift != 0
@@ -225,7 +219,7 @@ func (e *dialogMultiLineEntry) TypedKey(key *fyne.KeyEvent) {
 	e.Entry.TypedKey(key)
 }
 
-// dialogSelect is a Select that routes Escape/Enter the same way as dialogEntry.
+// dialogSelect is a Select that routes Escape and Enter as dialogEntry does.
 type dialogSelect struct {
 	widget.Select
 	onEscape, onEnter func()
@@ -246,7 +240,7 @@ func (s *dialogSelect) TypedKey(key *fyne.KeyEvent) {
 	s.Select.TypedKey(key)
 }
 
-// dialogCheck is a Check that routes Escape/Enter the same way as dialogEntry.
+// dialogCheck is a Check that routes Escape and Enter as dialogEntry does.
 type dialogCheck struct {
 	widget.Check
 	onEscape, onEnter func()
@@ -260,8 +254,8 @@ func newDialogCheck(label string, changed func(bool), onEscape, onEnter func()) 
 	return c
 }
 
-// Space is absent by design: stock widget.Check.TypedKey is an empty stub,
-// and Space already toggles the check via TypedRune(' ').
+// TypedKey ignores Space, since Check already toggles on TypedRune(' ').
+// Handling it here would toggle twice.
 func (c *dialogCheck) TypedKey(key *fyne.KeyEvent) {
 	if handleDialogKey(key, c.onEscape, c.onEnter) {
 		return
@@ -270,14 +264,12 @@ func (c *dialogCheck) TypedKey(key *fyne.KeyEvent) {
 }
 
 // dialogButton is a Button that routes Escape to a modal's cancel action, so a
-// focused Cancel/Save/Browse button (or a SegmentedRadio option) doesn't
-// swallow it just by holding focus. Enter is treated the same as Space
-// (activates *this* button, matching the universal button convention), not
-// forwarded to the modal's default action the way dialogEntry/Select/Check do.
+// focused button doesn't swallow it. Enter activates this button, like Space,
+// instead of the modal's default action.
 type dialogButton struct {
 	widget.Button
 	onEscape  func()
-	onRefresh func() // F5; set only by the library view's buttons, nil everywhere else
+	onRefresh func() // F5; set only by the library view's buttons
 }
 
 func newDialogButton(label string, tapped func(), onEscape func()) *dialogButton {

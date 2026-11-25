@@ -18,29 +18,29 @@ import (
 	"runttd/internal/domain"
 )
 
-// mainView owns one profile-view instance's state and widgets; a fresh one per makeMainView call keeps launch/selection/filter state isolated.
+// mainView holds one profile view's state and widgets. Each makeMainView call
+// builds a new one, so views never share launch, selection or filter state.
 type mainView struct {
 	um *UIManager
 
 	// selectedIdx is the real Config.Profiles index of the selection, or -1.
 	selectedIdx int
-	// visibleIdx maps a displayed row to the real Config.Profiles index (identity
-	// when unfiltered); quick-launch always uses the real index, so filtering is
-	// visual. filterText is the current search needle.
+	// visibleIdx maps a displayed row to its real Config.Profiles index.
+	// Quick-launch uses the real index, so filtering only changes the display.
 	visibleIdx []int
 	filterText string
 
 	// Launch-band state.
 	launchLogsIdx    int
 	launchInProgress bool
-	launchGen        int    // bumped per launch; guards the stale success auto-hide
-	launchCancel     func() // cancels the in-flight launch's download context, if any
+	launchGen        int    // bumped per launch so a stale success auto-hide does nothing
+	launchCancel     func() // cancels the running launch's download, if any
 
-	// Undo-banner state. undoProfile is nil unless a restore is pending; only the
-	// newest deletion is recoverable, so a second one supersedes any older offer.
+	// Undo-banner state. undoProfile is nil unless a restore is pending. Only the
+	// newest deletion can be undone; a second deletion replaces the older offer.
 	undoProfile *domain.Profile
 	undoIdx     int
-	undoGen     int       // bumped per deletion; guards the stale banner auto-hide
+	undoGen     int       // bumped per deletion so a stale banner auto-hide does nothing
 	lastDelete  time.Time // the last Delete press or tap, for deleteRepeatGap
 
 	detailsContainer *fyne.Container
@@ -77,17 +77,15 @@ func (mv *mainView) displayPos(real int) int {
 	return -1
 }
 
-// selectionSurvivesFilter reports whether the current selection is still visible
-// under the active filter, so typing a search needle doesn't clear a selection
-// that still matches.
+// selectionSurvivesFilter reports whether the selection is still visible under the
+// active filter, so typing a search doesn't clear a selection that still matches.
 func (mv *mainView) selectionSurvivesFilter() bool {
 	return mv.selectedIdx >= 0 && mv.displayPos(mv.selectedIdx) >= 0
 }
 
-// digitLaunchIndex maps a quick-launch key ('1'-'9', '0' for the 10th) to a
-// profile index, or -1 if there's no such profile or it's hidden by the
-// active search filter (its badge digit isn't shown on any visible row, so
-// launching it would silently start a profile the user can't currently see).
+// digitLaunchIndex maps a quick-launch key, '1'-'9' or '0' for the 10th, to a
+// profile index. It returns -1 if no such profile exists or the search filter
+// hides it, so a key never launches a profile the user can't see.
 func (mv *mainView) digitLaunchIndex(digit byte) int {
 	idx := int(digit - '1')
 	if digit == '0' {
@@ -148,12 +146,9 @@ func (mv *mainView) runSelected() {
 	mv.launchIndex(mv.selectedIdx)
 }
 
-// clearSearch drops the filter and returns to the full list, then blurs so
-// quick-launch (digits, Enter) works again immediately rather than staying dead
-// until the user clicks elsewhere: Fyne routes keys to the focused widget OR the
-// canvas, never both, so the search Entry keeping focus would swallow every
-// later key. It answers Escape both from the Entry itself and, via viewEscape,
-// from anywhere else on the profile view, which is what the empty state promises.
+// clearSearch drops the filter, then unfocuses the Entry so quick-launch keys work
+// again. Fyne sends keys to the focused widget or the canvas, never both. Escape
+// calls it from the Entry and, through viewEscape, from the rest of the view.
 func (mv *mainView) clearSearch() {
 	if mv.searchEntry.Text != "" {
 		mv.searchEntry.SetText("") // triggers OnChanged, which resets the filter
@@ -164,14 +159,14 @@ func (mv *mainView) clearSearch() {
 func (mv *mainView) updateButtonStates() {
 	if mv.selectedIdx >= 0 {
 		if mv.launchInProgress {
-			mv.runBtn.Disable() // stay disabled mid-launch no matter what else triggers this refresh
+			mv.runBtn.Disable() // stays disabled for the whole launch, whatever triggers this refresh
 		} else {
 			mv.runBtn.Enable()
 		}
 		mv.editBtn.Enable()
 		mv.duplicateBtn.Enable()
 		if len(mv.um.Config.Profiles) <= 1 {
-			mv.deleteBtn.Disable() // the last profile can't be deleted; don't even let the click happen
+			mv.deleteBtn.Disable() // the last profile can't be deleted
 		} else {
 			mv.deleteBtn.Enable()
 		}
@@ -182,18 +177,16 @@ func (mv *mainView) updateButtonStates() {
 		mv.deleteBtn.Disable()
 	}
 
-	// Always enabled: an empty log view is still a valid view (e.g. right after
-	// Clear Logs), and disabling it there would lock the user out of ever
-	// reopening it, since nothing else re-enables it once the log is empty.
+	// seeLogsBtn stays enabled. Nothing re-enables it once the log is empty, so
+	// disabling it would lock the user out of the log view.
 }
 
 func (mv *mainView) refreshDetails() {
 	um := mv.um
 	mv.updateButtonStates()
 
-	// A rebuild (e.g. an arrow key changing the selection) detaches every widget in
-	// the pane, but the canvas keeps focus on the old one, whose action would then
-	// fire for the previous profile.
+	// A rebuild detaches every widget in the pane, but the canvas keeps focus on the
+	// old one, whose action would then fire for the previous profile.
 	cv := um.Window.Canvas()
 	if f, ok := cv.Focused().(fyne.CanvasObject); ok && containsObject(mv.detailsContainer, f) {
 		defer cv.Unfocus()
@@ -219,16 +212,15 @@ func (mv *mainView) refreshDetails() {
 			ColorName: theme.ColorNameForeground,
 		},
 	})
-	// Unwrapped, this reports its full width as a minimum, and a vertical Scroll
-	// passes that straight out: a long name would push the whole window past the
-	// screen rather than being given two lines.
+	// Unwrapped, its MinSize is its full width, and a vertical Scroll passes that
+	// up, so a long name would widen the window past the screen.
 	name.Wrapping = fyne.TextWrapWord
 	shortcutBtn := um.newViewButton("Create shortcut", func() {
 		um.showShortcutDialog(profile)
 	})
 	shortcutBtn.Importance = widget.LowImportance
 
-	// Low weight on purpose: Run is the one accent action in this pane.
+	// Low importance, because Run is the one accent action in this pane.
 	isStartup := profile.Name == um.Config.AutoLaunchProfile && um.Config.AutoLaunchProfile != ""
 	startupText := "Launch on startup"
 	if isStartup {
@@ -278,7 +270,7 @@ func (mv *mainView) refreshDetails() {
 	mv.detailsContainer.Add(NewThemedBox(ColorNameDetailHeader, container.NewPadded(header)))
 	mv.refreshStatus()
 
-	// Echo of the row's warning, from the async cache (setupIssueFor); no disk I/O on this path.
+	// setupIssueFor reads the async cache, so this path does no disk I/O.
 	if issue := um.setupIssueFor(profile); issue != "" {
 		wl := widget.NewLabel(issue)
 		wl.Importance = widget.WarningImportance
@@ -350,8 +342,8 @@ func (mv *mainView) refreshStatus() {
 	}
 }
 
-// applyReorder moves the profile at from to the drag destination to (see
-// reorderProfiles), persists, and keeps the same profile selected.
+// applyReorder moves the profile at from to the drag destination to, saves the
+// config, and keeps the same profile selected.
 func (mv *mainView) applyReorder(from, to int) {
 	um := mv.um
 	if from == to {
@@ -360,8 +352,7 @@ func (mv *mainView) applyReorder(from, to int) {
 	um.Config.Profiles = reorderProfiles(um.Config.Profiles, from, to)
 	um.saveConfigOrWarn()
 
-	// Re-resolve by name: the splice shifts mv.selectedIdx onto a different
-	// profile whenever the drag crosses it, even if the dragged row wasn't the selection.
+	// Re-resolve by name, since a drag across the selection shifts its index.
 	mv.selectedIdx = indexOfProfileByName(um.Config.Profiles, um.SelectedProfileName)
 	mv.recomputeVisible()
 	mv.profileList.Refresh()
@@ -373,8 +364,8 @@ func (mv *mainView) applyReorder(from, to int) {
 	mv.refreshDetails()
 }
 
-// moveSelected is drag-to-reorder for the keyboard (Alt+Up/Down). Like dragging,
-// it is off while a search filter is active.
+// moveSelected is the keyboard form of drag-to-reorder. Like dragging, it does
+// nothing while a search filter is active.
 func (mv *mainView) moveSelected(delta int) {
 	from := mv.selectedIdx
 	if from < 0 || strings.TrimSpace(mv.filterText) != "" {
@@ -407,9 +398,9 @@ func (mv *mainView) stepSelection(delta int) {
 	mv.profileList.Select(widget.ListItemID(d))
 }
 
-// newEmptyState stacks placeholder widgets down the middle of the list panel.
-// Spacers rather than NewCenter: a word-wrapping label's MinSize is only its own
-// padding, so a MinSize-based layout wraps the message one character wide.
+// newEmptyState centres placeholder widgets in the list panel with spacers, not
+// NewCenter. A wrapping label's MinSize is only its padding, so a MinSize-based
+// layout would wrap the message one character wide.
 func newEmptyState(objects ...fyne.CanvasObject) *fyne.Container {
 	return container.NewVBox(
 		layout.NewSpacer(),
@@ -435,7 +426,7 @@ func (mv *mainView) updateEmptyState() {
 	}
 }
 
-// duplicateSelected copies the selected profile, selects the copy, and refreshes.
+// duplicateSelected copies the selected profile and selects the copy.
 func (mv *mainView) duplicateSelected() {
 	um := mv.um
 	if mv.selectedIdx < 0 {
@@ -460,12 +451,13 @@ func (mv *mainView) duplicateSelected() {
 	mv.updateEmptyState()
 }
 
-// Drawn SVGs, not "▶"/"⚠" labels: Windows renders those glyphs via the emoji font.
+// startupMarkerSVG and setupWarningSVG are drawn SVGs because Windows renders
+// "▶" and "⚠" labels with the emoji font.
 var startupMarkerSVG = fyne.NewStaticResource("startup-marker.svg",
 	[]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M1 0 L9 5 L1 10 Z"/></svg>`))
 
-// The exclamation mark is cut out by winding against the triangle, because theme
-// recolouring repaints every fill and would flood a separately filled mark.
+// setupWarningSVG cuts the exclamation mark out by winding against the triangle,
+// because theme recolouring repaints every fill and would flood a separate mark.
 var setupWarningSVG = fyne.NewStaticResource("setup-warning.svg",
 	[]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M5 0 L10 10 L0 10 Z M4.35 3.4 L4.35 6.7 L5.65 6.7 L5.65 3.4 Z M4.35 7.8 L4.35 9.1 L5.65 9.1 L5.65 7.8 Z"/></svg>`))
 
@@ -480,14 +472,13 @@ func newStartupMarker() fyne.CanvasObject {
 	return markerIcon(theme.NewPrimaryThemedResource(startupMarkerSVG))
 }
 
-// newSetupWarning returns the warning flag shown on rows whose launch would
-// silently miss the profile's configured intent (see app.ProfileSetupIssue).
+// newSetupWarning returns the warning flag for rows whose launch would miss the
+// profile's configured intent, as app.ProfileSetupIssue reports it.
 func newSetupWarning() fyne.CanvasObject {
 	return markerIcon(theme.NewWarningThemedResource(setupWarningSVG))
 }
 
-// buildProfileList creates the profile list widget and wires its row template,
-// row binding, drag-reorder, and selection callbacks.
+// buildProfileList creates the profile list and wires its row and drag callbacks.
 func (mv *mainView) buildProfileList() {
 	um := mv.um
 	mv.profileList = &profileList{onKey: um.routeViewKey, onActivate: func() {
@@ -535,7 +526,7 @@ func (mv *mainView) buildProfileList() {
 		right := row.Objects[2].(*fyne.Container) // the HBox
 		warn := right.Objects[0].(*fyne.Container)
 		marker := right.Objects[1].(*fyne.Container)
-		dot := right.Objects[2].(*fyne.Container).Objects[0].(*statusDot) // dotWrap -> dot
+		dot := right.Objects[2].(*fyne.Container).Objects[0].(*statusDot) // the dot inside dotWrap
 		nameLabel := text.Objects[0].(*widget.Label)
 		versionLabel := text.Objects[1].(*widget.Label)
 
@@ -561,7 +552,7 @@ func (mv *mainView) buildProfileList() {
 			} else {
 				marker.Hide()
 			}
-			row.Refresh() // a recycled row keeps its old layout; the markers' visibility changes its right-hand width
+			row.Refresh() // a recycled row keeps its old layout, but the markers change its right-hand width
 			idx := real
 			btn.OnTapped = func() {
 				mv.handleRowTap(idx)
@@ -593,8 +584,8 @@ func (mv *mainView) buildProfileList() {
 		if int(id) >= len(mv.visibleIdx) {
 			return
 		}
-		// Typing a search re-selects a surviving row on every keystroke; the pane
-		// already shows it, so skip the rebuild.
+		// A search re-selects a surviving row on every keystroke; skip the rebuild
+		// when the pane already shows it.
 		if real := mv.visibleIdx[id]; real != mv.selectedIdx || mv.detailsFor != real {
 			mv.selectProfile(real)
 		}
@@ -605,12 +596,11 @@ func (mv *mainView) buildProfileList() {
 	}
 	um.profileListRefresh = func() {
 		mv.profileList.Refresh()
-		mv.refreshStatus() // async status results land here, and Run's label depends on them
+		mv.refreshStatus() // async status results arrive here, and Run's label depends on them
 	}
 	um.detailsRefresh = func() { mv.refreshDetails() }
 }
 
-// makeMainView creates the main profile selection view
 func (um *UIManager) makeMainView() fyne.CanvasObject {
 	mv := &mainView{
 		um:               um,
@@ -630,9 +620,8 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 	selectionHint.Alignment = fyne.TextAlignCenter
 	selectionHint.Wrapping = fyne.TextWrapWord
 
-	// Launch status band: feedback for background launches (log auto-open off).
-	// Hidden until a launch runs; kept a constant height (sized to the View Logs
-	// row) so it never resizes as it moves through phases.
+	// The launch band shows background launch progress. It stays hidden until a launch
+	// runs and keeps the View logs row's height, so it never resizes between phases.
 	mv.launchPhase = widget.NewLabel("")
 	mv.launchPhase.Wrapping = fyne.TextWrapWord
 	mv.launchBar = widget.NewProgressBar()
@@ -652,10 +641,8 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 	mv.cancelBtn.Hide()
 
 	launchBars := container.NewStack(mv.launchSpin, mv.launchBar)
-	// Cancel shares the bar's row via Border (bar takes the remaining space, Cancel
-	// pins right) rather than another full-width Stack layer, which would draw the
-	// button on top of the bar instead of beside it: Border skips a hidden Right
-	// widget's space entirely, so the bar still spans the full row once Cancel hides.
+	// Border puts Cancel beside the bar; a Stack layer would draw it over the bar.
+	// Border gives a hidden Right widget no space, so the bar fills the row once Cancel hides.
 	barsWithCancel := container.NewBorder(nil, nil, nil, mv.cancelBtn, launchBars)
 	barsCentered := container.NewVBox(layout.NewSpacer(), barsWithCancel, layout.NewSpacer())
 	logsRow := container.NewHBox(layout.NewSpacer(), mv.launchLogsBtn)
@@ -712,7 +699,6 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 	mv.searchEntry = newSearchEntry()
 	mv.searchEntry.SetPlaceHolder("Search profiles…")
 
-	// Header band: title, live total count, and the primary New action.
 	title := widget.NewRichText(&widget.TextSegment{
 		Text: "Profiles",
 		Style: widget.RichTextStyle{
@@ -730,7 +716,6 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 	)
 	mv.noResults.Hide()
 
-	// First-run state (no profiles exist yet).
 	firstRunBtn := um.newViewIconButton("New profile", theme.ContentAddIcon(), func() {
 		um.showProfileEditor(-1, true)
 	})
@@ -742,8 +727,7 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 	)
 	mv.firstRun.Hide()
 
-	// Undo affordance: an in-panel band, not a toast, since an overlay would
-	// swallow the click that has to reach Undo.
+	// Undo is an in-panel band, not a toast, because an overlay would take the click meant for Undo.
 	mv.undoLabel = widget.NewLabel("")
 	mv.undoLabel.Wrapping = fyne.TextWrapWord
 	undoBtn := um.newViewButton("Undo", mv.undoDelete)
@@ -756,11 +740,11 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 	mv.searchEntry.OnChanged = func(s string) {
 		mv.filterText = s
 		mv.recomputeVisible()
-		// Reordering a filtered subset is ambiguous; only allow drag with no filter.
+		// Reordering a filtered subset is ambiguous, so drag works only with no filter.
 		mv.profileList.EnableDragging = strings.TrimSpace(s) == ""
 		mv.profileList.Refresh()
 		if mv.selectionSurvivesFilter() {
-			// Still visible under the new filter: keep it selected instead of clearing on every keystroke.
+			// Keep a still-visible selection rather than clearing it on every keystroke.
 			mv.profileList.Select(widget.ListItemID(mv.displayPos(mv.selectedIdx)))
 		} else {
 			mv.profileList.UnselectAll()
@@ -769,13 +753,9 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 		}
 		mv.updateEmptyState()
 	}
-	// Esc clears the filter and returns to the full list, then blurs so quick-launch
-	// (digits, Enter) works again immediately rather than staying dead until the user
-	// clicks elsewhere: Fyne routes keys to the focused widget OR the canvas, never
-	// both, so this Entry keeping focus would otherwise swallow every later key.
+	// clearSearch unfocuses the Entry so quick-launch keys reach the canvas again.
 	mv.searchEntry.onEscape = mv.clearSearch
-	// The hint under the list promises Enter launches the selection; typing a
-	// filter should not be the one place that stops being true.
+	// The hint under the list promises Enter runs the selection, so it must work while filtering too.
 	mv.searchEntry.onEnter = func() {
 		if mv.selectionSurvivesFilter() {
 			mv.runSelected()
@@ -809,8 +789,8 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 			mv.profileList.Select(widget.ListItemID(d))
 		}
 	}
-	// A launch outlives the view that started it, so the newest view is always the
-	// one that renders and settles it. This has to follow the widgets it touches.
+	// A launch outlives the view that started it, so the newest view renders and
+	// settles it. Assign it only after the widgets it touches exist.
 	um.mainView = mv
 	um.viewEscape = mv.clearSearch
 	um.viewScroll = nil
@@ -860,7 +840,7 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 		}
 
 		// Fyne's confirm dialogs build plain buttons that ignore Enter and take no
-		// focus, so the default action has to be answered from here.
+		// focus, so this handler answers the default action.
 		if event.Name == fyne.KeyReturn || event.Name == fyne.KeyEnter {
 			if um.confirmAction != nil && um.activeOverlay() != nil {
 				um.confirmAction()
@@ -868,10 +848,8 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 			}
 		}
 
-		// F5 targets the library view (a separate full-screen view, not mainContent),
-		// so it's checked before the mainContent guard below. Bare keys (no modifier,
-		// like Escape/Enter/digits) never reach Canvas.AddShortcut, so this and Delete
-		// have to live in this same plain-key fallback.
+		// F5 targets the library view, so it runs before the mainContent guard. Bare
+		// keys never reach Canvas.AddShortcut, so F5 and Delete live in this handler.
 		if event.Name == fyne.KeyF5 {
 			um.runLibraryRescan()
 			return
@@ -924,11 +902,8 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 	um.Window.Canvas().SetOnTypedKey(handleKey)
 	um.viewKeys = handleKey // a focused viewButton hands back what it did not use
 
-	// Modifier-combo accelerators: Canvas.AddShortcut fires regardless of focus for
-	// any focused widget that isn't Shortcutable (Button/Select/Check/List all
-	// qualify), unlike the bare-key handler above. While an Entry has focus these
-	// stay silent, matching Fyne's own built-in shortcuts (e.g. Ctrl+Z inside an
-	// Entry only undoes text) rather than reaching here: expected, not a bug.
+	// Canvas.AddShortcut fires these combos while any non-Shortcutable widget has
+	// focus. A focused Entry is Shortcutable and keeps them, which is expected.
 	mainViewGuard := func() bool {
 		return um.Window.Content() == mainContent && um.activeOverlay() == nil
 	}
@@ -943,8 +918,7 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 		}
 	})
 	um.Window.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyD, Modifier: fyne.KeyModifierShortcutDefault}, func(fyne.Shortcut) {
-		// Duplicate's button is disabled with nothing selected; guard the accelerator
-		// the same way so it doesn't bypass that into an unexpected error dialog.
+		// Match the disabled Duplicate button so the shortcut can't reach an error dialog.
 		if mainViewGuard() && mv.selectedIdx >= 0 {
 			mv.duplicateSelected()
 		}
@@ -960,8 +934,8 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 		}
 	})
 
-	// A "Save & run" from the editor defers its launch to here, so it goes through
-	// the normal path (AutoOpenLog + launch band) once this view is live.
+	// The editor's "Save & run" defers its launch to here, so it takes the normal
+	// path, with AutoOpenLog and the launch band, once this view is live.
 	if um.pendingLaunchIdx >= 0 {
 		idx := um.pendingLaunchIdx
 		um.pendingLaunchIdx = -1

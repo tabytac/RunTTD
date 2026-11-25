@@ -18,8 +18,7 @@ import (
 	"runttd/internal/platform"
 )
 
-// DotState is the resolved status of a profile's installed/upstream state,
-// rendered as a status mark on the profile row.
+// DotState is a profile's install and update status, drawn as the mark on its row.
 type DotState int
 
 const (
@@ -30,19 +29,18 @@ const (
 )
 
 // dotFill is a state's colour per theme. Green and amber wash out on the
-// near-white light rows, so light mode darkens them to clear 3:1.
+// near-white light rows, so light mode uses darker shades that reach 3:1 contrast.
 type dotFill struct{ dark, light color.Color }
 
-// dotFills is the source of truth for status colours. Not-installed has no entry:
-// it is drawn as a download arrow in the muted text colour, since it is a normal
-// state and red read as an error.
+// dotFills holds the status colours. DotRed has no entry; it draws as a download
+// arrow in the muted text colour, because not installed is a normal state, not an error.
 var dotFills = map[DotState]dotFill{
 	DotGreen:  {dark: libGreen, light: color.NRGBA{R: 47, G: 138, B: 47, A: 255}}, // #2F8A2F
 	DotOrange: {dark: libAmber, light: color.NRGBA{R: 179, G: 107, B: 0, A: 255}}, // #B36B00
 	DotGrey:   {dark: libGrey, light: libGrey},
 }
 
-// dotColor returns a DotState's colour for the active theme.
+// dotColor falls back to the placeholder colour for a state without a fill.
 func dotColor(s DotState, light bool) color.Color {
 	f, ok := dotFills[s]
 	if !ok {
@@ -54,8 +52,8 @@ func dotColor(s DotState, light bool) color.Color {
 	return f.dark
 }
 
-// isLightTheme reports whether the active (override-aware) theme is light, by
-// the lightness of its foreground: dark text means a light background.
+// isLightTheme reports whether the active theme, override included, is light.
+// Dark foreground text means a light background.
 func isLightTheme() bool {
 	fg := theme.Color(theme.ColorNameForeground)
 	r, g, b, _ := fg.RGBA()
@@ -66,15 +64,15 @@ func isLightTheme() bool {
 type upstreamState int
 
 const (
-	noUpstream      upstreamState = iota // no entry yet / expired; caller should enqueue a fetch
+	noUpstream      upstreamState = iota // no entry or expired; the caller enqueues a fetch
 	pendingUpstream                      // a fetch is in flight
-	okUpstream                           // fetch succeeded; latestTagFolder is set (possibly "")
-	failedUpstream                       // fetch failed (offline/429/timeout)
+	okUpstream                           // fetch succeeded
+	failedUpstream                       // offline, rate-limited or timed out
 )
 
-// dotInput holds the pre-computed inputs to dotState. Every disk-derived field has
-// a matching *Known bool: false means the async lookup hasn't resolved yet, so
-// dotState must show Grey rather than guess Red/Green from a zero value.
+// dotInput holds the inputs to dotState. Each disk-derived field has a *Known flag;
+// false means its async lookup is unresolved, so dotState shows Grey rather than
+// guessing Red or Green from a zero value.
 type dotInput struct {
 	clientKnown bool
 
@@ -91,9 +89,8 @@ type dotInput struct {
 	latestTagFolder      string
 }
 
-// dotState resolves the four-state dot from pre-computed inputs. Every branch that
-// depends on an async disk lookup checks its *Known flag first, so an unresolved
-// lookup reads as "still checking" (Grey), never a guessed Red or Green.
+// dotState resolves the four-state dot. Each branch checks its *Known flag first,
+// so an unresolved lookup always reads as Grey.
 func dotState(in dotInput) DotState {
 	if !in.clientKnown {
 		return DotGrey
@@ -114,14 +111,14 @@ func dotState(in dotInput) DotState {
 		return DotRed
 	}
 	if !in.isLatest {
-		return DotGreen // pinned + installed
+		return DotGreen // pinned and installed
 	}
 	switch in.cacheState {
 	case okUpstream:
 		if !in.latestTagFolderKnown {
 			return DotGrey
 		}
-		// Not installedFolder: that scan is track-blind, so a higher off-track beta would read as an update.
+		// Test latestTagFolder, not installedFolder; that scan is track-blind, so a higher off-track beta would read as an update.
 		if in.latestTagFolder != "" {
 			return DotGreen
 		}
@@ -133,8 +130,8 @@ func dotState(in dotInput) DotState {
 
 const dotDiameter = 10
 
-// statusDot is the profile status mark. Each state has its own shape as well as
-// colour (filled dot, ring, download arrow, small dot), so it reads without colour.
+// statusDot is the profile status mark. Each state also has its own shape, so it
+// reads without colour: a filled dot, a ring, a download arrow or a small dot.
 type statusDot struct {
 	widget.BaseWidget
 	state DotState
@@ -146,7 +143,6 @@ func newStatusDot() *statusDot {
 	return d
 }
 
-// SetState redraws the mark in place.
 func (d *statusDot) SetState(s DotState) {
 	if s == d.state {
 		return
@@ -229,8 +225,8 @@ func (r *statusDotRenderer) Objects() []fyne.CanvasObject {
 
 func (r *statusDotRenderer) Destroy() {}
 
-// profileStatus is what the UI knows about a profile's install: the dot state
-// plus the versions behind it, "" wherever a lookup hasn't resolved.
+// profileStatus is the dot state and the versions behind it. A version stays ""
+// until its lookup resolves.
 type profileStatus struct {
 	state     DotState
 	client    string // effective client ID
@@ -243,11 +239,9 @@ func (um *UIManager) resolveDotState(profile domain.Profile) DotState {
 	return um.resolveProfileStatus(profile).state
 }
 
-// resolveProfileStatus computes a profile's status reading only caches (the disk
-// lookup cache below, and the pre-existing upstream network cache), and enqueues a
-// background compute for whichever inputs aren't cached yet. It MUST stay
-// I/O-free on this path: every disk read and network call happens in a
-// backgrounded goroutine dispatched from here, never inline.
+// resolveProfileStatus reads only the disk and upstream caches, and enqueues a
+// background compute for any input not yet cached. It must stay free of I/O;
+// every disk read and network call runs in a goroutine started from here.
 func (um *UIManager) resolveProfileStatus(profile domain.Profile) profileStatus {
 	client := apppkg.EffectiveClient(profile.Client, um.Config.DefaultClient)
 	st := profileStatus{client: client}
@@ -287,9 +281,8 @@ func (um *UIManager) resolveProfileStatus(profile domain.Profile) profileStatus 
 		return done()
 	}
 
-	// Snapshot Config now (UI thread) rather than let a background compute read
-	// um.Config directly: settings can write ParentDir/SubfolderPerClient/OSType
-	// concurrently, and *domain.Config has no mutex of its own.
+	// Snapshot Config on the UI thread for the background computes; settings can
+	// write it concurrently, and *domain.Config has no mutex.
 	cfg := *um.Config
 
 	in.isLatest = apppkg.IsLatestVersion(profile.Version)
@@ -320,13 +313,11 @@ func (um *UIManager) resolveProfileStatus(profile domain.Profile) profileStatus 
 	}
 
 	if !in.isLatest {
-		return done() // Grey while checking, else Green (installed) or Red (not)
+		return done()
 	}
 
-	// Check upstream on the profile's track, and re-resolve the cached tag to a
-	// folder here (not at fetch time) so a download is reflected at once (the
-	// disk cache is invalidated wholesale after a launch or a library delete).
-	// The tag is fetched even with nothing installed, so Run can name what it downloads.
+	// Resolve the cached tag to a folder here, not at fetch time, so a download shows
+	// at once. The tag is fetched even with nothing installed, so Run can name it.
 	track := apppkg.LatestTrack(client, profile.Version)
 	ukey := upstreamKey(client, track)
 	if e, fresh := um.upstream.get(ukey); fresh {
@@ -358,9 +349,8 @@ func (um *UIManager) resolveProfileStatus(profile domain.Profile) profileStatus 
 // latest-stable and latest-testing profiles don't share one stale tag.
 func upstreamKey(client, track string) string { return client + "|" + track }
 
-// startUpstreamFetch launches one background lookup per (client, track) (deduped).
-// On completion it stores the result and refreshes the profile list on the UI
-// thread. Errors are silent.
+// startUpstreamFetch runs one deduped background lookup per client and track, then
+// refreshes the profile list on the UI thread. Errors show only in the verbose log.
 func (um *UIManager) startUpstreamFetch(client, track string) {
 	key := upstreamKey(client, track)
 	if !um.upstream.markPending(key) {
@@ -373,7 +363,7 @@ func (um *UIManager) startUpstreamFetch(client, track string) {
 		defer cancel()
 		tag := apppkg.ClientLatestForTrack(ctx, client, track, &cfg)
 		if tag == "" {
-			// Not LogVerbose: it reads um.Config.Verbose, which settings can write while this runs.
+			// Not LogVerbose; it reads um.Config.Verbose, which settings can write while this runs.
 			if verbose {
 				um.Logger.Append(fmt.Sprintf("Upstream version check failed for %s on the %s track, so its status is unknown. RunTTD may be offline", client, track))
 			}
@@ -389,10 +379,9 @@ func (um *UIManager) startUpstreamFetch(client, track string) {
 	})
 }
 
-// startDiskLookup runs one deduped background compute for key (an os.Stat or an
-// installed-folder scan; both can hang on an unreachable network share, so
-// neither may run on the UI thread) and, on completion, stores the result and
-// refreshes the profile list so the dot re-renders.
+// startDiskLookup runs one deduped background compute for key, then refreshes the
+// profile list so the dot redraws. A stat or folder scan can hang on an unreachable
+// network share, so the compute never runs on the UI thread.
 func (um *UIManager) startDiskLookup(key string, compute func() string) {
 	gen, start := um.diskLookups.markPending(key)
 	if !start {

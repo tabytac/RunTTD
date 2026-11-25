@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// Official endpoints. A config may override these (custom mirrors), but only
+// Official endpoints. A config may override them with a custom mirror, but only
 // with an https URL; see sanitizeURLs.
 const (
 	DefaultJgrppApiUrl   = "https://api.github.com/repos/JGRennison/OpenTTD-patches"
@@ -16,9 +16,8 @@ const (
 	DefaultNightlyMirror = "https://cdn.openttd.org/openttd-nightlies/"
 )
 
-// Window size bounds. The min floor rejects an unset (0) or implausibly small
-// saved size (e.g. a value mis-captured during teardown), so the next launch
-// falls back to a usable default rather than an unusable sliver.
+// Window size bounds. A saved size below the minimum, such as 0 or a value
+// captured during teardown, falls back to the default on the next launch.
 const (
 	DefaultWindowWidth  = 940
 	DefaultWindowHeight = 760
@@ -26,7 +25,6 @@ const (
 	minWindowHeight     = 480
 )
 
-// Config represents the top-level launcher configuration
 type Config struct {
 	FirstRun           bool   `json:"-"`
 	ParentDir          string `json:"parentDir"`
@@ -50,9 +48,8 @@ type Config struct {
 	Profiles []Profile `json:"profiles"`
 }
 
-// NewDefaultConfig assembles a fresh FirstRun config from already-resolved,
-// platform-specific paths. The caller (cmd/runttd) owns the platform derivation
-// (GOOS-specific dir names, documents dir) so domain stays platform-free.
+// NewDefaultConfig builds a FirstRun config from platform-specific paths.
+// cmd/runttd resolves those paths so domain stays platform-free.
 func NewDefaultConfig(parentDir, docsBasePath, osDefault string) *Config {
 	return &Config{
 		FirstRun:           true,
@@ -67,9 +64,8 @@ func NewDefaultConfig(parentDir, docsBasePath, osDefault string) *Config {
 	}
 }
 
-// WindowSize returns the saved main-window size, or the default when unset or
-// below the minimum (the floor guards against a garbage value persisting an
-// unusable window).
+// WindowSize returns the saved main-window size, or the default when the saved
+// size is below the minimum.
 func (c *Config) WindowSize() (w, h float32) {
 	if c.WindowWidth < minWindowWidth || c.WindowHeight < minWindowHeight {
 		return DefaultWindowWidth, DefaultWindowHeight
@@ -78,14 +74,14 @@ func (c *Config) WindowSize() (w, h float32) {
 }
 
 // ConfigParseError marks a config file that exists but isn't valid JSON, so the
-// caller can recover (back it up + reset) instead of treating it like any load
-// failure. Distinct from a read error, which wraps os.ErrNotExist.
+// caller can back it up and reset rather than fail. A read error is not a
+// ConfigParseError; it wraps the os error, such as os.ErrNotExist.
 type ConfigParseError struct{ err error }
 
 func (e *ConfigParseError) Error() string { return "failed to parse config file: " + e.err.Error() }
 func (e *ConfigParseError) Unwrap() error { return e.err }
 
-// LoadConfig reads launcher configuration from the specified JSON file path
+// LoadConfig reads a config file. Invalid JSON returns a *ConfigParseError.
 func LoadConfig(filename string) (*Config, error) {
 	data, err := os.ReadFile(filename)
 	if err != nil {
@@ -105,18 +101,18 @@ func LoadConfig(filename string) (*Config, error) {
 	return &config, nil
 }
 
-// sanitizeURLs forces the mirror/API endpoints back to their official defaults
-// unless overridden with a valid https URL. This stops a shared config from
-// silently downgrading downloads to http or redirecting them to another host.
+// sanitizeURLs resets each mirror and API endpoint to its official default
+// unless it holds a valid https URL, so a shared config can't downgrade
+// downloads to http.
 func (c *Config) sanitizeURLs() {
 	c.JgrppApiUrl = httpsOrDefault(c.JgrppApiUrl, DefaultJgrppApiUrl)
 	c.VanillaMirror = httpsOrDefault(c.VanillaMirror, DefaultVanillaMirror)
 	c.NightlyMirror = httpsOrDefault(c.NightlyMirror, DefaultNightlyMirror)
 }
 
-// IsValidHTTPSURL reports whether s is a usable https URL (scheme https, non-empty host).
-// Surrounding whitespace is ignored. Shared by httpsOrDefault and the settings UI so the
-// client-side check can't drift from the stored-config guard.
+// IsValidHTTPSURL reports whether s, ignoring surrounding whitespace, has an https
+// scheme and a host. The settings UI and httpsOrDefault share it so both apply
+// the same check.
 func IsValidHTTPSURL(s string) bool {
 	u, err := url.Parse(strings.TrimSpace(s))
 	return err == nil && strings.EqualFold(u.Scheme, "https") && u.Host != ""
@@ -124,12 +120,12 @@ func IsValidHTTPSURL(s string) bool {
 
 func httpsOrDefault(raw, fallback string) string {
 	if IsValidHTTPSURL(raw) {
-		return raw // returns the untrimmed raw unchanged when valid (behaviour preserved)
+		return raw // returned untrimmed
 	}
 	return fallback
 }
 
-// SaveConfig writes the launcher configuration to the specified JSON file path safely
+// SaveConfig writes the config atomically, through a temp file and a rename.
 func SaveConfig(filename string, config *Config) error {
 	config.sanitizeURLs()
 	data, err := json.MarshalIndent(config, "", "  ")

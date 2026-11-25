@@ -6,9 +6,8 @@ import (
 	"strings"
 )
 
-// ShortcutSpec describes one desktop shortcut. Each OS writes a different file
-// format from it: a .lnk on Windows, a .command script on macOS, a .desktop
-// entry on Linux.
+// ShortcutSpec describes one desktop shortcut, written as a .lnk on Windows, a
+// .command script on macOS and a .desktop entry on Linux.
 type ShortcutSpec struct {
 	Name        string   // display name, and the filename stem after sanitising
 	ExePath     string   // absolute path to the launcher executable
@@ -23,8 +22,8 @@ var shortcutNameReplacer = strings.NewReplacer(
 	`\`, " ", "/", " ", ":", " ", "*", " ", "?", " ", `"`, " ", "<", " ", ">", " ", "|", " ",
 )
 
-// reservedDeviceNames are the DOS device names Windows still refuses as a
-// filename, whatever extension follows them.
+// reservedDeviceNames are the DOS device names Windows refuses as a filename,
+// whatever extension follows them.
 var reservedDeviceNames = map[string]bool{
 	"CON": true, "PRN": true, "AUX": true, "NUL": true,
 	"COM1": true, "COM2": true, "COM3": true, "COM4": true, "COM5": true,
@@ -33,10 +32,9 @@ var reservedDeviceNames = map[string]bool{
 	"LPT6": true, "LPT7": true, "LPT8": true, "LPT9": true,
 }
 
-// sanitiseShortcutName turns a profile name into a filename stem that is legal on
-// all three platforms, collapsing the runs of spaces that replacing leaves behind.
-// A reserved name is suffixed rather than rejected, so the profile still gets a
-// shortcut; the same stem is produced everywhere so one profile means one name.
+// sanitiseShortcutName turns a profile name into a filename stem legal on all three
+// platforms and collapses leftover runs of spaces. A reserved name gets a suffix
+// rather than an error, and every platform produces the same stem.
 func sanitiseShortcutName(name string) string {
 	cleaned := strings.Join(strings.Fields(shortcutNameReplacer.Replace(name)), " ")
 	cleaned = strings.Trim(cleaned, " .") // Windows also rejects a trailing dot or space
@@ -49,8 +47,8 @@ func sanitiseShortcutName(name string) string {
 	return cleaned
 }
 
-// validateShortcutSpec covers the checks every platform shares, so each
-// implementation only handles its own file format.
+// validateShortcutSpec runs the checks every platform shares and returns the
+// sanitised filename stem.
 func validateShortcutSpec(destDir string, spec ShortcutSpec) (string, error) {
 	if strings.TrimSpace(spec.ExePath) == "" {
 		return "", fmt.Errorf("no RunTTD executable to point the shortcut at")

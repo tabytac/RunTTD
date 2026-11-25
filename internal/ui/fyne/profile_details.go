@@ -13,11 +13,9 @@ import (
 	"runttd/internal/platform"
 )
 
-// section is a profile-detail group: short pairs align in form, long values go
-// full-width in extra so wrapping can't clip (FormLayout sizes from the unwrapped value).
-// Values are plain labels rather than Selectable ones: a selectable label is a Tab
-// stop that swallows every key and can't be copied from the keyboard, so the
-// values worth copying get a Copy button instead.
+// section is a profile-detail group. Short pairs align in form; long values go full
+// width in extra, since FormLayout sizes from the unwrapped value. Values are plain
+// labels with a Copy button, because a selectable label is a Tab stop that takes every key.
 type section struct {
 	um    *UIManager
 	form  *fyne.Container
@@ -70,8 +68,8 @@ func (s *section) addLongField(label, value string, mono bool) {
 	s.longField(label, value, mono, widget.MediumImportance)
 }
 
-// addMutedLongField renders a long field at low emphasis, for a value that is
-// configured but not currently applied; it stays visible and selectable.
+// addMutedLongField renders a long field at low importance, for a value that is
+// configured but not applied.
 func (s *section) addMutedLongField(label, value string, mono bool) {
 	s.longField(label, value, mono, widget.LowImportance)
 }
@@ -114,7 +112,8 @@ func (s *section) addReveal(label, value string) {
 	s.count++
 }
 
-// addPathField adds a full-width path with a reveal button (isFile selects the file, else opens the folder); empty renders nothing.
+// addPathField adds a full-width path with a reveal button and skips an empty value.
+// With isFile the button selects the file; otherwise it opens the folder.
 func (um *UIManager) addPathField(s *section, label, value string, isFile bool) {
 	if strings.TrimSpace(value) == "" {
 		return

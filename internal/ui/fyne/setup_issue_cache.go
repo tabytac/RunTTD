@@ -11,20 +11,17 @@ import (
 	"runttd/internal/domain"
 )
 
-// setupIssueEntry caches one profile's ProfileSetupIssue result. sig is the
-// content signature it was computed for; issue is "" for no problem (and also
-// the provisional value while a compute is pending, so the marker stays hidden
-// until the real result lands).
+// setupIssueEntry caches one profile's ProfileSetupIssue result for signature sig.
+// issue is "" for no problem and while a compute is pending, so the marker stays
+// hidden until the result lands.
 type setupIssueEntry struct {
 	sig   string
 	issue string
 }
 
-// setupIssueCache memoizes ProfileSetupIssue off the UI thread: the check stats
-// arbitrary user save/config paths, and one on an unreachable network share would
-// freeze the render for the full SMB timeout. The row bind and details echo read
-// only this cache; a background goroutine fills it. Keyed by profile name, so a
-// signature mismatch (any edited path/mode) misses and recomputes.
+// setupIssueCache memoises ProfileSetupIssue off the UI thread; it stats user save
+// and config paths, and one on an unreachable network share would freeze the render.
+// It is keyed by profile name, so an edited path or mode misses on sig and recomputes.
 type setupIssueCache struct {
 	mu sync.Mutex
 	m  map[string]setupIssueEntry
@@ -34,8 +31,8 @@ func newSetupIssueCache() *setupIssueCache {
 	return &setupIssueCache{m: make(map[string]setupIssueEntry)}
 }
 
-// setupIssueSignature is the content fingerprint of the fields ProfileSetupIssue
-// reads, plus docsBase (relative paths resolve against it). Any change misses.
+// setupIssueSignature fingerprints the fields ProfileSetupIssue reads, plus
+// docsBase, which relative paths resolve against.
 func setupIssueSignature(p domain.Profile, docsBase string) string {
 	return strings.Join([]string{
 		docsBase, p.LaunchMode, p.SavePath, p.AutoLatestFilter, p.ServerIpPort, p.ConfigFilePath,
@@ -43,9 +40,8 @@ func setupIssueSignature(p domain.Profile, docsBase string) string {
 	}, "\x00")
 }
 
-// lookup returns the cached issue and whether it is known for this signature. A
-// pending compute counts as known (issue ""), so callers show no marker and do
-// not re-enqueue while a fetch is in flight.
+// lookup reports whether the issue is known for this signature. A pending compute
+// counts as known with issue "", so callers show no marker and do not re-enqueue.
 func (c *setupIssueCache) lookup(name, sig string) (string, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -56,8 +52,8 @@ func (c *setupIssueCache) lookup(name, sig string) (string, bool) {
 	return e.issue, true
 }
 
-// markPending claims the compute slot for (name, sig). Returns true if the caller
-// should start the compute; false if a fresh or in-flight entry already exists.
+// markPending claims the compute slot for name and sig; false means a fresh or
+// in-flight entry already exists.
 func (c *setupIssueCache) markPending(name, sig string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -68,16 +64,15 @@ func (c *setupIssueCache) markPending(name, sig string) bool {
 	return true
 }
 
-// store records a completed compute result under the lock.
 func (c *setupIssueCache) store(name, sig, issue string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.m[name] = setupIssueEntry{sig: sig, issue: issue}
 }
 
-// setupIssueFor returns a profile's cached setup-issue string, enqueueing a
-// background compute on a miss and returning "" until it lands. MUST stay off the
-// disk on this path: ProfileSetupIssue may stat an unreachable network share.
+// setupIssueFor returns a profile's cached setup issue, enqueueing a background
+// compute on a miss and returning "" until it lands. It must not touch the disk;
+// ProfileSetupIssue may stat an unreachable network share.
 func (um *UIManager) setupIssueFor(profile domain.Profile) string {
 	sig := setupIssueSignature(profile, um.Config.DocsBasePath)
 	if issue, ok := um.setupIssues.lookup(profile.Name, sig); ok {
@@ -87,9 +82,8 @@ func (um *UIManager) setupIssueFor(profile domain.Profile) string {
 	return ""
 }
 
-// startSetupIssueCheck runs one deduped background ProfileSetupIssue compute and,
-// on completion, refreshes the list (and the details pane if this profile is
-// selected) on the UI thread.
+// startSetupIssueCheck runs one deduped background ProfileSetupIssue compute, then
+// refreshes the list, and the details pane for the selected profile, on the UI thread.
 func (um *UIManager) startSetupIssueCheck(profile domain.Profile, sig string) {
 	if !um.setupIssues.markPending(profile.Name, sig) {
 		return

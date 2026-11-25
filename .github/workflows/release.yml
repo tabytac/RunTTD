@@ -42,7 +42,7 @@ jobs:
           go-version-file: 'go.mod'
           cache: true
 
-      # Cache compiled objects (GOCACHE) so the Fyne/cgo stack isn't rebuilt from scratch.
+      # Cache GOCACHE so each run doesn't recompile the Fyne and cgo stack.
       - name: Resolve GOCACHE path
         id: gocache
         shell: bash
@@ -81,13 +81,9 @@ jobs:
           CGO_ENABLED: 1
         run: |
           mkdir -p dist
-          # Build for Intel
           GOARCH=amd64 go build -ldflags "-X main.Version=${{ github.ref_name }}" -o dist/launcher-amd64 ./cmd/runttd
-          # Build for Apple Silicon
           GOARCH=arm64 go build -ldflags "-X main.Version=${{ github.ref_name }}" -o dist/launcher-arm64 ./cmd/runttd
-          # Merge into universal binary
           lipo -create -output "dist/${{ matrix.output_name }}" dist/launcher-amd64 dist/launcher-arm64
-          # Cleanup temporary binaries
           rm dist/launcher-amd64 dist/launcher-arm64
 
       - name: Prepare release artifact
@@ -144,16 +140,15 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          # Read the annotated tag's message via the API. Lightweight tags have no
-          # tag object (the ref points straight at a commit), so this is empty for
-          # them; the leading bullets of an annotated message become the body.
+          # A lightweight tag's ref points straight at a commit with no tag object,
+          # so BODY stays empty for it.
           SHA=$(gh api "repos/$REPO/git/ref/tags/$TAG" --jq '.object.sha')
           TYPE=$(gh api "repos/$REPO/git/ref/tags/$TAG" --jq '.object.type')
           BODY=""
           if [ "$TYPE" = "tag" ]; then
             BODY=$(gh api "repos/$REPO/git/tags/$SHA" --jq '.message')
           fi
-          # Trim leading/trailing whitespace to decide if the message is meaningful.
+          # A whitespace-only message counts as no message.
           TRIMMED=$(printf '%s' "$BODY" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
           if [ -n "$TRIMMED" ]; then
             printf '%s\n' "$BODY" > release_body.md

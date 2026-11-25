@@ -9,12 +9,9 @@ import (
 	"strings"
 )
 
-// CreateShortcut writes a double-clickable .command script into destDir and
-// returns the file it wrote.
-//
-// A .command opens Terminal alongside the game, which an .app bundle would not;
-// a bundle is a directory of its own with a plist and a binary stub, which is a
-// heavier thing to generate and to keep valid than this feature warrants.
+// CreateShortcut writes a double-clickable .command script into destDir and returns
+// its path. A .command also opens Terminal, which an .app bundle would not, but a bundle
+// needs a plist and a binary stub, more to generate and keep valid than this warrants.
 func CreateShortcut(destDir string, spec ShortcutSpec) (string, error) {
 	stem, err := validateShortcutSpec(destDir, spec)
 	if err != nil {
@@ -42,8 +39,8 @@ func CreateShortcut(destDir string, spec ShortcutSpec) (string, error) {
 	return path, nil
 }
 
-// posixQuote wraps s in single quotes, which the shell takes literally, ending
-// and reopening them around any single quote in s itself.
+// posixQuote wraps s in single quotes, which the shell takes literally, closing
+// and reopening them around each single quote in s.
 func posixQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }

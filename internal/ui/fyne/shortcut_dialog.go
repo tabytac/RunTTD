@@ -12,14 +12,14 @@ import (
 	"runttd/internal/domain"
 )
 
-// A popup is otherwise sized from its content's minimum, which for a lone entry
-// is barely wider than the buttons under it. The zero height that goes with this
-// leaves the height to the content, so the dialog grows with what it holds.
+// shortcutDialogWidth replaces the popup's content-sized width, which for a lone
+// entry is barely wider than the buttons. The zero height in the Resize call
+// leaves the height to the content.
 const shortcutDialogWidth = 560
 
 // showShortcutDialog asks for a title, then writes a shortcut that launches
-// profile headlessly. The command line is fixed, so the only choice here is what
-// to call the thing; the profile already carries everything else the launch needs.
+// profile headlessly. The command line is fixed; the profile carries everything
+// else the launch needs.
 func (um *UIManager) showShortcutDialog(profile domain.Profile) {
 	var popup *widget.PopUp
 	dismiss := func() {

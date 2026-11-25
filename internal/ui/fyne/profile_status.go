@@ -24,8 +24,8 @@ func buildLabel(client string) string {
 	}
 }
 
-// displayTag shows a nightly's build tag (20260926-master-g1a2b3c4d) as its date,
-// the form the library and the installed version already use.
+// displayTag shows a nightly build tag, such as 20260926-master-g1a2b3c4d, as its
+// date, the form the library and the installed version use.
 func displayTag(client, tag string) string {
 	if client != "vanilla-nightly" || len(tag) < 8 {
 		return tag
@@ -52,8 +52,7 @@ func targetVersion(p domain.Profile, st profileStatus) string {
 	}
 }
 
-// runLabel says what pressing Run will do, so the one control that matters most
-// names its outcome instead of reading "Run selected".
+// runLabel is Run's button text; it names the action and the build and version it will run.
 func runLabel(p domain.Profile, st profileStatus) string {
 	if st.client == "custom" {
 		return "Run · custom build"
@@ -126,8 +125,8 @@ func statusSentence(p domain.Profile, st profileStatus) string {
 
 var starOnSVG = fyne.NewStaticResource("star-on.svg", []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12.00 1.60 L14.70 8.88 L22.46 9.20 L16.37 14.02 L18.47 21.50 L12.00 17.20 L5.53 21.50 L7.63 14.02 L1.54 9.20 L9.30 8.88 Z"/></svg>`))
 
-// The inner star winds the other way: Fyne's recolouring drops fill-rule, so the
-// hole has to come from the nonzero winding rule.
+// starOffSVG's inner star winds the other way. Fyne's recolouring drops fill-rule,
+// so the hole has to come from the nonzero winding rule.
 var starOffSVG = fyne.NewStaticResource("star-off.svg", []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12.00 1.60 L14.70 8.88 L22.46 9.20 L16.37 14.02 L18.47 21.50 L12.00 17.20 L5.53 21.50 L7.63 14.02 L1.54 9.20 L9.30 8.88 Z M10.24 10.17 L4.77 10.25 L9.15 13.53 L7.53 18.75 L12.00 15.60 L16.47 18.75 L14.85 13.53 L19.23 10.25 L13.76 10.17 L12.00 5.00 Z"/></svg>`))
 
 // startupIcon is the accent-filled star when the profile launches on startup,

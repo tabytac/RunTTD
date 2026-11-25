@@ -11,10 +11,9 @@ import (
 	"runttd/internal/platform"
 )
 
-// IsLatestVersion reports whether a profile version string means "track the
-// newest" rather than a pinned tag. It covers every alias the launch path and
-// profile editor accept, case-insensitively: "", "latest", and the
-// stable/testing forms (dashed and parenthesized).
+// IsLatestVersion reports whether a profile version means "track the newest"
+// rather than a pinned tag. It matches every alias the launch path and profile
+// editor accept, ignoring case.
 func IsLatestVersion(version string) bool {
 	switch strings.ToLower(strings.TrimSpace(version)) {
 	case "", "latest", "latest-stable", "latest-testing", "latest (stable)", "latest (testing)":
@@ -24,10 +23,9 @@ func IsLatestVersion(version string) bool {
 	}
 }
 
-// EffectiveClient resolves the client a profile actually uses: its own client,
-// else cfg.DefaultClient, else "jgrpp". This is the canonical fallback the launch
-// path, library, and status dot must all share (an empty Client is a shipped
-// state: the default profile has none).
+// EffectiveClient returns profileClient, else defaultClient, else "jgrpp". The
+// launch path, library and status dot must all use it, because the shipped
+// default profile has no client.
 func EffectiveClient(profileClient, defaultClient string) string {
 	if c := strings.TrimSpace(profileClient); c != "" {
 		return c
@@ -38,9 +36,9 @@ func EffectiveClient(profileClient, defaultClient string) string {
 	return "jgrpp"
 }
 
-// ClientSupportsCompanyPassword reports whether a client accepts OpenTTD's
-// JGRPP-only -P company-password flag. Custom is permissive: the user's binary
-// may be a JGRPP build, and suppressing -P would silently break that.
+// ClientSupportsCompanyPassword reports whether a client accepts the JGRPP-only
+// -P company password flag. Custom returns true because the user's binary may be
+// a JGRPP build.
 func ClientSupportsCompanyPassword(clientID string) bool {
 	switch clientID {
 	case "jgrpp", "custom":
@@ -50,9 +48,8 @@ func ClientSupportsCompanyPassword(clientID string) bool {
 	}
 }
 
-// LatestTrack maps a profile's (client, version) to the upstream track the launch
-// path resolves against: "testing" for latest-testing (or any nightly latest),
-// else "stable". Pinned versions return "stable" (the track is then unused).
+// LatestTrack returns "testing" for latest-testing or any nightly latest, else
+// "stable". The launch path resolves against this track; pinned versions ignore it.
 func LatestTrack(client, version string) string {
 	track := "stable"
 	switch strings.ToLower(strings.TrimSpace(version)) {
@@ -65,19 +62,16 @@ func LatestTrack(client, version string) string {
 	return track
 }
 
-// ClientLatestForTrack returns the newest upstream tag for a client on a given
-// track ("stable"/"testing"). Returns "" on error/empty.
+// ClientLatestForTrack returns the newest upstream tag for clientID on track, or
+// "" on error.
 func ClientLatestForTrack(ctx context.Context, clientID, track string, cfg *domain.Config) string {
-	// nil logger: the status dot polls this and its silence is documented policy.
+	// The status dot polls this, so it must not log.
 	return platform.CheckForNewVersionForClientTrack(ctx, clientID, cfg, track, nil)
 }
 
-// HighestInstalledFolderInRoot is like HighestInstalledFolder but restricted to
-// the client's OWN download root (ClientDownloadDir), matching the single-root
-// scan FindVersionFolderClient uses, and to the given track so it resolves what
-// that profile would actually launch. The status dot uses this so its installed
-// folder and the latest-tag folder come from the same scan and cannot diverge
-// when a folder is misplaced under another client's root.
+// HighestInstalledFolderInRoot is HighestInstalledFolder limited to track and to
+// the client's own download root, the one FindVersionFolderClient scans. The status
+// dot uses it so a folder misplaced under another client's root can't split its answers.
 func HighestInstalledFolderInRoot(cfg *domain.Config, client, track string) string {
 	root := platform.ClientDownloadDir(cfg, client)
 	aliases := platform.ClientPlatformAliases(cfg)
@@ -107,9 +101,8 @@ func HighestInstalledFolderInRoot(cfg *domain.Config, client, track string) stri
 	return ""
 }
 
-// highestInstalledByClient returns, per client, the HIGHEST-version install
-// (by version, not mod-time), restricted to the configured platform so a
-// launch's actual target wins over an alphabetically-earlier OS build.
+// highestInstalledByClient returns each client's highest-version install on the
+// configured platform, so the launch target beats an alphabetically earlier OS build.
 func highestInstalledByClient(cfg *domain.Config, stableOnly bool) map[string]domain.InstalledVersion {
 	aliases := platform.ClientPlatformAliases(cfg)
 	out := map[string]domain.InstalledVersion{}
@@ -131,10 +124,9 @@ func highestInstalledByClient(cfg *domain.Config, stableOnly bool) map[string]do
 	return out
 }
 
-// HighestInstalledFolder returns the folder path of the highest-version install
-// for a client across every track (platform-filtered), or "" if none is installed.
-// Do NOT use newest-by-mod-time, which a later re-download of an older version
-// would wrongly win.
+// HighestInstalledFolder returns the highest-version install for client on the
+// configured platform across every track, or "". It ignores mod time, which a
+// later re-download of an older version would win.
 func HighestInstalledFolder(cfg *domain.Config, client string) string {
 	if v, ok := highestInstalledByClient(cfg, false)[client]; ok {
 		return v.Path
@@ -142,18 +134,16 @@ func HighestInstalledFolder(cfg *domain.Config, client string) string {
 	return ""
 }
 
-// BuildLibrary scans installed versions and annotates each with the profiles
-// that would launch it; an empty ReferencedBy marks an unused folder. A "latest"
-// profile resolves to the HIGHEST-version install for its client (by version,
-// not mod-time), matching an online launch and staying offline-safe.
-// ctx is reserved for a future network-backed build.
+// BuildLibrary annotates each installed version with the profiles that would launch
+// it; an empty ReferencedBy marks an unused folder. A latest profile maps to the
+// highest installed version, as an online launch would. ctx is unused.
 func BuildLibrary(ctx context.Context, cfg *domain.Config) []domain.LibraryEntry {
 	scanned := platform.ScanInstalledVersions(cfg)
 
 	anyByClient := highestInstalledByClient(cfg, false)
 	stableByClient := highestInstalledByClient(cfg, true)
 
-	refs := map[string][]string{} // folder path -> profile names
+	refs := map[string][]string{} // folder path to profile names
 	for _, p := range cfg.Profiles {
 		client := EffectiveClient(p.Client, cfg.DefaultClient)
 		if client == "custom" {
@@ -162,7 +152,7 @@ func BuildLibrary(ctx context.Context, cfg *domain.Config) []domain.LibraryEntry
 		version := strings.TrimSpace(p.Version)
 		var folder string
 		if IsLatestVersion(version) {
-			// Track-aware: a latest-stable profile launches the newest stable, never a higher beta.
+			// A latest-stable profile launches the newest stable, never a higher beta.
 			byClient := anyByClient
 			if LatestTrack(client, version) == "stable" {
 				byClient = stableByClient
@@ -188,7 +178,7 @@ func BuildLibrary(ctx context.Context, cfg *domain.Config) []domain.LibraryEntry
 	return out
 }
 
-// LibraryGroup is a client's entries for display, pre-sorted version-desc.
+// LibraryGroup holds one client's entries, sorted by version descending.
 type LibraryGroup struct {
 	Client  string
 	Entries []domain.LibraryEntry
@@ -198,7 +188,7 @@ var libraryGroupOrder = []string{"jgrpp", "vanilla", "vanilla-nightly", ""}
 
 // GroupLibrary partitions entries by client into libraryGroupOrder, each group
 // sorted by version descending, then within a version by OS: this machine's build
-// first, other platforms next, dedicated (headless) servers last.
+// first, other platforms next, dedicated servers last.
 func GroupLibrary(entries []domain.LibraryEntry, cfg *domain.Config) []LibraryGroup {
 	currentOS := platform.ClientPlatformAliases(cfg)[0]
 	byClient := map[string][]domain.LibraryEntry{}
@@ -222,8 +212,6 @@ func GroupLibrary(entries []domain.LibraryEntry, cfg *domain.Config) []LibraryGr
 	return groups
 }
 
-// osSortRank orders same-version builds: current platform, then other platforms,
-// then dedicated server builds.
 func osSortRank(osTag, currentOS string) int {
 	switch {
 	case strings.Contains(osTag, "dedicated"):
@@ -235,8 +223,8 @@ func osSortRank(osTag, currentOS string) int {
 	}
 }
 
-// compareVersions does a light dotted-numeric compare (missing parts == 0, so
-// "1.0" == "1.0.0"); a non-numeric part falls back to a string compare. Not semver.
+// compareVersions compares dotted numeric versions, treating missing parts as 0 so
+// "1.0" equals "1.0.0". A non-numeric part falls back to a whole-string compare.
 func compareVersions(a, b string) int {
 	pa := strings.Split(a, ".")
 	pb := strings.Split(b, ".")

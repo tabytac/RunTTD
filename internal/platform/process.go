@@ -13,7 +13,7 @@ import (
 	"runttd/internal/domain"
 )
 
-// ProcessObserver provides lifecycle hook notifications and operational logging for executing background game processes
+// ProcessObserver receives the log output and start notification of a launched game.
 type ProcessObserver interface {
 	LogVerbose(msg string)
 	LogImportant(msg string)
@@ -23,10 +23,9 @@ type ProcessObserver interface {
 // neverStarted is the wait function handed back for a game that never ran.
 func neverStarted() int { return -1 }
 
-// StartOpenTTD starts the game and returns a wait function: it blocks until the
-// game exits and returns its exit code, or -1 if it never started or was
-// signalled. DETACHED_PROCESS only detaches the console, so the parent still
-// holds the handle a wait needs. Waiting is optional and repeatable.
+// StartOpenTTD starts the game and returns an optional, repeatable wait function that
+// returns the exit code, or -1 if the game never started or was signalled.
+// DETACHED_PROCESS only detaches the console, so the parent keeps the handle a wait needs.
 func StartOpenTTD(
 	ctx context.Context,
 	versionFolder string,
@@ -61,7 +60,7 @@ func StartOpenTTD(
 	}
 	exePath := filepath.Join(versionFolder, exeName)
 	if _, err := os.Stat(exePath); err != nil {
-		// macOS: look inside .app bundle
+		// macOS keeps the binary inside an .app bundle.
 		if runtime.GOOS == "darwin" {
 			appGlob, _ := filepath.Glob(filepath.Join(versionFolder, "*.app", "Contents", "MacOS", "openttd"))
 			if len(appGlob) > 0 {
@@ -130,8 +129,8 @@ func StartOpenTTD(
 	}
 }
 
-// ResolveProfileSavePath resolves a profile's save target the way launch does:
-// absolute as-is, else under <docsBase>/save. Callers pass a non-empty savePath.
+// ResolveProfileSavePath resolves a profile's save target as launch does, joining a
+// relative path under <docsBase>/save. Callers pass a non-empty savePath.
 func ResolveProfileSavePath(docsBase, savePath string) string {
 	if filepath.IsAbs(savePath) {
 		return savePath
@@ -139,8 +138,8 @@ func ResolveProfileSavePath(docsBase, savePath string) string {
 	return filepath.Join(docsBase, "save", savePath)
 }
 
-// ResolveProfileConfigOverride resolves a profile's -c override, or "" when unset:
-// absolute as-is, else under docsBase.
+// ResolveProfileConfigOverride resolves a profile's -c override, or "" when unset.
+// A relative path is joined under docsBase.
 func ResolveProfileConfigOverride(docsBase, raw string) string {
 	p := strings.TrimSpace(raw)
 	if p != "" && !filepath.IsAbs(p) && docsBase != "" {
@@ -149,9 +148,9 @@ func ResolveProfileConfigOverride(docsBase, raw string) string {
 	return p
 }
 
-// buildLaunchArgs assembles the OpenTTD CLI arguments for a profile. saveFile and
-// configPath are pre-resolved absolute/relative strings; allowCompanyPassword gates
-// the JGRPP-only -P flag (callers pass app.ClientSupportsCompanyPassword(effClient)).
+// buildLaunchArgs assembles the OpenTTD arguments for a profile from the resolved
+// saveFile and configPath. allowCompanyPassword gates the JGRPP-only -P flag;
+// callers pass app.ClientSupportsCompanyPassword for the effective client.
 func buildLaunchArgs(profile domain.Profile, saveFile, configPath string, allowCompanyPassword bool) []string {
 	var args []string
 
@@ -187,7 +186,6 @@ func buildLaunchArgs(profile domain.Profile, saveFile, configPath string, allowC
 		args = append(args, "-x")
 	}
 
-	// NewGRF scan mode dedicated flags
 	switch strings.ToUpper(strings.TrimSpace(profile.NewGRFScanMode)) {
 	case "Q":
 		args = append(args, "-Q")
@@ -195,8 +193,7 @@ func buildLaunchArgs(profile domain.Profile, saveFile, configPath string, allowC
 		args = append(args, "-QQ")
 	}
 
-	// Append extra arguments from the Advanced tab, unless the user toggled them off
-	// (the text itself is preserved on the profile either way).
+	// Toggling extra args off skips them but keeps their text on the profile.
 	if profile.ExtraArgs != "" && !profile.ExtraArgsDisabled {
 		fields := stripDedicatedConfigArgs(strings.Fields(profile.ExtraArgs))
 		args = append(args, fields...)
@@ -205,7 +202,8 @@ func buildLaunchArgs(profile domain.Profile, saveFile, configPath string, allowC
 	return args
 }
 
-// dedicatedConfigFlags maps each stripped flag to whether it also consumes the next arg (true only for -c's config path).
+// dedicatedConfigFlags maps each flag stripped from extra args to whether it also
+// consumes the next argument, as -c does.
 var dedicatedConfigFlags = map[string]bool{
 	"-x":  false,
 	"-c":  true,

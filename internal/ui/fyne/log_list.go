@@ -8,9 +8,9 @@ import (
 	"fyne.io/fyne/v2/widget"
 )
 
-// logList shows the session log, one row per line. It is a virtualised List
-// rather than one wrapped Label: re-wrapping a full 2000-line log in a Label took
-// seconds per update, and updates arrive twice a second during a download.
+// logList shows the session log, one row per line. It is a virtualised List, not
+// one wrapped Label; re-wrapping a full 2000-line log in a Label takes seconds, and
+// updates arrive twice a second during a download.
 type logList struct {
 	widget.List
 	lines   []string
@@ -43,8 +43,8 @@ func newLogRow() *fyne.Container {
 	return container.New(layout.NewCustomPaddedLayout(trim, trim, 0, 0), row)
 }
 
-// TypedKey keeps the List's own arrow and Space handling and hands the view
-// everything else (Escape for Back, PageUp/PageDown/Home/End for scrolling).
+// TypedKey keeps the List's own arrow and Space handling and hands every other key
+// to the view, which uses Escape and the paging keys.
 func (l *logList) TypedKey(ev *fyne.KeyEvent) {
 	switch ev.Name {
 	case fyne.KeyUp, fyne.KeyDown, fyne.KeySpace:

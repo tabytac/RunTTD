@@ -20,20 +20,19 @@ import (
 	fyneuipkg "runttd/internal/ui/fyne"
 )
 
-// Version is the RunTTD release version, set at build time via
-// -ldflags "-X main.Version=<tag>". Defaults to "dev" for local builds,
-// which suppresses the update indicator.
+// Version is the release tag, set at build time with -ldflags "-X main.Version=<tag>".
+// Local builds keep "dev", which hides the update indicator.
 var Version = "dev"
 
-// Exit codes a script can branch on. Under --wait a run that got as far as
-// starting the game returns the game's own code instead, which may reuse these.
+// Exit codes a script can branch on. Under --wait, a run that starts the game
+// returns the game's own exit code instead, which may reuse these values.
 const (
 	exitOK           = 0
 	exitUsage        = 1 // invalid flags, a startup failure, or a game with no readable exit code
 	exitNoProfile    = 2 // --profile matched no profile, or more than one
-	exitProfileSetup = 3 // the profile's own setup (its custom executable folder) is unusable
+	exitProfileSetup = 3 // the profile's custom executable folder is unusable
 	exitVersion      = 4 // the version could not be resolved, downloaded, or located
-	exitDeclined     = 5 // the launch was declined: the build needs manual setup first
+	exitDeclined     = 5 // launch declined because the build needs manual setup first
 	exitNotStarted   = 6 // the install is present but OpenTTD did not start
 )
 
@@ -83,7 +82,6 @@ list without quoting, so a profile name with a space in it arrives as two
 arguments and RunTTD rejects the second.
 `
 
-// cliOptions is the parsed command line.
 type cliOptions struct {
 	profile     string
 	headless    bool
@@ -91,9 +89,9 @@ type cliOptions struct {
 	showVersion bool
 }
 
-// parseArgs reads the command line, rejecting flag combinations that can't mean
-// anything. Returns flag.ErrHelp for --help; every other message is the caller's
-// to print, so help can go to stdout and errors to stderr.
+// parseArgs parses the command line and rejects meaningless flag combinations.
+// It returns flag.ErrHelp for --help and prints nothing, so the caller can send
+// help to stdout and errors to stderr.
 func parseArgs(args []string) (cliOptions, error) {
 	var opts cliOptions
 	fs := flag.NewFlagSet("RunTTD", flag.ContinueOnError)
@@ -122,9 +120,9 @@ func parseArgs(args []string) (cliOptions, error) {
 	return opts, nil
 }
 
-// resolveProfileIndex maps a --profile value to its position in profiles: an
-// exact name wins, else a unique case-insensitive one. Anything else is an
-// error, so a typo can never launch the wrong profile.
+// resolveProfileIndex returns the index of the profile a --profile value names.
+// An exact name wins, else a unique case-insensitive match. Anything else is an
+// error, so a typo never launches the wrong profile.
 func resolveProfileIndex(profiles []domain.Profile, name string) (int, error) {
 	var exact, folded []int
 	for i, p := range profiles {
@@ -182,14 +180,13 @@ func headlessFailure(result app.LaunchResult) (int, string) {
 	case app.LaunchStarted:
 		return exitOK, ""
 	default:
-		// Named explicitly so a new LaunchResult reports a failure rather than
-		// inheriting success from a default arm.
+		// LaunchStarted has its own case so an unknown LaunchResult lands here as a failure.
 		return exitUsage, "the launch ended in an unrecognised state"
 	}
 }
 
-// consoleObserver is the headless ProcessObserver: everything reaches the
-// session log, and stdout too once verbose logging is on.
+// consoleObserver is the headless ProcessObserver. Important messages always go
+// to the session log; with verbose logging on, every message also goes to stdout.
 type consoleObserver struct {
 	logger  *platform.Logger
 	verbose bool
@@ -212,13 +209,13 @@ func (o *consoleObserver) LogVerbose(msg string) {
 
 func (o *consoleObserver) OnStarted() {}
 
-// launchPipeline is app.LaunchProfile behind a seam, so tests can drive
+// launchPipeline holds app.LaunchProfile in a variable so tests can drive
 // runHeadless without a network or a real game.
 var launchPipeline = app.LaunchProfile
 
 // runHeadless launches one profile with no window and returns the process exit
-// code. Progress goes to stdout and failures to stderr; a headless run shows no
-// dialog, since a modal would hang an unattended script.
+// code. Progress goes to stdout and failures to stderr. It shows no dialog,
+// since a modal would block an unattended script.
 func runHeadless(cfg *domain.Config, logPath string, profile domain.Profile, wait bool) int {
 	logger := platform.NewLogger(cfg.LogToFile, logPath)
 	obs := &consoleObserver{logger: logger, verbose: cfg.Verbose}
@@ -230,8 +227,7 @@ func runHeadless(cfg *domain.Config, logPath string, profile domain.Profile, wai
 		Observer:     obs,
 		UpdateStatus: func(status string) { fmt.Fprintln(os.Stdout, status) },
 		Confirm: func(message string) bool {
-			// Nobody is here to answer, and the build needs data files RunTTD
-			// can't supply; install it once from the window to unblock this.
+			// No one can answer, and the build needs data files RunTTD can't supply.
 			fmt.Fprintln(os.Stderr, message)
 			return false
 		},
@@ -261,8 +257,8 @@ func setupGuiOutput() {
 	}
 }
 
-// defaultConfigPaths resolves the platform-specific default paths. The GOOS branch
-// lives here (main.go), the sanctioned exception, so domain stays platform-free.
+// defaultConfigPaths resolves the platform-specific default paths. Its GOOS branch
+// is the sanctioned exception to build-tagged files, so domain stays platform-free.
 func defaultConfigPaths() (parentDir, docsBasePath, osDefault string) {
 	docsBase := platform.GetDocumentsDir()
 	ottdDirName := "OpenTTD"
@@ -281,22 +277,22 @@ func buildDefaultConfig() *domain.Config {
 
 func brokenConfigPath(path string) string { return path + ".broken" }
 
-// recoverCorruptConfig moves an unreadable config aside to <path>.broken
-// (overwriting any earlier one) so it is preserved but can't keep failing.
+// recoverCorruptConfig renames an unreadable config to <path>.broken, replacing
+// any earlier one, so the file is kept but can't fail the next load.
 func recoverCorruptConfig(path string) error {
 	broken := brokenConfigPath(path)
 	os.Remove(broken)
 	return os.Rename(path, broken)
 }
 
-// interactive is false for a headless run. Every dialog below is gated on it:
-// a modal blocks until dismissed, and an unattended script has nobody to do so.
-// Set once from the parsed flags, before anything can raise one.
+// interactive is false for a headless run. Every dialog checks it, because a
+// modal blocks until someone dismisses it. main sets it from the parsed flags
+// before any dialog can open.
 var interactive = true
 
-// fatalStartup reports a startup failure and exits. stderr is nulled on the
-// -H=windowsgui build (setupGuiOutput), so a native dialog is the only channel
-// that reaches the user there; it's shown alongside stderr for console/dev runs.
+// fatalStartup reports a startup failure and exits. setupGuiOutput nulls stderr
+// on the -H=windowsgui build, so the native dialog is the only message that
+// reaches the user there.
 func fatalStartup(msg string) {
 	fmt.Fprintln(os.Stderr, msg)
 	if interactive {
@@ -337,20 +333,18 @@ func main() {
 		fmt.Println("RunTTD " + Version)
 		os.Exit(exitOK)
 	}
-	// A headless run keeps the real stdout/stderr: a console, or a shell redirect
-	// from the -H=windowsgui build, is then the only channel its messages have.
+	// A headless run keeps stdout and stderr, since a console or shell redirect is
+	// the only place its messages can go.
 	if !opts.headless {
 		setupGuiOutput()
 	}
 
-	// 1. Register all built-in client engine tracks (JGRPP, Stable, Nightly) explicitly.
 	app.RegisterBuiltInClients()
 
-	// 2. Resolve configuration paths from platform filesystem adapter.
 	configPath := platform.ResolveConfigPath()
 	logPath := platform.ResolveLogPath(configPath)
 
-	// 3. Pre-load configuration first to determine if logging to file is enabled.
+	// Load the config before logging starts, since it decides whether file logging is on.
 	config, err := domain.LoadConfig(configPath)
 	bootstrapFileLog := false
 
@@ -359,8 +353,7 @@ func main() {
 	case err == nil:
 		bootstrapFileLog = config.LogToFile
 	case errors.Is(err, os.ErrNotExist), errors.As(err, &parseErr):
-		// Missing OR corrupt config -> start from defaults. A corrupt file is moved
-		// aside to .broken first (preserved for recovery) so it can't keep failing.
+		// Start from defaults. A corrupt file moves to .broken first so it can't keep failing.
 		if errors.As(err, &parseErr) {
 			broken := brokenConfigPath(configPath)
 			if recErr := recoverCorruptConfig(configPath); recErr != nil {
@@ -374,20 +367,18 @@ func main() {
 			}
 		}
 
-		// Left unsaved on purpose: onboarding writes the config when it completes, so
-		// quitting first-run early leaves no file and setup runs again next launch.
+		// Not saved here. Onboarding writes it on completion, so quitting setup early
+		// leaves no file and setup runs again next launch.
 		config = buildDefaultConfig()
 		bootstrapFileLog = config.LogToFile
 	default:
 		fatalStartup(fmt.Sprintf("Startup failed while loading the configuration: %v", err))
 	}
 
-	// 4. Initialise session logs using platform logger.
 	if bootstrapFileLog {
-		// Headless appends: a scheduled run would otherwise wipe the log of a
-		// launcher window open at the same time.
+		// Headless runs append, so a scheduled run can't wipe the log of an open window.
 		if interactive {
-			_ = os.WriteFile(logPath, []byte{}, 0644) // Clear old logs from previous sessions
+			_ = os.WriteFile(logPath, []byte{}, 0644)
 		}
 		platform.AppendToLogFileRaw(logPath, fmt.Sprintf("Launcher process starting (config: %s)", configPath))
 		platform.AppendToLogFileRaw(logPath, "Config loaded successfully")
@@ -400,8 +391,8 @@ func main() {
 				platform.AppendToLogFileRaw(logPath, message)
 			}
 			fmt.Fprintln(os.Stderr, message)
-			// File logging defaults to off and stderr is nulled on the -H=windowsgui
-			// build, so without this a crash would be completely silent to the user.
+			// File logging is off by default and the -H=windowsgui build nulls stderr,
+			// so this dialog may be the only sign of a crash.
 			detail := fmt.Sprintf("RunTTD ran into an unexpected error and must close.\n\n%v", r)
 			if bootstrapFileLog {
 				detail += fmt.Sprintf("\n\nDetails were written to %s", logPath)
@@ -422,8 +413,8 @@ func main() {
 		launchIdx = idx
 	}
 
-	// A first-run config is the seeded default, not the user's: launching from it
-	// would silently download a client and run with none of their own settings.
+	// A first-run config holds only defaults. Launching from it would download a
+	// client and run with none of the user's settings.
 	if opts.headless && config.FirstRun {
 		fatalProfile("setup has not been completed yet; run RunTTD once with the window to finish it", bootstrapFileLog, logPath)
 	}

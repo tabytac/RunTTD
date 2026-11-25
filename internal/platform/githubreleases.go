@@ -17,8 +17,8 @@ var httpClient = &http.Client{
 	Timeout: 15 * time.Second,
 }
 
-// findReleaseAsset returns the URL and name of the archive asset whose name
-// contains any of the platform aliases, or empty strings if none match.
+// findReleaseAsset returns the URL and name of the first archive asset matching an
+// alias, trying aliases in order, or empty strings if none match.
 func findReleaseAsset(assets []domain.ReleaseAsset, aliases []string) (url, name string) {
 	for _, alias := range aliases {
 		if alias == "" {
@@ -37,7 +37,7 @@ func findReleaseAsset(assets []domain.ReleaseAsset, aliases []string) (url, name
 	return "", ""
 }
 
-// FetchAvailableVersions fetches the most recent 20 JGRPP releases from the GitHub repository API
+// FetchAvailableVersions returns the 20 most recent JGRPP release tags without the "jgrpp-" prefix.
 func FetchAvailableVersions(ctx context.Context, config *domain.Config) ([]string, error) {
 	repoURL := fmt.Sprintf("%s/releases?per_page=20", config.JgrppApiUrl)
 
@@ -62,9 +62,9 @@ func FetchAvailableVersions(ctx context.Context, config *domain.Config) ([]strin
 	return versions, nil
 }
 
-// CheckForNewVersion fetches the latest JGRPP release tag and returns its
-// formatted version suffix. Failures return ""; the reason goes to logger
-// (nil-safe), never stdout, which the windowsgui build discards.
+// CheckForNewVersion returns the version suffix of the latest JGRPP release tag, or ""
+// on failure. The reason goes to logger, which may be nil, never to stdout, which the
+// windowsgui build discards.
 func CheckForNewVersion(ctx context.Context, config *domain.Config, logger *Logger) string {
 	logf := func(format string, args ...any) {
 		if logger != nil {
@@ -97,8 +97,8 @@ func CheckForNewVersion(ctx context.Context, config *domain.Config, logger *Logg
 	return ""
 }
 
-// DownloadAndExtractVersionWithLogger downloads a specific JGRPP version archive
-// and extracts it to the download directory, routing extractor output to the logger
+// DownloadAndExtractVersionWithLogger installs a JGRPP version into the jgrpp download
+// directory, logging any failure. It reports whether the version is installed.
 func DownloadAndExtractVersionWithLogger(ctx context.Context, version string, config *domain.Config, logger *Logger, progress ProgressFunc) bool {
 	logf := func(format string, args ...any) {
 		if logger != nil {

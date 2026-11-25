@@ -31,10 +31,9 @@ func (p *progressReader) Read(b []byte) (int, error) {
 	return n, err
 }
 
-// downloadAndExtractTo fetches url into archivePath, extracts it into downloadDir,
-// and removes the archive. It owns a per-attempt timeout and cleans up the partial
-// archive on any failure, so callers can simply loop over candidate URLs and move
-// on when it returns a non-nil error. progress may be nil.
+// downloadAndExtractTo fetches url into archivePath, extracts it into downloadDir and
+// removes the archive. It applies a per-attempt timeout and deletes the partial archive
+// on failure, so callers can try the next candidate URL on error. progress may be nil.
 func downloadAndExtractTo(ctx context.Context, client *http.Client, url, archivePath, downloadDir, osTag string, logger *Logger, progress ProgressFunc) error {
 	dlCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
@@ -71,11 +70,9 @@ func downloadAndExtractTo(ctx context.Context, client *http.Client, url, archive
 	return nil
 }
 
-// extractIntoVersionFolder extracts archivePath into downloadDir as a single
-// versioned subfolder. Modern archives already wrap their files in one top-level
-// folder, which is moved up as-is. Older flat archives (some old JGRPP MINGW
-// builds) extract loose files with no enclosing folder, so they are wrapped in a
-// folder named after the archive, keeping the download dir tidy and findable.
+// extractIntoVersionFolder extracts archivePath into downloadDir as one versioned
+// subfolder. An archive with a single top-level folder keeps it; a flat archive, such
+// as some old JGRPP MINGW builds, is wrapped in a folder named after the archive.
 func extractIntoVersionFolder(archivePath, downloadDir, osTag string, logger *Logger) error {
 	tmp, err := os.MkdirTemp(downloadDir, ".extract-")
 	if err != nil {
@@ -107,16 +104,15 @@ func extractIntoVersionFolder(archivePath, downloadDir, osTag string, logger *Lo
 	return swapInVersionFolder(src, dst, downloadDir, os.Rename, logger)
 }
 
-// swapInVersionFolder moves src into place at dst without destroying an existing
-// install before the replacement is in place: the old folder is renamed into a
-// dot-prefixed backup first (scans skip dot-prefixed dirs), restored if the move
-// fails, and removed only on success. rename is injectable for testing.
+// swapInVersionFolder moves src to dst without losing an existing install. The old
+// folder moves to a dot-prefixed backup, which scans skip, and is restored if the move
+// fails or removed on success. rename is injectable for testing.
 func swapInVersionFolder(src, dst, downloadDir string, rename func(string, string) error, logger *Logger) error {
 	_, statErr := os.Stat(dst)
 	if os.IsNotExist(statErr) {
 		return rename(src, dst)
 	}
-	// Don't guess on an ambiguous stat (permission/I/O); never risk the old install.
+	// Any other stat error is ambiguous; refuse rather than risk the old install.
 	if statErr != nil {
 		return fmt.Errorf("could not check existing install: %w", statErr)
 	}
@@ -126,15 +122,14 @@ func swapInVersionFolder(src, dst, downloadDir string, rename func(string, strin
 		return err
 	}
 	backup := filepath.Join(backupDir, filepath.Base(dst))
-	// Abort without touching the old install if it can't be backed up (e.g. locked).
+	// A locked old install can't be backed up; abort and leave it untouched.
 	if err := rename(dst, backup); err != nil {
 		os.RemoveAll(backupDir)
 		return fmt.Errorf("could not back up existing install: %w", err)
 	}
 
 	if err := rename(src, dst); err != nil {
-		// Restore the old install. If even that fails, the only intact copy is the
-		// backup; keep it and tell the user where, rather than deleting it.
+		// If the restore fails too, the backup is the only intact copy; keep it and report its path.
 		if restoreErr := rename(backup, dst); restoreErr != nil {
 			return fmt.Errorf("install update failed (%w) and the previous version could not be restored (%v); it is preserved at %s", err, restoreErr, backup)
 		}
@@ -142,7 +137,7 @@ func swapInVersionFolder(src, dst, downloadDir string, rename func(string, strin
 		return err
 	}
 
-	// Leftover backup is cosmetic (the new install is correct); log and move on.
+	// The new install is in place, so a leftover backup only needs logging.
 	if err := os.RemoveAll(backupDir); err != nil && logger != nil {
 		logger.Append(fmt.Sprintf("Could not remove backup of replaced install: %v", err))
 	}
@@ -160,8 +155,8 @@ func archiveBaseName(archivePath string) string {
 	return n
 }
 
-// ensureOSTag appends the matched OS tag when the extracted folder name lacks one,
-// so tagless old archives (e.g. 0.1.0) are re-discoverable after installation.
+// ensureOSTag appends osTag when the extracted folder name lacks an OS tag, so
+// tagless old archives such as 0.1.0 are found again after installation.
 func ensureOSTag(name, osTag string) string {
 	if osTag == "" {
 		return name

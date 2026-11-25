@@ -13,8 +13,8 @@ var (
 	procGetDpiForSystem  = user32.NewProc("GetDpiForSystem")
 )
 
-// WorkAreaSize returns the primary monitor's usable area (the screen minus the
-// taskbar) in logical pixels at the system scale, or ok=false if unreadable.
+// WorkAreaSize returns the primary monitor's area minus the taskbar, in logical
+// pixels at the system scale, or ok=false if unreadable.
 func WorkAreaSize() (w, h float32, ok bool) {
 	var r struct{ Left, Top, Right, Bottom int32 }
 	const spiGetWorkArea = 0x0030
