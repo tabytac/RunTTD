@@ -58,7 +58,7 @@ Each profile stores:
 | Field | What it does |
 |---|---|
 | **Name** | Display name in the list |
-| **Client** | Which build to use: Vanilla OpenTTD (Releases), Vanilla OpenTTD (Nightly), JGRPP, or a Custom Executable |
+| **Client** | Which build to use: Vanilla OpenTTD (releases), Vanilla OpenTTD (nightly), JGRPP, or Custom executable |
 | **Version** | Client version to use, either `latest` or a specific tag like `0.72.2`. Custom profiles don't use it. |
 | **Executable folder** | Custom client only. The folder that contains your own `openttd` executable. |
 | **Launch mode** | How the game starts: at the main menu, by loading a specific save file, by loading the newest save in a folder, or by joining a multiplayer server |
@@ -111,7 +111,7 @@ Things that are rough or untested:
 
 - **macOS is untested.** The release includes macOS builds, but I can't run them. Unsigned binaries also trip Gatekeeper. See Troubleshooting.
 - **Linux is only tested through WSL on amd64.** Native Linux desktops, Wayland and other architectures may work. I haven't tried them.
-- **On Linux, RunTTD only uses the generic build.** It downloads `linux-generic-amd64`, not the Debian or Ubuntu packages or the dedicated-server builds. You can still point a Custom Executable profile at another build you installed yourself, but dedicated-server builds are headless and won't run as a playable client.
+- **On Linux, RunTTD only uses the generic build.** It downloads `linux-generic-amd64`, not the Debian or Ubuntu packages or the dedicated-server builds. You can still point a custom executable profile at another build you installed yourself, but dedicated-server builds are headless and won't run as a playable client.
 - **Error handling is best-effort.** If a download or extraction fails, RunTTD cleans up the partial archive, logs what went wrong when verbose logging is on, and stops rather than retrying. It does try several archive formats and URLs first.
 - **Not heavily tested across odd config combinations.** It works for the setups I use. Unusual path, version or profile combinations may surface bugs.
 - **No invite-code join.** The Server IP:Port field only takes a plain `host:port`. OpenTTD's `+XXXXXXXX` invite codes don't work here, so join those servers from the in-game server browser instead.

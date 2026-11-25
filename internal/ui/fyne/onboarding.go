@@ -52,8 +52,9 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 	}, nil)
 
 	// The default client is required; it starts unselected unless the config has one.
-	defaultClientSelect := newDialogSelect(defaultClientOptions, func(string) {}, nil, onEnter)
-	if label, ok := revDefaultClientMap[um.Config.DefaultClient]; ok {
+	clients := clientOptions()
+	defaultClientSelect := newDialogSelect(clients.labels(), func(string) {}, nil, onEnter)
+	if label := clients.label(um.Config.DefaultClient); label != "" {
 		defaultClientSelect.SetSelected(label)
 	}
 
@@ -90,7 +91,7 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 		um.Config.SubfolderPerClient = subfolderCheck.Checked
 		um.Config.AutoCloseOnStart = autoCloseCheck.Checked
 		// validate() guarantees a selection, so this lookup always hits.
-		if mapped, ok := defaultClientMap[defaultClientSelect.Selected]; ok {
+		if mapped, ok := clients.code(defaultClientSelect.Selected); ok {
 			um.Config.DefaultClient = mapped
 		}
 		// First write of the config; a failure here means setup runs again next launch.

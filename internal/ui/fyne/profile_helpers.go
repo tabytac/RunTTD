@@ -126,12 +126,10 @@ func folderItemNoun(filter string) string {
 // filterDisplay maps an auto-latest filter to its label and value; the label is plural only for both types.
 func filterDisplay(filter string) (label, value string) {
 	switch filter {
-	case "sav":
-		return "File type", "Saves only"
-	case "scn":
-		return "File type", "Scenarios only"
+	case "sav", "scn":
+		return "File type", fileFilterOptions.label(filter)
 	default:
-		return "File types", "Saves & Scenarios"
+		return "File types", fileFilterOptions.label("both")
 	}
 }
 

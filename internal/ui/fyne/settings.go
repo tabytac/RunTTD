@@ -19,15 +19,6 @@ import (
 	"runttd/internal/platform"
 )
 
-// Default client options for onboarding and the settings dialog. defaultClientMap
-// maps label to config value and revDefaultClientMap is the inverse. The default
-// client is always set, so there is no none option.
-var (
-	defaultClientOptions = []string{"Vanilla OpenTTD (Releases)", "Vanilla OpenTTD (Nightly)", "JGRPP", "Custom Executable"}
-	defaultClientMap     = map[string]string{"Vanilla OpenTTD (Releases)": "vanilla", "Vanilla OpenTTD (Nightly)": "vanilla-nightly", "JGRPP": "jgrpp", "Custom Executable": "custom"}
-	revDefaultClientMap  = map[string]string{"vanilla": "Vanilla OpenTTD (Releases)", "vanilla-nightly": "Vanilla OpenTTD (Nightly)", "jgrpp": "JGRPP", "custom": "Custom Executable"}
-)
-
 // An empty stored OSType means auto-detect, resolved per machine by
 // platform.DefaultOSType, so a shared config works on any PC. The other values
 // are explicit overrides.
@@ -347,9 +338,11 @@ func (um *UIManager) showSettingsView() {
 	nightlyMirrorEntry.AlwaysShowValidationError = true
 	nightlyMirrorEntry.Validate()
 
-	// An unknown or empty stored client leaves the dropdown unselected.
-	defaultClientSelect := newDialogSelect(defaultClientOptions, func(string) {}, onEscape, onEnter)
-	if label, ok := revDefaultClientMap[um.Config.DefaultClient]; ok {
+	// An unknown or empty stored client leaves the dropdown unselected; the default
+	// client is always set, so there is no none option.
+	clients := clientOptions()
+	defaultClientSelect := newDialogSelect(clients.labels(), func(string) {}, onEscape, onEnter)
+	if label := clients.label(um.Config.DefaultClient); label != "" {
 		defaultClientSelect.SetSelected(label)
 	}
 
@@ -493,7 +486,7 @@ func (um *UIManager) showSettingsView() {
 		um.Config.NightlyMirror = nightlyMirrorEntry.Text
 
 		if sel := defaultClientSelect.Selected; sel != "" {
-			if mapped, ok := defaultClientMap[sel]; ok {
+			if mapped, ok := clients.code(sel); ok {
 				um.Config.DefaultClient = mapped
 			}
 		}

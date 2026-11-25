@@ -186,8 +186,9 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	// let the radios below call it before then.
 	var refreshDirty func()
 	initializingClientSelection := true
-	clientSelect := NewSegmentedRadio(defaultClientOptions, "", func(s string) {
-		cli := defaultClientMap[s]
+	clients := clientOptions()
+	clientSelect := NewSegmentedRadio(clients.labels(), "", func(s string) {
+		cli, _ := clients.code(s)
 		updateClientFields(cli)
 		setCompanyPasswordVisible(app.ClientSupportsCompanyPassword(companyPasswordClientID(cli)))
 		if initializingClientSelection {
@@ -207,7 +208,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	currentClient := app.EffectiveClient(profile.Client, um.Config.DefaultClient)
 	versionEntry.SetOptions(defaultVersionOptions(currentClient))
 	versionEntry.SetText(displayVersion(currentClient, profile.Version))
-	if sel, ok := revDefaultClientMap[currentClient]; ok {
+	if sel := clients.label(currentClient); sel != "" {
 		clientSelect.SetSelected(sel)
 	}
 	updateClientFields(currentClient)
@@ -233,13 +234,13 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 
 	folderInstructions := widget.NewLabel("")
 	folderInstructions.Wrapping = fyne.TextWrapWord
-	updateFolderInstructions := func(filterLabel string) {
-		switch filterLabel {
-		case "Saves Only":
+	updateFolderInstructions := func(filter string) {
+		switch filter {
+		case "sav":
 			folderInstructions.SetText("Select a folder. RunTTD loads the most recent save in it:")
-		case "Scenarios Only":
+		case "scn":
 			folderInstructions.SetText("Select a folder. RunTTD loads the most recent scenario in it:")
-		default: // Saves & Scenarios
+		default: // both
 			folderInstructions.SetText("Select a folder. RunTTD loads the most recent save or scenario in it:")
 		}
 	}
@@ -260,36 +261,24 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		pathManualOption.Hide()
 		folderFilterOption.Hide()
 		switch mode {
-		case "Main Menu":
+		case "":
 			normalOption.Show()
-		case "Load File":
+		case "file":
 			fileOption.Show()
 			pathManualOption.Show()
-		case "Latest in Folder":
+		case "folder":
 			folderOption.Show()
 			pathManualOption.Show()
 			folderFilterOption.Show()
-		case "Multiplayer":
+		case "multiplayer":
 			multiplayerOption.Show()
 		}
 		optionsStack.Refresh()
 	}
 
-	modeMap := map[string]string{
-		"Main Menu":        "",
-		"Load File":        "file",
-		"Latest in Folder": "folder",
-		"Multiplayer":      "multiplayer",
-	}
-	revModeMap := map[string]string{
-		"":            "Main Menu",
-		"file":        "Load File",
-		"folder":      "Latest in Folder",
-		"multiplayer": "Multiplayer",
-	}
-
-	modeSelect := NewSegmentedRadio([]string{"Main Menu", "Load File", "Latest in Folder", "Multiplayer"}, revModeMap[profile.LaunchMode], func(s string) {
-		updateVisibility(s)
+	modeSelect := NewSegmentedRadio(launchModeOptions.labels(), launchModeOptions.label(profile.LaunchMode), func(s string) {
+		mode, _ := launchModeOptions.code(s)
+		updateVisibility(mode)
 		if refreshDirty != nil {
 			refreshDirty()
 		}
@@ -374,46 +363,25 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	}, onEscape)
 	browseConfigBtn.Icon = theme.FileIcon()
 
-	newgrfLabelMap := map[string]string{
-		"":   "Default",
-		"Q":  "Skip Startup",
-		"QQ": "Disable All",
-	}
-	revNewgrfLabelMap := map[string]string{
-		"Default":      "",
-		"Skip Startup": "Q",
-		"Disable All":  "QQ",
-	}
-	initialNewgrf := profile.NewGRFScanMode
-	newgrfRadio := NewSegmentedRadio([]string{newgrfLabelMap[""], newgrfLabelMap["Q"], newgrfLabelMap["QQ"]}, newgrfLabelMap[initialNewgrf], func(s string) {
+	newgrfRadio := NewSegmentedRadio(newgrfOptions.labels(), newgrfOptions.label(profile.NewGRFScanMode), func(s string) {
 		if refreshDirty != nil { // selection itself is read on save
 			refreshDirty()
 		}
 	}, onEscape)
-
-	filterLabelMap := map[string]string{
-		"both": "Saves & Scenarios",
-		"sav":  "Saves Only",
-		"scn":  "Scenarios Only",
-	}
-	revFilterLabelMap := map[string]string{
-		"Saves & Scenarios": "both",
-		"Saves Only":        "sav",
-		"Scenarios Only":    "scn",
-	}
 
 	initialFilter := profile.AutoLatestFilter
 	if initialFilter == "" {
 		initialFilter = "both"
 	}
 
-	autoLatestFilterRadio := NewSegmentedRadio([]string{"Saves & Scenarios", "Saves Only", "Scenarios Only"}, filterLabelMap[initialFilter], func(s string) {
-		updateFolderInstructions(s)
+	autoLatestFilterRadio := NewSegmentedRadio(fileFilterOptions.labels(), fileFilterOptions.label(initialFilter), func(s string) {
+		filter, _ := fileFilterOptions.code(s)
+		updateFolderInstructions(filter)
 		if refreshDirty != nil {
 			refreshDirty()
 		}
 	}, onEscape)
-	updateFolderInstructions(autoLatestFilterRadio.Selected)
+	updateFolderInstructions(initialFilter)
 
 	includeSubfoldersCheck := newDialogCheck("Include subfolders", func(bool) {
 		if refreshDirty != nil {
@@ -529,7 +497,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		companyDetailsRow,
 	}
 
-	updateVisibility(revModeMap[profile.LaunchMode])
+	updateVisibility(profile.LaunchMode)
 
 	statusLabel := widget.NewLabel("")
 	statusLabel.Wrapping = fyne.TextWrapWord
@@ -551,7 +519,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 			return false, "Choose a client."
 		}
 
-		if defaultClientMap[clientSelect.Selected] == "custom" {
+		if cli, _ := clients.code(clientSelect.Selected); cli == "custom" {
 			if strings.TrimSpace(customFolderEntry.Text) == "" {
 				return false, "A custom client needs an executable folder."
 			}
@@ -592,7 +560,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		configPath := configFileEntry.Text
 		docsBase := um.Config.DocsBasePath
 		// Only file and folder modes use the save path; resolve it as launch does.
-		mode := modeMap[modeSelect.Selected]
+		mode, _ := launchModeOptions.code(modeSelect.Selected)
 		checkSave := mode == "file" || mode == "folder"
 		rawSave := trimSavePrefix(strings.TrimSpace(savePathEntry.Text))
 		saveBase := filepath.Join(docsBase, "save")
@@ -628,7 +596,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 
 		selectedClient := "jgrpp"
 		if en := strings.TrimSpace(clientSelect.Selected); en != "" {
-			if mapped, ok := defaultClientMap[en]; ok {
+			if mapped, ok := clients.code(en); ok {
 				selectedClient = mapped
 			}
 		}
@@ -646,20 +614,12 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		profile.ServerPassword = serverPassEntry.Text
 		profile.ServerCompanyNumber = strings.TrimSpace(companyNumEntry.Text)
 		profile.ServerCompanyPassword = companyPassEntry.Text
-		profile.LaunchMode = modeMap[modeSelect.Selected]
-		profile.AutoLatestFilter = revFilterLabelMap[autoLatestFilterRadio.Selected]
+		profile.LaunchMode, _ = launchModeOptions.code(modeSelect.Selected)
+		profile.AutoLatestFilter, _ = fileFilterOptions.code(autoLatestFilterRadio.Selected)
 		profile.SaveSearchSubfolders = includeSubfoldersCheck.Checked
 		profile.ExtraArgs = strings.TrimSpace(extraArgsEntry.Text)
 
-		if sel := newgrfRadio.Selected; sel != "" {
-			if v, ok := revNewgrfLabelMap[sel]; ok {
-				profile.NewGRFScanMode = v
-			} else {
-				profile.NewGRFScanMode = ""
-			}
-		} else {
-			profile.NewGRFScanMode = ""
-		}
+		profile.NewGRFScanMode, _ = newgrfOptions.code(newgrfRadio.Selected)
 
 		configPath := strings.TrimSpace(configFileEntry.Text)
 		if configPath != "" && um.Config.DocsBasePath != "" && filepath.IsAbs(configPath) {

@@ -75,7 +75,7 @@ func (j *jgrppClient) FindInstalled(ctx context.Context, version string, cfg *do
 type customClient struct{}
 
 func (c *customClient) ID() string          { return "custom" }
-func (c *customClient) DisplayName() string { return "Custom Executable" }
+func (c *customClient) DisplayName() string { return "Custom executable" }
 func (c *customClient) FetchVersions(ctx context.Context, cfg *domain.Config) ([]string, error) {
 	return nil, nil
 }
@@ -94,9 +94,9 @@ func (v *vanillaClient) ID() string {
 }
 func (v *vanillaClient) DisplayName() string {
 	if v.isNightly {
-		return "Vanilla OpenTTD (Nightly)"
+		return "Vanilla OpenTTD (nightly)"
 	}
-	return "Vanilla OpenTTD (Releases)"
+	return "Vanilla OpenTTD (releases)"
 }
 func (v *vanillaClient) FetchVersions(ctx context.Context, cfg *domain.Config) ([]string, error) {
 	return platform.FetchAvailableVersionsForClient(ctx, v.ID(), cfg)
