@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -15,6 +16,17 @@ import (
 
 	"runttd/internal/domain"
 )
+
+// copiedTickTime is how long a Copy button shows a tick. A toast would be an overlay,
+// and Fyne hands an overlay the next click anywhere in the window, to dismiss it.
+const copiedTickTime = 1500 * time.Millisecond
+
+func (um *UIManager) showCopied(b *widget.Button) {
+	b.SetIcon(theme.ConfirmIcon())
+	um.startDebounce(copiedTickTime, func() {
+		fyne.Do(func() { b.SetIcon(theme.ContentCopyIcon()) })
+	})
+}
 
 func (um *UIManager) showError(msg string) { um.showErrorDialog(errors.New(msg)) }
 

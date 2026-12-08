@@ -56,9 +56,10 @@ func (s *section) value(text string, mono bool) *widget.Label {
 }
 
 func (s *section) copyButton(value string) *viewButton {
-	btn := s.um.newViewIconButton("", theme.ContentCopyIcon(), func() {
+	var btn *viewButton
+	btn = s.um.newViewIconButton("", theme.ContentCopyIcon(), func() {
 		s.um.App.Clipboard().SetContent(value)
-		s.um.showToast("Copied to the clipboard")
+		s.um.showCopied(&btn.Button)
 	})
 	btn.Importance = widget.LowImportance
 	return btn
