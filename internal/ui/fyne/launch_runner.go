@@ -107,7 +107,6 @@ func (mv *mainView) launchIndex(idx int) {
 	}
 	mv.launchInProgress = true
 	mv.launchGen++
-	mv.launchLogsIdx = idx
 
 	// Reset the band to the marquee before startLaunch publishes its first status.
 	mv.launchLogsBtn.Hide()
@@ -195,7 +194,6 @@ func (mv *mainView) finishLaunch(failed bool, profileName string) {
 func (mv *mainView) adoptLaunch() {
 	um := mv.um
 	mv.launchInProgress = true
-	mv.launchLogsIdx = um.launchProfileIdx
 	mv.launchPhase.Importance = widget.MediumImportance
 	mv.launchPhase.SetText(um.launchStatus)
 	// Stay on the marquee; download progress reports to the view that started the launch.

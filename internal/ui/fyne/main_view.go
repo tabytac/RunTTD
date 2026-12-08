@@ -31,7 +31,6 @@ type mainView struct {
 	filterText string
 
 	// Launch-band state.
-	launchLogsIdx    int
 	launchInProgress bool
 	launchGen        int    // bumped per launch so a stale success auto-hide does nothing
 	launchCancel     func() // cancels the running launch's download, if any
@@ -605,7 +604,6 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 	mv := &mainView{
 		um:               um,
 		selectedIdx:      indexOfProfileByName(um.Config.Profiles, um.SelectedProfileName),
-		launchLogsIdx:    -1,
 		detailsFor:       -1,
 		detailsContainer: container.NewVBox(),
 	}
@@ -626,11 +624,8 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 	mv.launchPhase.Wrapping = fyne.TextWrapWord
 	mv.launchBar = widget.NewProgressBar()
 	mv.launchSpin = widget.NewProgressBarInfinite()
-	mv.launchLogsBtn = um.newViewButton("View logs", func() {
-		if mv.launchLogsIdx >= 0 {
-			um.showLogView(mv.launchLogsIdx)
-		}
-	})
+	// -1 shows the logs; a profile index would launch that profile again.
+	mv.launchLogsBtn = um.newViewButton("View logs", func() { um.showLogView(-1) })
 	mv.launchLogsBtn.Importance = widget.LowImportance
 	mv.cancelBtn = um.newViewButton("Cancel", func() {
 		if mv.launchCancel != nil {
