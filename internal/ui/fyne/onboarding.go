@@ -118,11 +118,11 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 		if top := um.activeOverlay(); top != nil {
 			switch ev.Name {
 			case fyne.KeyReturn, fyne.KeyEnter:
-				if um.confirmAction != nil {
-					um.confirmAction()
+				if action := um.enterAction(); action != nil {
+					action()
 				}
 			case fyne.KeyEscape:
-				um.confirmAction = nil
+				delete(um.enterActions, top)
 				top.Hide()
 			}
 			return

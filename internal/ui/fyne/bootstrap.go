@@ -51,7 +51,7 @@ type UIManager struct {
 	settingsOnEscape      func()                                  // Escape target for the settings overlay; a dirty form asks to discard
 	blockingConfirm       *widget.PopUp                           // a confirm whose caller blocks on the answer; a raw Hide skips the callback and hangs the caller
 	blockingConfirmHide   func()                                  // hides blockingConfirm through the dialog's own Hide, so Escape answers No
-	confirmAction         func()                                  // the open confirm's Confirm; Fyne's dialog buttons ignore Enter and take no focus
+	enterActions          map[fyne.CanvasObject]func()            // each open dialog's Enter answer, by overlay; Fyne's dialog buttons ignore Enter and take no focus
 	editorOverlay         *widget.PopUp                           // the open profile editor, for the scoped Escape handler; nil when closed
 	editorOnEscape        func()                                  // Escape target for the editor overlay; a dirty form asks to discard
 	shortcutOverlay       *widget.PopUp                           // the open create-shortcut dialog; nil when closed

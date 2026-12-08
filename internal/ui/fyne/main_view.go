@@ -837,8 +837,8 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 		// Fyne's confirm dialogs build plain buttons that ignore Enter and take no
 		// focus, so this handler answers the default action.
 		if event.Name == fyne.KeyReturn || event.Name == fyne.KeyEnter {
-			if um.confirmAction != nil && um.activeOverlay() != nil {
-				um.confirmAction()
+			if action := um.enterAction(); action != nil {
+				action()
 				return
 			}
 		}

@@ -38,13 +38,29 @@ func (um *UIManager) escapeOverlayAction(top fyne.CanvasObject) func() {
 	case top == um.blockingConfirm && um.blockingConfirmHide != nil:
 		return um.blockingConfirmHide
 	default:
-		// A raw Hide skips the dialog's callback, so the confirm's action would
-		// stay armed and answer the next overlay's Enter.
+		// A raw Hide skips the dialog's callback, which would drop its Enter answer.
 		return func() {
-			um.confirmAction = nil
+			delete(um.enterActions, top)
 			top.Hide()
 		}
 	}
+}
+
+// armEnter makes action the Enter answer of the overlay just shown, and returns
+// that overlay. Keyed by overlay, a dialog stacked on another can close without
+// disarming the one beneath.
+func (um *UIManager) armEnter(action func()) fyne.CanvasObject {
+	top := um.Window.Canvas().Overlays().Top()
+	if um.enterActions == nil {
+		um.enterActions = map[fyne.CanvasObject]func(){}
+	}
+	um.enterActions[top] = action
+	return top
+}
+
+// enterAction is the active overlay's Enter answer, or nil.
+func (um *UIManager) enterAction() func() {
+	return um.enterActions[um.activeOverlay()]
 }
 
 // activeOverlay is the topmost overlay that owns the keys, or nil. It skips

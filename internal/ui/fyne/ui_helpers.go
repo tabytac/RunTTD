@@ -56,15 +56,16 @@ func (um *UIManager) showMessage(title string, icon fyne.Resource, text string) 
 	label := widget.NewLabel(text)
 	label.Wrapping = fyne.TextWrapWord
 	var d *dialog.CustomDialog
+	var overlay fyne.CanvasObject
 	dismiss := func() { d.Hide() }
 	okBtn := newDialogButton("OK", dismiss, dismiss)
 	content := container.NewBorder(nil, nil, container.NewVBox(widget.NewIcon(icon)), nil, label)
 	d = dialog.NewCustomWithoutButtons(title, content, um.Window)
 	d.SetButtons([]fyne.CanvasObject{okBtn})
-	d.SetOnClosed(func() { um.confirmAction = nil })
+	d.SetOnClosed(func() { delete(um.enterActions, overlay) })
 	d.Resize(fyne.NewSize(confirmWidthFor(text), 0))
-	um.confirmAction = dismiss
 	d.Show()
+	overlay = um.armEnter(dismiss)
 }
 
 const (
@@ -100,6 +101,13 @@ func confirmWidthFor(msg string) float32 {
 type confirmDialog struct {
 	*dialog.CustomDialog
 	confirmBtn *dialogButton
+	armEnter   func()
+}
+
+// Show shows the confirm and arms Enter to confirm it, which needs its overlay.
+func (d *confirmDialog) Show() {
+	d.CustomDialog.Show()
+	d.armEnter()
 }
 
 // SetConfirmImportance restyles the affirmative button, such as for a danger action.
@@ -108,8 +116,7 @@ func (d *confirmDialog) SetConfirmImportance(i widget.Importance) {
 	d.confirmBtn.Refresh()
 }
 
-// newConfirmDialog returns an unshown confirm; callers must Show it, since Fyne
-// has no on-show hook to arm confirmAction. Hiding it without an answer answers
+// newConfirmDialog returns an unshown confirm. Hiding it without an answer answers
 // false. The modal popup clamps it to the canvas, so it can't overflow.
 func (um *UIManager) newConfirmDialog(title, confirm, dismiss, msg string, callback func(bool)) *confirmDialog {
 	msgLabel := widget.NewLabel(msg)
@@ -117,13 +124,14 @@ func (um *UIManager) newConfirmDialog(title, confirm, dismiss, msg string, callb
 	msgLabel.Wrapping = fyne.TextWrapWord
 
 	var d *dialog.CustomDialog
+	var overlay fyne.CanvasObject
 	answered := false
 	respond := func(ok bool) {
 		if answered {
 			return
 		}
 		answered = true
-		um.confirmAction = nil
+		delete(um.enterActions, overlay)
 		d.Hide()
 		callback(ok)
 	}
@@ -136,8 +144,8 @@ func (um *UIManager) newConfirmDialog(title, confirm, dismiss, msg string, callb
 	d.SetButtons([]fyne.CanvasObject{dismissBtn, confirmBtn})
 	d.SetOnClosed(no)
 	d.Resize(fyne.NewSize(confirmWidthFor(msg), 0))
-	um.confirmAction = func() { respond(true) }
-	return &confirmDialog{CustomDialog: d, confirmBtn: confirmBtn}
+	arm := func() { overlay = um.armEnter(func() { respond(true) }) }
+	return &confirmDialog{CustomDialog: d, confirmBtn: confirmBtn, armEnter: arm}
 }
 
 // containsObject reports whether target sits anywhere inside root, looking
