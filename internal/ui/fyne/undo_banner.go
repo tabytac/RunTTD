@@ -2,6 +2,7 @@ package fyne
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	"fyne.io/fyne/v2"
@@ -35,12 +36,16 @@ func (mv *mainView) deleteSelected() {
 }
 
 // performDelete removes the selected profile, selects a neighbour, and arms the
-// undo offer.
+// undo offer. A delete that can't be saved is rolled back, so memory matches disk.
 func (mv *mainView) performDelete() {
 	um := mv.um
 	deleted, deletedIdx := um.Config.Profiles[mv.selectedIdx], mv.selectedIdx
-	um.Config.Profiles = append(um.Config.Profiles[:mv.selectedIdx], um.Config.Profiles[mv.selectedIdx+1:]...)
-	um.saveConfigOrWarn()
+	before := um.Config.Profiles
+	um.Config.Profiles = slices.Concat(before[:deletedIdx], before[deletedIdx+1:]) // a copy, so before stays intact
+	if !um.saveConfigOrWarn() {
+		um.Config.Profiles = before
+		return
+	}
 
 	nextIdx := mv.selectedIdx
 	if nextIdx >= len(um.Config.Profiles) {
