@@ -330,9 +330,14 @@ func FindLatestSaveFile(gamePath string, filter string, includeSubfolders bool) 
 	return latestFile
 }
 
-// ResolveConfigPath returns the first existing runttd-config.json in the working
+// ResolveConfigPath returns the Application Support config inside a macOS app bundle.
+// Elsewhere it returns the first existing runttd-config.json in the working
 // directory, the executable's directory or its parent, else the first candidate.
 func ResolveConfigPath() string {
+	if dir, ok := bundleConfigDir(); ok {
+		return bundleConfigPath(dir)
+	}
+
 	candidates := make([]string, 0, 3)
 
 	if wd, err := os.Getwd(); err == nil {
@@ -362,6 +367,13 @@ func ResolveConfigPath() string {
 		return candidates[0]
 	}
 	return "runttd-config.json"
+}
+
+// bundleConfigPath creates the config folder first, since neither the config save
+// nor the log creates missing folders. A failure surfaces as a failed save.
+func bundleConfigPath(dir string) string {
+	_ = os.MkdirAll(dir, 0o755)
+	return filepath.Join(dir, "runttd-config.json")
 }
 
 // ResolveLogPath returns the log.txt path next to the config file.
