@@ -30,7 +30,7 @@ jobs:
           - os: macos-latest
             platform: macos-universal
             goos: darwin
-            output_name: RunTTD-macos
+            output_name: RunTTD-macos-universal.dmg
 
     steps:
       - name: Checkout
@@ -75,16 +75,11 @@ jobs:
           mkdir -p dist
           go build -ldflags "-X main.Version=${{ github.ref_name }}" -o dist/${{ matrix.output_name }} ./cmd/runttd
 
-      - name: Build binary (macOS Universal)
+      - name: Build app and disk image (macOS Universal)
         if: matrix.platform == 'macos-universal'
         env:
-          CGO_ENABLED: 1
-        run: |
-          mkdir -p dist
-          GOARCH=amd64 go build -ldflags "-X main.Version=${{ github.ref_name }}" -o dist/launcher-amd64 ./cmd/runttd
-          GOARCH=arm64 go build -ldflags "-X main.Version=${{ github.ref_name }}" -o dist/launcher-arm64 ./cmd/runttd
-          lipo -create -output "dist/${{ matrix.output_name }}" dist/launcher-amd64 dist/launcher-arm64
-          rm dist/launcher-amd64 dist/launcher-arm64
+          VERSION: ${{ github.ref_name }}
+        run: bash packaging/macos/package.sh "$VERSION"
 
       - name: Prepare release artifact
         shell: bash
@@ -101,8 +96,7 @@ jobs:
             tar -czf "$RELEASE_FILE" "$BINARY"
           else
             # macOS Universal
-            RELEASE_FILE="RunTTD-${PLATFORM}.zip"
-            zip "$RELEASE_FILE" "$BINARY"
+            RELEASE_FILE="$BINARY"
           fi
 
           echo "RELEASE_FILE=$RELEASE_FILE" >> $GITHUB_ENV
