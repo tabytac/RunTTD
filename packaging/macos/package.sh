@@ -21,6 +21,7 @@ app="$dmgdir/RunTTD.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 
 # Go 1.27 dropped macOS 12, so building with it raises the real minimum.
+# Releases build with go.mod's Go; the README's Compatibility section states the result.
 go_minor=$(go env GOVERSION | sed -nE 's/^go1\.([0-9]+).*/\1/p')
 if [[ -z $go_minor ]]; then
 	echo "package.sh: can't read the Go version from $(go env GOVERSION)" >&2

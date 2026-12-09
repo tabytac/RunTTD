@@ -43,7 +43,7 @@ See [Known issues](#known-issues) for compatibility details.
 
 ## Compatibility
 
-Tested on Windows, on Linux amd64 through WSL, and on macOS 26 on an Intel Mac (in a virtual machine). Macs with Apple silicon get the same universal app, but it hasn't been tested on one yet.
+Tested on Windows, on Linux amd64 through WSL, and on macOS 26 on an Intel Mac (in a virtual machine). The Mac app needs macOS 12 (Monterey) or later. Macs with Apple silicon get the same universal app, but it hasn't been tested on one yet.
 
 ## Profiles
 
