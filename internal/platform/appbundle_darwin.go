@@ -5,7 +5,20 @@ package platform
 import (
 	"os"
 	"path/filepath"
+	"syscall"
 )
+
+// mntReadOnly is MNT_RDONLY from <sys/mount.h>, which package syscall omits on darwin.
+const mntReadOnly = 0x1
+
+// onReadOnlyVolume reports whether p is on a read-only volume, such as a mounted disk image.
+func onReadOnlyVolume(p string) bool {
+	var st syscall.Statfs_t
+	if err := syscall.Statfs(p, &st); err != nil {
+		return false
+	}
+	return st.Flags&mntReadOnly != 0
+}
 
 // bundleConfigDir returns ~/Library/Application Support/RunTTD when running inside an
 // app bundle, which must not be written to: it may be read-only and is signed.

@@ -1,10 +1,33 @@
 package platform
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 )
+
+// ErrShortcutNeedsInstall refuses a shortcut to an app whose path is gone once its
+// disk image is ejected or the app quits.
+var ErrShortcutNeedsInstall = errors.New("move RunTTD to your Applications folder and open it from there, since it is running from a disk image or a temporary copy")
+
+// ShortcutDir returns the folder profile shortcuts go in: the Desktop for a macOS app
+// bundle, which must not be written to, else the executable's folder.
+func ShortcutDir(exePath string) (string, error) {
+	bundle, ok := AppBundlePath(exePath)
+	if !ok {
+		return filepath.Dir(exePath), nil
+	}
+	if IsTranslocated(bundle) || onReadOnlyVolume(bundle) {
+		return "", ErrShortcutNeedsInstall
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("could not find your home folder: %w", err)
+	}
+	return filepath.Join(home, "Desktop"), nil
+}
 
 // ShortcutSpec describes one desktop shortcut, written as a .lnk on Windows, a
 // .command script on macOS and a .desktop entry on Linux.
