@@ -676,7 +676,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 			um.suppressAutoCloseOnce = false // Save & run is a manual launch; clear any stale startup suppression
 			um.pendingLaunchIdx = savedIdx
 		}
-		um.Window.SetContent(um.makeMainView())
+		um.setView(um.makeMainView())
 	}
 	commitSave = func() { saveProfile(false) }
 

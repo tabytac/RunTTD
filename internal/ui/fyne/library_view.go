@@ -161,7 +161,7 @@ func (um *UIManager) showLibraryView() {
 		scanGen++ // invalidate any in-flight scan render
 		um.libraryRescan = nil
 		um.viewEscape = nil
-		um.Window.SetContent(um.makeMainView())
+		um.setView(um.makeMainView())
 	}
 	backBtn := um.newLibraryButton("Back", back)
 
@@ -295,7 +295,7 @@ func (um *UIManager) showLibraryView() {
 		}
 	}
 	um.viewEscape = back
-	um.Window.SetContent(content)
+	um.setView(content)
 	rescan()
 }
 

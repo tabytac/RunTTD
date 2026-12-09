@@ -103,7 +103,7 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 		}
 		um.Config.FirstRun = false
 
-		um.Window.SetContent(um.makeMainView())
+		um.setView(um.makeMainView())
 	}, nil)
 	continueBtn.Importance = widget.HighImportance
 	// The canvas handler makes Enter work with nothing focused, which is how the view opens.

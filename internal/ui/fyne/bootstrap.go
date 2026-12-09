@@ -66,7 +66,9 @@ type UIManager struct {
 	mainView              *mainView                               // the newest profile view; a launch can outlive its view, so it reports here, not to captured widgets
 	viewKeys              func(*fyne.KeyEvent)                    // the profile view's bare-key handler, so a focused button can hand back keys it ignores
 	launchPipeline        launchPipelineFunc                      // tests substitute the network-bound pipeline; nil means um.launchProfile
-	toasts                map[fyne.CanvasObject]bool              // toasts on screen; they are overlays, but must not own the keys
+	toast                 *toastLayer                             // the notification layer setView puts over every view
+	view                  fyne.CanvasObject                       // the view setView last showed, inside viewRoot
+	viewRoot              *fyne.Container                         // the window content: view under the toast layer
 	initialFocus          fyne.Focusable                          // focused once the first view is on screen
 	viewScroll            func(*fyne.KeyEvent) bool               // the log view's paging keys; reports whether it used the key
 }
@@ -224,10 +226,10 @@ func (um *UIManager) armAutoLaunch() {
 // Show renders onboarding on first run, otherwise the profile view, and runs the app.
 func (um *UIManager) Show() {
 	if um.Config.FirstRun {
-		um.Window.SetContent(um.makeOnboardingView())
+		um.setView(um.makeOnboardingView())
 	} else {
 		um.armAutoLaunch()
-		um.Window.SetContent(um.makeMainView())
+		um.setView(um.makeMainView())
 	}
 	if um.initialFocus != nil {
 		um.Window.Canvas().Focus(um.initialFocus)

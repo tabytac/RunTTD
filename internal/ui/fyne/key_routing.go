@@ -63,16 +63,9 @@ func (um *UIManager) enterAction() func() {
 	return um.enterActions[um.activeOverlay()]
 }
 
-// activeOverlay is the topmost overlay that owns the keys, or nil. It skips
-// toasts, so a notification can't freeze the view's keys for 3s.
+// activeOverlay is the topmost overlay, which owns the keys, or nil.
 func (um *UIManager) activeOverlay() fyne.CanvasObject {
-	list := um.Window.Canvas().Overlays().List()
-	for i := len(list) - 1; i >= 0; i-- {
-		if !um.toasts[list[i]] {
-			return list[i]
-		}
-	}
-	return nil
+	return um.Window.Canvas().Overlays().Top()
 }
 
 // escapeAction resolves Escape. An open overlay wins over the full-screen

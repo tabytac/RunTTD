@@ -17,8 +17,7 @@ import (
 	"runttd/internal/domain"
 )
 
-// copiedTickTime is how long a Copy button shows a tick. A toast would be an overlay,
-// and Fyne hands an overlay the next click anywhere in the window, to dismiss it.
+// copiedTickTime is how long a Copy button shows a tick after copying.
 const copiedTickTime = 1500 * time.Millisecond
 
 func (um *UIManager) showCopied(b *widget.Button) {

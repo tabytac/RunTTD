@@ -22,34 +22,6 @@ func (um *UIManager) OnStarted() {
 	um.OnOpenTTDStarted()
 }
 
-func (um *UIManager) showToast(message string) {
-	toast := widget.NewLabel(message)
-	toast.Alignment = fyne.TextAlignCenter
-	toast.Truncation = fyne.TextTruncateEllipsis
-
-	content := container.NewPadded(toast)
-	pop := widget.NewPopUp(content, um.Window.Canvas())
-	if um.toasts == nil {
-		um.toasts = map[fyne.CanvasObject]bool{}
-	}
-	um.toasts[pop] = true
-
-	// Cap the width at the window's, so a long message truncates instead of starting off the left edge.
-	size := um.Window.Content().Size()
-	textW := fyne.MeasureText(message, theme.TextSize(), toast.TextStyle).Width
-	popWidth := min(textW+4*theme.InnerPadding(), size.Width-2*theme.InnerPadding())
-	pop.Resize(fyne.NewSize(popWidth, pop.MinSize().Height))
-	pop.ShowAtPosition(fyne.NewPos((size.Width-popWidth)/2, size.Height-60))
-
-	go func() {
-		time.Sleep(3 * time.Second)
-		fyne.Do(func() {
-			delete(um.toasts, pop)
-			pop.Hide()
-		})
-	}()
-}
-
 // hideLaunchCancel hides the Cancel button of the log view on screen, if any.
 func (um *UIManager) hideLaunchCancel() {
 	if um.launchCancelBtn != nil {
@@ -142,7 +114,7 @@ func (um *UIManager) showLogView(profileIdx int) {
 		}
 		um.viewEscape = nil
 		um.viewScroll = nil
-		um.Window.SetContent(um.makeMainView())
+		um.setView(um.makeMainView())
 	}
 	closeBtn := newDialogButton("Back to profiles", back, um.runViewEscape)
 
@@ -208,7 +180,7 @@ func (um *UIManager) showLogView(profileIdx int) {
 		}
 		return true
 	}
-	um.Window.SetContent(content)
+	um.setView(content)
 
 	// Launch through the shared runner, as the profile view does; only the status binding is this view's own.
 	if isLaunch {

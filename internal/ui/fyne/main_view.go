@@ -853,7 +853,7 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 			return
 		}
 
-		if um.Window.Content() != mainContent || um.activeOverlay() != nil {
+		if um.shownView() != mainContent || um.activeOverlay() != nil {
 			return
 		}
 
@@ -900,7 +900,7 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 	// Canvas.AddShortcut fires these combos while any non-Shortcutable widget has
 	// focus. A focused Entry is Shortcutable and keeps them, which is expected.
 	mainViewGuard := func() bool {
-		return um.Window.Content() == mainContent && um.activeOverlay() == nil
+		return um.shownView() == mainContent && um.activeOverlay() == nil
 	}
 	um.Window.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyN, Modifier: fyne.KeyModifierShortcutDefault}, func(fyne.Shortcut) {
 		if mainViewGuard() {
