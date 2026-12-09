@@ -18,8 +18,9 @@ See [Known issues](#known-issues) for compatibility details.
 
 ## Getting started
 
-1. Get the build for your OS from the [Releases](https://github.com/tabytac/RunTTD/releases) page: a Windows `.exe`, a Linux `.tar.gz` or a macOS `.zip`.
-2. RunTTD is portable. Put it in its own folder and run it. It writes config and profiles to `runttd-config.json` next to the executable.
+1. Get the build for your OS from the [Releases](https://github.com/tabytac/RunTTD/releases) page: a Windows `.exe`, a Linux `.tar.gz` or a macOS `.dmg`.
+   - **On a Mac:** open the `.dmg`, drag RunTTD into Applications, then open it. The first time, macOS shows "RunTTD Not Opened", because the app isn't signed by Apple. Click **Done**, open **System Settings** › **Privacy & Security**, scroll down to **Security**, click **Open Anyway** and enter your password. When macOS asks "Open “RunTTD”?", click **Open Anyway** again. On macOS 14 or earlier, Control-click RunTTD in Applications, choose **Open**, then **Open** again. You only do this once for each new version.
+2. On Windows and Linux, RunTTD is portable. Put it in its own folder and run it. It writes config and profiles to `runttd-config.json` next to the executable. The Mac app keeps them in `~/Library/Application Support/RunTTD/` instead. To open that folder, choose **Go** › **Go to Folder…** in Finder and paste the path.
 3. On first launch, set the **Parent folder**, where RunTTD downloads clients, and the **Documents folder**, which holds your OpenTTD `save/` folder and `openttd.cfg`. Then pick a default client.
 4. Create a profile, pick a client and version, and click **Run**. RunTTD downloads the client if needed and starts the game.
 
@@ -42,7 +43,7 @@ See [Known issues](#known-issues) for compatibility details.
 
 ## Compatibility
 
-Tested on Windows and on Linux amd64 through WSL. The release includes macOS builds, but nobody has tested the app on macOS.
+Tested on Windows, on Linux amd64 through WSL, and on macOS 26 on an Intel Mac (in a virtual machine). Macs with Apple silicon get the same universal app, but it hasn't been tested on one yet.
 
 ## Profiles
 
@@ -72,7 +73,7 @@ Each profile stores:
 | **NewGRF scan behaviour** | How OpenTTD scans and loads NewGRFs at startup |
 | **Custom arguments** | Extra command-line flags passed straight to the OpenTTD executable |
 
-Create, edit, duplicate and delete profiles from the main window. Everything lives in `runttd-config.json` next to the executable. The UI covers all of it, but you can edit the file by hand too.
+Create, edit, duplicate and delete profiles from the main window. Everything lives in `runttd-config.json`, next to the executable on Windows and Linux, or in `~/Library/Application Support/RunTTD/` for the Mac app. The UI covers all of it, but you can edit the file by hand too.
 
 The **Installs** screen lists every downloaded version grouped by client, with its size on disk and the profiles that use it. One click cleans up the versions nothing uses.
 
@@ -109,7 +110,8 @@ Click **Settings** at the bottom of the profile list. The options sit in four ta
 
 Things that are rough or untested:
 
-- **macOS is untested.** The release includes macOS builds, but I can't run them. Unsigned binaries also trip Gatekeeper. See Troubleshooting.
+- **The Mac app isn't signed by Apple.** The first time you open each new version, macOS blocks it until you click **Open Anyway**, as described in [Getting started](#getting-started). macOS also asks before RunTTD first uses your Documents folder, and (on macOS 15 or later) before a game it starts first joins a server on your local network. It may ask again after an update.
+- **On a Mac, a profile shortcut opens a Terminal window.** It shows the launch progress, and you can close it once the game starts; the game keeps running. Because the game then runs from Terminal, macOS asks the first time whether Terminal may use your Documents folder.
 - **Linux is only tested through WSL on amd64.** Native Linux desktops, Wayland and other architectures may work. I haven't tried them.
 - **On Linux, RunTTD only uses the generic build.** It downloads `linux-generic-amd64`, not the Debian or Ubuntu packages or the dedicated-server builds. You can still point a custom executable profile at another build you installed yourself, but dedicated-server builds are headless and won't run as a playable client.
 - **Error handling is best-effort.** If a download or extraction fails, RunTTD cleans up the partial archive, logs what went wrong when verbose logging is on, and stops rather than retrying. It does try several archive formats and URLs first.
@@ -119,22 +121,26 @@ Things that are rough or untested:
 
 ## Troubleshooting
 
-- **RunTTD exits immediately.** Set `logToFile` to `true` by hand in `runttd-config.json`, then check `log.txt` in the same folder.
+- **RunTTD exits immediately.** Set `logToFile` to `true` by hand in `runttd-config.json`, then check `log.txt` in the same folder. On a Mac, both are in `~/Library/Application Support/RunTTD/`.
 - **"Executable not found".** Make sure your parent folder path is correct and contains extracted client folders like `openttd-15.3-...` or `openttd-jgrpp-...`.
 - **Save not loading.** Check that the save path in your profile matches a real folder under your OpenTTD `save/` directory. RunTTD picks the newest `.sav` file in that folder.
 - **Download fails.** With verbose logging on, the log shows which URLs RunTTD tried. The cause is usually a connection or mirror problem.
-- **macOS "app is damaged".** Gatekeeper is blocking an unsigned binary. Right-click the file, choose Open, then choose Open again to allow it.
+- **macOS says RunTTD can't be opened.** The app isn't signed by Apple. Open **System Settings** › **Privacy & Security**, scroll down to **Security**, click **Open Anyway**, enter your password, then click **Open Anyway** again. On macOS 14 or earlier, Control-click the app and choose **Open** instead.
+- **macOS says RunTTD "is damaged".** This is rare, for example after copying the app with a tool that drops its signature. Download the `.dmg` again. If that doesn't help, run `xattr -dr com.apple.quarantine /Applications/RunTTD.app` in Terminal.
 
 ## Building from source
 
-Requires Go 1.26+. Linux builds also need `libgl1-mesa-dev` and `xorg-dev`.
+Requires Go 1.26+. Linux builds also need `libgl1-mesa-dev` and `xorg-dev`. macOS builds need Apple's Command Line Tools (`xcode-select --install`).
 
 ```bash
 # Windows
 go build -ldflags "-H=windowsgui" -o dist/RunTTD.exe ./cmd/runttd
 
-# Linux / macOS
+# Linux, or a bare macOS executable
 go build -o dist/RunTTD ./cmd/runttd
+
+# macOS: RunTTD.app in dist/RunTTD-macos-universal.dmg
+bash packaging/macos/package.sh dev
 ```
 
 ## License
