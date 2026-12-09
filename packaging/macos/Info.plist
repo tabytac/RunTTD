@@ -28,6 +28,8 @@
 	<string>RunTTD saves profile shortcuts to the Desktop.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
 	<string>RunTTD keeps game downloads in Documents and reads your OpenTTD saves and settings there.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Games started by RunTTD use your local network to find and join multiplayer servers.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 </dict>
