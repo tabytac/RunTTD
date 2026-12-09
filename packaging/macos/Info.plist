@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>RunTTD</string>
+	<key>CFBundleExecutable</key>
+	<string>RunTTD</string>
+	<key>CFBundleIconFile</key>
+	<string>RunTTD</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.tabytac.runttd</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>RunTTD</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>@VERSION@</string>
+	<key>CFBundleVersion</key>
+	<string>@VERSION@</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.games</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>@MINOS@</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>RunTTD saves profile shortcuts to the Desktop.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>RunTTD keeps game downloads in Documents and reads your OpenTTD saves and settings there.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+</dict>
+</plist>
