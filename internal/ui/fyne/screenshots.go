@@ -56,6 +56,7 @@ func generateScreenshots(out string) error {
 		{Name: "Cool Japanese Game", Client: "jgrpp", Version: "0.72.2", LaunchMode: "folder", SavePath: "JP+ Showcase", AutoLatestFilter: "sav"},
 		{Name: "Public Multiplayer Game", Client: "vanilla", Version: "latest-stable", LaunchMode: "multiplayer", ServerIpPort: "play.example.com:3979", ServerCompanyNumber: "2", ServerPassword: "hunter2"},
 		{Name: "Specific Testing Save", Client: "jgrpp", LaunchMode: "file", SavePath: "Testing.sav", NewGRFScanMode: "Q"},
+		{Name: "Vanilla Latest", Client: "vanilla", Version: "latest-testing"},
 		{Name: "Vanilla Nightlies", Client: "vanilla-nightly"},
 		{Name: "Old Pinned Build", Client: "jgrpp", Version: "0.71.0"},
 		{Name: "Vanilla Sourcefiles", Client: "custom", CustomExecutablePath: root},
@@ -77,10 +78,8 @@ func writeScreenshotFixtures(docs, parent string) error {
 	if err := os.MkdirAll(showcase, 0o755); err != nil {
 		return err
 	}
+	// Testing.sav is left out, so its profile shows the setup warning.
 	if err := os.WriteFile(filepath.Join(showcase, "autosave.sav"), []byte("x"), 0o644); err != nil {
-		return err
-	}
-	if err := os.WriteFile(filepath.Join(docs, "save", "Testing.sav"), []byte("x"), 0o644); err != nil {
 		return err
 	}
 
@@ -141,7 +140,7 @@ func renderScreenshotSet(out, mode string, variant fyne.ThemeVariant, root, docs
 		Defaults:         &domain.Config{},
 		Logger:           platform.NewLogger(false, ""),
 		ConfigPath:       filepath.Join(root, "runttd-config.json"),
-		Version:          "v1.7.0", // the newest released tag; bumped as part of each release
+		Version:          "v1.8.0", // the newest released tag; bumped as part of each release
 		LastListSelectID: -1,
 		pendingLaunchIdx: -1,
 		upstream:         newUpstreamCache(),
@@ -159,8 +158,9 @@ func renderScreenshotSet(out, mode string, variant fyne.ThemeVariant, root, docs
 		return tm
 	}
 	um.upstream.store("jgrpp|stable", "0.74.0", okUpstream)
-	um.upstream.store("vanilla|stable", "15.3", okUpstream)
-	um.upstream.store("vanilla-nightly|testing", "20260926-master-g1a2b3c4d", okUpstream)
+	um.upstream.store("vanilla|stable", "15.4", okUpstream)
+	um.upstream.store("vanilla-nightly|testing", "20261003-master-g5e6f7a8b", okUpstream)
+	um.upstream.markPending("vanilla|testing") // draws the checking mark without a network fetch
 
 	p := ThemePresets[3] // Blue
 	light, _ := ParseHexColor(p.LightHex)
