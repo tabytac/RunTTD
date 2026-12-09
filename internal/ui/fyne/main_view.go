@@ -843,9 +843,9 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 			}
 		}
 
-		// F5 targets the library view, so it runs before the mainContent guard. Bare
-		// keys never reach Canvas.AddShortcut, so F5 and Delete live in this handler.
-		if event.Name == fyne.KeyF5 {
+		// The library view's F5 runs before the mainContent guard. Bare keys never
+		// reach Canvas.AddShortcut, so F5 and Delete live in this handler.
+		if event.Name == fyne.KeyF5 && um.libraryRescan != nil {
 			um.runLibraryRescan()
 			return
 		}
@@ -863,6 +863,10 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 		}
 		if event.Name == fyne.KeyF1 {
 			showHelp()
+			return
+		}
+		if event.Name == fyne.KeyF5 {
+			um.recheckStatuses()
 			return
 		}
 

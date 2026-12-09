@@ -10,7 +10,7 @@ type diskLookupEntry struct {
 
 // diskLookupCache memoises installed-folder and custom-path lookups off the UI
 // thread, where a stat on an unreachable network share would hang. A stale answer
-// is wrong, so there is no TTL; a launch, library delete or settings save calls invalidate().
+// is wrong, so there is no TTL; a launch, library delete, settings save or F5 calls invalidate().
 type diskLookupCache struct {
 	mu  sync.Mutex
 	gen int

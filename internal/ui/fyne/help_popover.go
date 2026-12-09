@@ -40,6 +40,7 @@ func (um *UIManager) showHelp(pos fyne.Position) {
 		key("Ctrl+D"), widget.NewLabel("Duplicate profile"),
 		key("Ctrl+F"), widget.NewLabel("Search profiles"),
 		key("Ctrl+,"), widget.NewLabel("Settings"),
+		key("F5"), widget.NewLabel("Check installs and updates again"),
 		key("Esc"), widget.NewLabel("Clear the search, or go back"),
 		key("F1"), widget.NewLabel("This help"),
 	)

@@ -345,6 +345,20 @@ func (um *UIManager) resolveProfileStatus(profile domain.Profile) profileStatus 
 	return done()
 }
 
+// upstreamRecheckAge is how old an upstream answer must be before F5 refetches it.
+const upstreamRecheckAge = 30 * time.Second
+
+// recheckStatuses drops the cached answers behind the profile statuses and redraws
+// the list, which starts fresh checks.
+func (um *UIManager) recheckStatuses() {
+	um.diskLookups.invalidate()
+	um.setupIssues.invalidate()
+	um.upstream.expire(upstreamRecheckAge)
+	if um.profileListRefresh != nil {
+		um.profileListRefresh()
+	}
+}
+
 // upstreamKey scopes a cache entry to a (client, track) pair so a client's
 // latest-stable and latest-testing profiles don't share one stale tag.
 func upstreamKey(client, track string) string { return client + "|" + track }

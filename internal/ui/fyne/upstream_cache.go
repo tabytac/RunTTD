@@ -108,6 +108,18 @@ func (c *versionListCache) invalidate() {
 	c.lists, c.fetched = nil, nil
 }
 
+// expire drops answers at least minAge old, so they refetch. A pending fetch and a
+// younger answer stay, so holding F5 can't flood the release servers.
+func (c *upstreamCache) expire(minAge time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for key, e := range c.m {
+		if e.state != pendingUpstream && c.now().Sub(e.fetched) >= minAge {
+			delete(c.m, key)
+		}
+	}
+}
+
 // invalidate drops every cached answer, so a changed mirror or API URL cannot
 // keep serving tags fetched from the old source for the rest of the TTL.
 func (c *upstreamCache) invalidate() {
