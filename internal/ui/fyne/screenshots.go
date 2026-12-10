@@ -140,7 +140,7 @@ func renderScreenshotSet(out, mode string, variant fyne.ThemeVariant, root, docs
 		Defaults:         &domain.Config{},
 		Logger:           platform.NewLogger(false, ""),
 		ConfigPath:       filepath.Join(root, "runttd-config.json"),
-		Version:          "v1.8.0", // the newest released tag; bumped as part of each release
+		Version:          "v1.8.1", // the newest released tag; bumped as part of each release
 		LastListSelectID: -1,
 		pendingLaunchIdx: -1,
 		upstream:         newUpstreamCache(),
