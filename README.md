@@ -134,10 +134,10 @@ Requires Go 1.26+. Linux builds also need `libgl1-mesa-dev` and `xorg-dev`. macO
 
 ```bash
 # Windows
-go build -ldflags "-H=windowsgui" -o dist/RunTTD.exe ./cmd/runttd
+go build -trimpath -ldflags "-s -w -H=windowsgui" -o dist/RunTTD.exe ./cmd/runttd
 
 # Linux, or a bare macOS executable
-go build -o dist/RunTTD ./cmd/runttd
+go build -trimpath -ldflags "-s -w" -o dist/RunTTD ./cmd/runttd
 
 # macOS: RunTTD.app in dist/RunTTD-macos-universal.dmg
 bash packaging/macos/package.sh dev

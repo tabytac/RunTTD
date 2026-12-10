@@ -34,7 +34,7 @@ fi
 # Without this, clang targets the building Mac's macOS version, not LSMinimumSystemVersion.
 export MACOSX_DEPLOYMENT_TARGET=$minos
 for arch in amd64 arm64; do
-	CGO_ENABLED=1 GOARCH=$arch go build -ldflags "-X main.Version=$version" -o "$staging/RunTTD-$arch" ./cmd/runttd
+	CGO_ENABLED=1 GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.Version=$version" -o "$staging/RunTTD-$arch" ./cmd/runttd
 done
 exe="$app/Contents/MacOS/RunTTD"
 lipo -create -output "$exe" "$staging/RunTTD-amd64" "$staging/RunTTD-arm64"

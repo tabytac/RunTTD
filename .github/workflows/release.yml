@@ -63,9 +63,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y gcc libgl1-mesa-dev xorg-dev
 
+      # -s -w drops the symbol table and DWARF; panic traces read pclntab, which stays.
       - name: Build binary (Windows)
         if: runner.os == 'Windows'
-        run: go build -ldflags "-H=windowsgui -X main.Version=${{ github.ref_name }}" -o "dist/${{ matrix.output_name }}" ./cmd/runttd
+        run: go build -trimpath -ldflags "-s -w -H=windowsgui -X main.Version=${{ github.ref_name }}" -o "dist/${{ matrix.output_name }}" ./cmd/runttd
 
       - name: Build binary (Linux)
         if: matrix.platform == 'linux-amd64'
@@ -73,7 +74,7 @@ jobs:
           CGO_ENABLED: 1
         run: |
           mkdir -p dist
-          go build -ldflags "-X main.Version=${{ github.ref_name }}" -o dist/${{ matrix.output_name }} ./cmd/runttd
+          go build -trimpath -ldflags "-s -w -X main.Version=${{ github.ref_name }}" -o dist/${{ matrix.output_name }} ./cmd/runttd
 
       - name: Build app and disk image (macOS Universal)
         if: matrix.platform == 'macos-universal'
