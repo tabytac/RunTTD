@@ -100,7 +100,7 @@ Click **Settings** at the bottom of the profile list. The options sit in four ta
 - **Documents folder.** Your OpenTTD documents folder, where `save/` and `openttd.cfg` live.
 - **Auto-close.** Close RunTTD once OpenTTD starts.
 - **Auto-open the log view.** Open the live log view when a launch starts, instead of the compact status band on the main screen.
-- **Verbose logging.** Detailed log messages during launch.
+- **Verbose logging.** Detailed log messages during launch. The command summary shows the executable, launcher-selected option names, and whether custom arguments were applied.
 - **Default client.** Which client new profiles start with.
 - **CDN base URLs.** Override the vanilla stable and nightly download mirrors if you want.
 - **Build target.** Defaults to Auto-detect, which resolves per machine, so a shared config works on any PC. Override it only to download builds for a different system.

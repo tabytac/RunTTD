@@ -78,14 +78,12 @@ func StartOpenTTD(
 
 	configPath := ResolveProfileConfigOverride(docsBasePath, profile.ConfigFilePath)
 
-	args := buildLaunchArgs(profile, saveFile, configPath, allowCompanyPassword)
+	args, options, hasExtraArgs := buildLaunchArgs(profile, saveFile, configPath, allowCompanyPassword)
 
 	cmd := exec.CommandContext(ctx, exePath, args...)
-	if len(args) > 0 {
-		obs.LogVerbose(messages.Text("logs.command", messages.Values{"Path": exePath, "Args": args}))
-	} else {
-		obs.LogVerbose(messages.Text("logs.command_no_args", messages.Values{"Path": exePath}))
-	}
+	obs.LogVerbose(messages.Text("logs.command", messages.Values{
+		"Path": exePath, "Options": strings.Join(options, " "), "HasExtraArgs": hasExtraArgs,
+	}))
 	cmd.SysProcAttr = GetDetachedSysProcAttr()
 
 	stdout, _ := cmd.StdoutPipe()
@@ -152,8 +150,13 @@ func ResolveProfileConfigOverride(docsBase, raw string) string {
 // buildLaunchArgs assembles the OpenTTD arguments for a profile from the resolved
 // saveFile and configPath. allowCompanyPassword gates the JGRPP-only -P flag;
 // callers pass app.ClientSupportsCompanyPassword for the effective client.
-func buildLaunchArgs(profile domain.Profile, saveFile, configPath string, allowCompanyPassword bool) []string {
-	var args []string
+func buildLaunchArgs(profile domain.Profile, saveFile, configPath string, allowCompanyPassword bool) (args, options []string, hasExtraArgs bool) {
+	// Only launcher-supplied option names are safe for the command summary.
+	addOption := func(name string, values ...string) {
+		args = append(args, name)
+		args = append(args, values...)
+		options = append(options, name)
+	}
 
 	var finalIpPort string
 	if profile.LaunchMode == "multiplayer" {
@@ -165,42 +168,43 @@ func buildLaunchArgs(profile domain.Profile, saveFile, configPath string, allowC
 		if profile.ServerCompanyNumber != "" {
 			nArg = fmt.Sprintf("%s#%s", finalIpPort, profile.ServerCompanyNumber)
 		}
-		args = append(args, "-n", nArg)
+		addOption("-n", nArg)
 
 		if profile.ServerPassword != "" {
-			args = append(args, "-p", profile.ServerPassword)
+			addOption("-p", profile.ServerPassword)
 		}
 		if profile.ServerCompanyPassword != "" && allowCompanyPassword {
-			args = append(args, "-P", profile.ServerCompanyPassword)
+			addOption("-P", profile.ServerCompanyPassword)
 		}
 	}
 
 	if saveFile != "" {
-		args = append(args, "-g", saveFile)
+		addOption("-g", saveFile)
 	}
 
 	if configPath != "" {
-		args = append(args, "-c", configPath)
+		addOption("-c", configPath)
 	}
 
 	if profile.NoConfigSave {
-		args = append(args, "-x")
+		addOption("-x")
 	}
 
 	switch strings.ToUpper(strings.TrimSpace(profile.NewGRFScanMode)) {
 	case "Q":
-		args = append(args, "-Q")
+		addOption("-Q")
 	case "QQ":
-		args = append(args, "-QQ")
+		addOption("-QQ")
 	}
 
 	// Toggling extra args off skips them but keeps their text on the profile.
 	if profile.ExtraArgs != "" && !profile.ExtraArgsDisabled {
 		fields := stripDedicatedConfigArgs(strings.Fields(profile.ExtraArgs))
 		args = append(args, fields...)
+		hasExtraArgs = len(fields) > 0
 	}
 
-	return args
+	return args, options, hasExtraArgs
 }
 
 // dedicatedConfigFlags maps each flag stripped from extra args to whether it also
