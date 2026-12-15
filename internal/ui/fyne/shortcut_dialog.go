@@ -1,7 +1,6 @@
 package fyne
 
 import (
-	"fmt"
 	"path/filepath"
 
 	"fyne.io/fyne/v2"
@@ -10,6 +9,7 @@ import (
 
 	apppkg "runttd/internal/app"
 	"runttd/internal/domain"
+	"runttd/internal/messages"
 )
 
 // shortcutDialogWidth replaces the popup's content-sized width, which for a lone
@@ -32,29 +32,31 @@ func (um *UIManager) showShortcutDialog(profile domain.Profile) {
 	var create func()
 	titleEntry := newDialogEntry(dismiss, func() { create() })
 	titleEntry.SetText(profile.Name)
-	titleEntry.SetPlaceHolder("Shortcut name")
+	titleEntry.SetPlaceHolder(messages.Text("shortcut.shortcut_name"))
 
-	hint := NewSectionDescription(fmt.Sprintf(
-		"Creates a shortcut %s that launches %q without opening the RunTTD window.",
-		apppkg.ShortcutLocationPhrase(), profile.Name))
+	hintID := "shortcut.hint_portable"
+	if apppkg.ShortcutOnDesktop() {
+		hintID = "shortcut.hint_desktop"
+	}
+	hint := NewSectionDescription(messages.Text(hintID, messages.Values{"Profile": profile.Name}))
 
 	create = func() {
 		path, err := apppkg.GenerateProfileShortcut(profile, titleEntry.Text)
 		if err != nil {
-			um.showErrorf("could not create the shortcut: %w", err)
+			um.showErrorDialog(messages.Wrap("shortcut.create_failed", err, nil))
 			return
 		}
-		um.Logger.Append("Created shortcut " + path)
+		um.Logger.Append(messages.Text("logs.shortcut_created", messages.Values{"Path": path}))
 		dismiss()
-		um.showToast("Created " + filepath.Base(path))
+		um.showToast(messages.Text("shortcut.created", messages.Values{"Name": filepath.Base(path)}))
 	}
 
-	createBtn := newDialogButton("Create", create, dismiss)
+	createBtn := newDialogButton(messages.Text("action.create"), create, dismiss)
 	createBtn.Importance = widget.HighImportance
-	cancelBtn := newDialogButton("Cancel", dismiss, dismiss)
+	cancelBtn := newDialogButton(messages.Text("action.cancel"), dismiss, dismiss)
 
 	content := container.NewVBox(titleEntry, hint)
-	popup = NewModalDialog(um.Window.Canvas(), "Create shortcut", content, cancelBtn, createBtn)
+	popup = NewModalDialog(um.Window.Canvas(), messages.Text("shortcut.title"), content, cancelBtn, createBtn)
 	popup.Resize(fyne.NewSize(shortcutDialogWidth, 0))
 	um.shortcutOverlay, um.shortcutOnEscape = popup, dismiss
 	popup.Show()

@@ -2,7 +2,6 @@ package fyne
 
 import (
 	"context"
-	"fmt"
 	"image/color"
 	"path/filepath"
 	"strings"
@@ -15,6 +14,7 @@ import (
 
 	apppkg "runttd/internal/app"
 	"runttd/internal/domain"
+	"runttd/internal/messages"
 	"runttd/internal/platform"
 )
 
@@ -23,40 +23,40 @@ import (
 func osDisplayLabel(tag string) string {
 	switch tag {
 	case "windows-win64":
-		return "Windows 64-bit"
+		return messages.Text("library.windows_64_bit")
 	case "windows-win32":
-		return "Windows 32-bit"
+		return messages.Text("library.windows_32_bit")
 	case "windows-arm64":
-		return "Windows ARM64"
+		return messages.Text("library.windows_arm64")
 	case "mingw-win64":
-		return "Windows 64-bit"
+		return messages.Text("library.windows_64_bit")
 	case "mingw-win32":
-		return "Windows 32-bit"
+		return messages.Text("library.windows_32_bit")
 	case "macos-universal":
-		return "macOS"
+		return messages.Text("library.macos")
 	case "macosx-universal":
-		return "macOS"
+		return messages.Text("library.macos")
 	}
 	if strings.HasPrefix(tag, "linux-") {
 		arch := "x64"
 		switch {
 		case strings.HasSuffix(tag, "-arm64"):
-			arch = "ARM64"
+			arch = messages.Text("library.arm64")
 		case strings.HasSuffix(tag, "-i386"):
-			arch = "32-bit"
+			arch = messages.Text("library.arch_32bit")
 		}
 		variant := strings.TrimPrefix(tag, "linux-")
 		variant = strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(variant, "-amd64"), "-arm64"), "-i386")
 		switch {
 		case variant == "" || variant == "generic":
-			return "Linux " + arch
+			return messages.Text("library.linux_build", messages.Values{"Arch": arch})
 		case variant == "dedicated":
-			return "Linux dedicated server" // headless, not a playable client
+			return messages.Text("library.linux_dedicated_server") // headless, not a playable client
 		}
 		if i := strings.IndexByte(variant, '-'); i > 0 {
 			variant = variant[:i] // "debian-bookworm" becomes "debian"
 		}
-		return "Linux " + arch + " (" + variant + ")"
+		return messages.Text("library.linux_variant", messages.Values{"Arch": arch, "Variant": variant})
 	}
 	return tag
 }
@@ -67,7 +67,7 @@ func clientDisplayName(client string) string {
 	if name := apppkg.ClientDisplayName(client); name != "" {
 		return name
 	}
-	return "Unrecognised"
+	return messages.Text("library.unrecognised")
 }
 
 // shortClientLabel returns a compact client tag for tight spaces like the
@@ -75,13 +75,13 @@ func clientDisplayName(client string) string {
 func shortClientLabel(client, defaultClient string) string {
 	switch apppkg.EffectiveClient(client, defaultClient) {
 	case "jgrpp":
-		return "JGRPP"
+		return messages.Text("client.jgrpp_short")
 	case "vanilla":
-		return "Vanilla"
+		return messages.Text("library.vanilla")
 	case "vanilla-nightly":
-		return "Nightly"
+		return messages.Text("client.nightly_short")
 	case "custom":
-		return "Custom"
+		return messages.Text("library.custom")
 	default:
 		return client
 	}
@@ -90,14 +90,14 @@ func shortClientLabel(client, defaultClient string) string {
 func humanSize(b int64) string {
 	const unit = 1024
 	if b < unit {
-		return fmt.Sprintf("%d B", b)
+		return messages.Text("library.size_bytes", messages.Values{"Bytes": b})
 	}
 	div, exp := int64(unit), 0
 	for n := b / unit; n >= unit; n /= unit {
 		div *= unit
 		exp++
 	}
-	return fmt.Sprintf("%.1f %cB", float64(b)/float64(div), "KMGTPE"[exp])
+	return messages.Text("library.size_scaled", messages.Values{"Size": float64(b) / float64(div), "Prefix": "KMGTPE"[exp]})
 }
 
 // Status colours shared by the library chips and the profile status marks. Chips
@@ -121,9 +121,9 @@ func inUseNames(names []string) string {
 		}
 		shown = append(shown, n)
 	}
-	out := strings.Join(shown, ", ")
+	out := strings.Join(shown, messages.Text("list.separator"))
 	if extra := len(names) - len(shown); extra > 0 {
-		out += fmt.Sprintf(" +%d more", extra)
+		out = messages.Plural("library.profiles_more", extra, messages.Values{"Count": extra, "Profiles": out})
 	}
 	return out
 }
@@ -149,7 +149,7 @@ func (um *UIManager) newLibraryButton(label string, tapped func()) *dialogButton
 // showLibraryView shows the installed clients library and scans for its rows on a
 // background goroutine.
 func (um *UIManager) showLibraryView() {
-	summary := widget.NewLabel("Scanning installed clients…")
+	summary := widget.NewLabel(messages.Text("library.scanning_installed_clients"))
 	summary.TextStyle = fyne.TextStyle{Bold: true}
 
 	listBox := container.NewVBox()
@@ -163,7 +163,7 @@ func (um *UIManager) showLibraryView() {
 		um.viewEscape = nil
 		um.setView(um.makeMainView())
 	}
-	backBtn := um.newLibraryButton("Back", back)
+	backBtn := um.newLibraryButton(messages.Text("library.back"), back)
 
 	var cleanupBtn *dialogButton
 	var rescan func()
@@ -177,12 +177,12 @@ func (um *UIManager) showLibraryView() {
 		var orphans []domain.LibraryEntry
 
 		if len(entries) == 0 {
-			summary.SetText("No clients installed yet")
-			empty := widget.NewLabel("Versions you download will appear here.")
+			summary.SetText(messages.Text("library.no_clients_installed_yet"))
+			empty := widget.NewLabel(messages.Text("library.versions_you_download_will_appear_here"))
 			empty.Alignment = fyne.TextAlignCenter
 			empty.Wrapping = fyne.TextWrapWord
 			listBox.Add(container.NewPadded(empty))
-			cleanupBtn.SetText("Clean up unused")
+			cleanupBtn.SetText(messages.Text("library.clean_up_unused"))
 			cleanupBtn.Disable()
 			listBox.Refresh()
 			return
@@ -200,8 +200,13 @@ func (um *UIManager) showLibraryView() {
 
 		launch := func(e domain.LibraryEntry) { um.launchInstalledEntry(e, busyControls) }
 		for _, g := range apppkg.GroupLibrary(entries, um.Config) {
-			head := NewSectionHeader(fmt.Sprintf("%s: %d %s",
-				clientDisplayName(g.Client), len(g.Entries), pluralVersions(len(g.Entries), g.Client)))
+			key := "library.version_group"
+			if g.Client == "" {
+				key = "library.folder_group"
+			}
+			head := NewSectionHeader(messages.Plural(key, len(g.Entries), messages.Values{
+				"Client": clientDisplayName(g.Client), "Count": len(g.Entries),
+			}))
 			listBox.Add(head)
 			for _, e := range g.Entries {
 				listBox.Add(um.libraryRow(e, launch, busy, rescan))
@@ -209,17 +214,15 @@ func (um *UIManager) showLibraryView() {
 		}
 
 		if unusedCount > 0 {
-			summary.SetText(fmt.Sprintf("%d %s · %s total · %d unused · %s reclaimable",
-				len(entries), plural(len(entries), "version"), humanSize(total), unusedCount, humanSize(unusedBytes)))
-			cleanupBtn.SetText(fmt.Sprintf("Clean up %d unused · free %s", unusedCount, humanSize(unusedBytes)))
+			summary.SetText(messages.Plural("library.summary_unused", len(entries), messages.Values{"Count": len(entries), "Total": humanSize(total), "Unused": unusedCount, "Reclaimable": humanSize(unusedBytes)}))
+			cleanupBtn.SetText(messages.Plural("library.cleanup_action", unusedCount, messages.Values{"Count": unusedCount, "Size": humanSize(unusedBytes)}))
 			cleanupBtn.Enable()
 			cleanupBtn.OnTapped = func() {
 				um.confirmCleanup(orphans, busy, rescan)
 			}
 		} else {
-			summary.SetText(fmt.Sprintf("%d %s · %s total · none unused",
-				len(entries), plural(len(entries), "version"), humanSize(total)))
-			cleanupBtn.SetText("Clean up unused")
+			summary.SetText(messages.Plural("library.summary_all_used", len(entries), messages.Values{"Count": len(entries), "Total": humanSize(total)}))
+			cleanupBtn.SetText(messages.Text("library.clean_up_unused"))
 			cleanupBtn.Disable()
 		}
 		listBox.Refresh()
@@ -228,7 +231,7 @@ func (um *UIManager) showLibraryView() {
 	rescan = func() {
 		scanGen++
 		gen := scanGen
-		summary.SetText("Scanning installed clients…")
+		summary.SetText(messages.Text("library.scanning_installed_clients"))
 		// A focused row would keep answering Enter for a folder that may be gone.
 		if f, ok := um.Window.Canvas().Focused().(fyne.CanvasObject); ok && containsObject(listBox, f) {
 			um.Window.Canvas().Unfocus()
@@ -247,11 +250,11 @@ func (um *UIManager) showLibraryView() {
 		})
 	}
 
-	cleanupBtn = um.newLibraryButton("Clean up unused", func() {})
+	cleanupBtn = um.newLibraryButton(messages.Text("library.clean_up_unused"), func() {})
 	cleanupBtn.Importance = widget.DangerImportance
 	cleanupBtn.Disable()
 
-	refreshBtn := um.newLibraryButton("Refresh", func() { rescan() })
+	refreshBtn := um.newLibraryButton(messages.Text("library.refresh"), func() { rescan() })
 	refreshBtn.Icon = theme.ViewRefreshIcon()
 
 	// Deletes run off the UI thread, and rescan, not busy(false), restores cleanupBtn.
@@ -274,7 +277,7 @@ func (um *UIManager) showLibraryView() {
 	}
 	busy = func(active bool) {
 		if active {
-			summary.SetText("Removing…")
+			summary.SetText(messages.Text("library.removing"))
 		}
 		busyControls(active)
 	}
@@ -299,21 +302,6 @@ func (um *UIManager) showLibraryView() {
 	rescan()
 }
 
-func plural(n int, noun string) string {
-	if n == 1 {
-		return noun
-	}
-	return noun + "s"
-}
-
-func pluralVersions(n int, client string) string {
-	noun := "version"
-	if client == "" {
-		noun = "folder"
-	}
-	return plural(n, noun)
-}
-
 // libraryRow builds one row: a status colour bar, the version title with a status
 // chip, the size and date, and labelled actions.
 func (um *UIManager) libraryRow(e domain.LibraryEntry, launch func(domain.LibraryEntry), busy func(bool), afterChange func()) fyne.CanvasObject {
@@ -331,13 +319,13 @@ func (um *UIManager) libraryRow(e domain.LibraryEntry, launch func(domain.Librar
 	light := isLightTheme()
 	switch {
 	case len(e.ReferencedBy) > 0:
-		chipText = "IN USE · " + inUseNames(e.ReferencedBy)
+		chipText = messages.Text("library.in_use", messages.Values{"Profiles": inUseNames(e.ReferencedBy)})
 		barColor = dotColor(DotGreen, light)
 		chipFill = libGreen
 	case e.Client == "":
-		chipText = "UNRECOGNISED"
+		chipText = messages.Text("library.unrecognised_badge")
 	default:
-		chipText = "UNUSED"
+		chipText = messages.Text("library.unused")
 		barColor = dotColor(DotOrange, light)
 		chipFill = libAmber
 	}
@@ -351,20 +339,20 @@ func (um *UIManager) libraryRow(e domain.LibraryEntry, launch func(domain.Librar
 	}
 	titleObjects = append(titleObjects, chip)
 
-	meta := widget.NewLabel(fmt.Sprintf("%s · %s", humanSize(e.SizeBytes), e.ModTime.Format("2006-01-02")))
+	meta := widget.NewLabel(messages.Text("library.entry_metadata", messages.Values{"Size": humanSize(e.SizeBytes), "Date": e.ModTime.Format("2006-01-02")}))
 
-	launchBtn := um.newLibraryButton("Launch", func() { launch(e) })
+	launchBtn := um.newLibraryButton(messages.Text("action.launch"), func() { launch(e) })
 	launchBtn.Icon = theme.MediaPlayIcon()
 	launchBtn.Importance = widget.LowImportance
-	revealBtn := um.newLibraryButton("Open", func() {
+	revealBtn := um.newLibraryButton(messages.Text("library.open"), func() {
 		if err := platform.RevealInFileManager(e.Path); err != nil {
-			um.Logger.Append(fmt.Sprintf("Reveal failed for %s: %v", e.Path, err))
-			um.showErrorf("could not open the folder: %w", err)
+			um.Logger.Append(messages.Text("logs.reveal_failed", messages.Values{"Path": e.Path, "Cause": err}))
+			um.showErrorDialog(messages.Wrap("library.open_folder_failed", err, nil))
 		}
 	})
 	revealBtn.Icon = theme.FolderOpenIcon()
 	revealBtn.Importance = widget.LowImportance
-	deleteBtn := um.newLibraryButton("Delete", func() {
+	deleteBtn := um.newLibraryButton(messages.Text("action.delete"), func() {
 		um.confirmDeleteOne(e, busy, afterChange)
 	})
 	deleteBtn.Icon = theme.DeleteIcon()
@@ -385,11 +373,13 @@ func (um *UIManager) libraryRow(e domain.LibraryEntry, launch func(domain.Librar
 // RemoveAll can be slow on a large or network-hosted folder, so the delete runs off
 // the UI thread between busy(true) and busy(false).
 func (um *UIManager) confirmDeleteOne(e domain.LibraryEntry, busy func(bool), afterChange func()) {
-	msg := fmt.Sprintf("Delete this folder?\n\n%s\n(%s)", e.Path, humanSize(e.SizeBytes))
+	values := messages.Values{"Path": e.Path, "Size": humanSize(e.SizeBytes)}
+	msg := messages.Text("library.delete_prompt", values)
 	if len(e.ReferencedBy) > 0 {
-		msg += "\n\nWarning: these profiles still use it: " + strings.Join(e.ReferencedBy, ", ")
+		values["Profiles"] = strings.Join(e.ReferencedBy, messages.Text("list.separator"))
+		msg = messages.Text("library.delete_prompt_in_use", values)
 	}
-	confirmDlg := um.newConfirmDialog("Delete installed version", "Delete", "Cancel", msg, func(ok bool) {
+	confirmDlg := um.newConfirmDialog(messages.Text("library.delete_installed_version"), messages.Text("action.delete"), messages.Text("action.cancel"), msg, func(ok bool) {
 		if !ok {
 			return
 		}
@@ -400,9 +390,9 @@ func (um *UIManager) confirmDeleteOne(e domain.LibraryEntry, busy func(bool), af
 			fyne.Do(func() {
 				busy(false)
 				if err != nil {
-					um.showErrorf("could not delete the installed version: %w", err)
+					um.showErrorDialog(messages.Wrap("library.delete_failed", err, nil))
 				} else {
-					um.Logger.Append("Deleted installed version: " + e.Path)
+					um.Logger.Append(messages.Text("logs.installed_version_deleted", messages.Values{"Path": e.Path}))
 				}
 				um.diskLookups.invalidate() // a removed folder must not still read as installed
 				// Rescan even on failure; busy(false) alone does not restore the summary or cleanupBtn.
@@ -419,7 +409,7 @@ func (um *UIManager) confirmDeleteOne(e domain.LibraryEntry, busy func(bool), af
 // while the shared launch guard is set and no profile index exists to adopt.
 func (um *UIManager) launchInstalledEntry(e domain.LibraryEntry, busy func(bool)) {
 	if um.launchInProgress {
-		um.showToast("A launch is already running")
+		um.showToast(messages.Text("launch.already_running"))
 		return
 	}
 	um.launchInProgress = true
@@ -439,9 +429,9 @@ func (um *UIManager) launchInstalledEntry(e domain.LibraryEntry, busy func(bool)
 			um.launchInProgress = false
 			busy(false)
 			if result == apppkg.LaunchStarted {
-				um.showToast("Launched " + title)
+				um.showToast(messages.Text("launch.launched_profile", messages.Values{"Name": title}))
 			} else {
-				um.showErrorf("could not start OpenTTD from %s; see the logs for details", e.Path)
+				um.showError(messages.Text("library.start_failed", messages.Values{"Path": e.Path}))
 			}
 		})
 	})
@@ -455,15 +445,15 @@ func (um *UIManager) confirmCleanup(orphans []domain.LibraryEntry, busy func(boo
 	var total int64
 	for i, e := range orphans {
 		if i < maxListed {
-			list += fmt.Sprintf("\n• %s (%s)", e.Path, humanSize(e.SizeBytes))
+			list += messages.Text("library.cleanup_item", messages.Values{"Path": e.Path, "Size": humanSize(e.SizeBytes)})
 		}
 		total += e.SizeBytes
 	}
 	if len(orphans) > maxListed {
-		list += fmt.Sprintf("\n…and %d more", len(orphans)-maxListed)
+		list += messages.Plural("library.cleanup_more", len(orphans)-maxListed, messages.Values{"Count": len(orphans) - maxListed})
 	}
-	msg := fmt.Sprintf("Remove %d unused %s, freeing %s?%s", len(orphans), plural(len(orphans), "version"), humanSize(total), list)
-	confirmDlg := um.newConfirmDialog("Clean up unused versions", "Clean up", "Cancel", msg, func(ok bool) {
+	msg := messages.Plural("library.cleanup_prompt", len(orphans), messages.Values{"Count": len(orphans), "Size": humanSize(total), "Folders": list})
+	confirmDlg := um.newConfirmDialog(messages.Text("library.clean_up_unused_versions"), messages.Text("library.clean_up"), messages.Text("action.cancel"), msg, func(ok bool) {
 		if !ok {
 			return
 		}
@@ -474,15 +464,15 @@ func (um *UIManager) confirmCleanup(orphans []domain.LibraryEntry, busy func(boo
 			for _, e := range orphans {
 				if err := platform.DeleteInstalledVersion(cfg, e.Path); err != nil {
 					failed++
-					um.Logger.Append(fmt.Sprintf("Cleanup failed for %s: %v", e.Path, err))
+					um.Logger.Append(messages.Text("logs.cleanup_failed", messages.Values{"Path": e.Path, "Cause": err}))
 				} else {
-					um.Logger.Append("Cleanup removed: " + e.Path)
+					um.Logger.Append(messages.Text("logs.cleanup_removed", messages.Values{"Path": e.Path}))
 				}
 			}
 			fyne.Do(func() {
 				busy(false)
 				if failed > 0 {
-					um.showErrorf("could not remove %d %s; see the logs for details", failed, plural(failed, "folder"))
+					um.showError(messages.Plural("library.cleanup_failed", failed, messages.Values{"Count": failed}))
 				}
 				um.diskLookups.invalidate() // removed folders must not still read as installed
 				afterChange()

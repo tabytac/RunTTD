@@ -2,7 +2,6 @@ package fyne
 
 import (
 	"context"
-	"fmt"
 	"image/color"
 	"os"
 	"strings"
@@ -15,6 +14,7 @@ import (
 
 	apppkg "runttd/internal/app"
 	"runttd/internal/domain"
+	"runttd/internal/messages"
 	"runttd/internal/platform"
 )
 
@@ -379,7 +379,7 @@ func (um *UIManager) startUpstreamFetch(client, track string) {
 		if tag == "" {
 			// Not LogVerbose; it reads um.Config.Verbose, which settings can write while this runs.
 			if verbose {
-				um.Logger.Append(fmt.Sprintf("Upstream version check failed for %s on the %s track, so its status is unknown. RunTTD may be offline", client, track))
+				um.Logger.Append(messages.Text("logs.upstream_check_failed", messages.Values{"Client": client, "Track": track}))
 			}
 			um.upstream.store(key, "", failedUpstream)
 		} else {

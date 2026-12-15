@@ -1,7 +1,6 @@
 package fyne
 
 import (
-	"fmt"
 	"path/filepath"
 	"strings"
 
@@ -9,6 +8,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"runttd/internal/domain"
+	"runttd/internal/messages"
 )
 
 func centeredLabel(text string) *widget.Label {
@@ -77,49 +77,43 @@ func restoredProfileName(profiles []domain.Profile, base string) string {
 	if indexOfProfileByName(profiles, base) < 0 {
 		return base
 	}
-	candidate := base + " (restored)"
+	candidate := messages.English("profile.restored_name", messages.Values{"Name": base})
 	for n := 2; indexOfProfileByName(profiles, candidate) >= 0; n++ {
-		candidate = fmt.Sprintf("%s (restored %d)", base, n)
+		candidate = messages.English("profile.restored_numbered_name", messages.Values{"Name": base, "Number": n})
 	}
 	return candidate
 }
 
 // uniqueProfileName returns "base Copy", or "base Copy (n)" with the lowest free n, compared case-insensitively.
 func uniqueProfileName(profiles []domain.Profile, base string) string {
-	candidate := base + " Copy"
+	candidate := messages.English("profile.copy_name", messages.Values{"Name": base})
 	for n := 2; indexOfProfileByName(profiles, candidate) >= 0; n++ {
-		candidate = fmt.Sprintf("%s Copy (%d)", base, n)
+		candidate = messages.English("profile.copy_numbered_name", messages.Values{"Name": base, "Number": n})
 	}
 	return candidate
 }
 
-func intentParts(p domain.Profile) (verb, target string) {
+func profileIntent(p domain.Profile, marker string) (caption, target string) {
+	values := messages.Values{"Target": marker}
 	switch p.LaunchMode {
 	case "file":
-		return "Load the selected file", filepath.Base(p.SavePath)
+		return messages.Text("intent.file", values), filepath.Base(p.SavePath)
 	case "folder":
-		verb := "Load the most recent " + folderItemNoun(p.AutoLatestFilter)
-		if p.SaveSearchSubfolders {
-			verb += " anywhere in"
-		} else {
-			verb += " in"
+		key := "intent.folder_both"
+		switch p.AutoLatestFilter {
+		case "sav":
+			key = "intent.folder_save"
+		case "scn":
+			key = "intent.folder_scenario"
 		}
-		return verb, filepath.Base(p.SavePath)
+		if p.SaveSearchSubfolders {
+			key += "_recursive"
+		}
+		return messages.Text(key, values), filepath.Base(p.SavePath)
 	case "multiplayer":
-		return "Launch and join the server at", valueOrDefault(p.ServerIpPort, "Server")
+		return messages.Text("intent.server", values), valueOrDefault(p.ServerIpPort, messages.Text("profile.server"))
 	default:
-		return "Launch straight into the main menu", ""
-	}
-}
-
-func folderItemNoun(filter string) string {
-	switch filter {
-	case "sav":
-		return "save"
-	case "scn":
-		return "scenario"
-	default:
-		return "save or scenario"
+		return messages.Text("intent.main_menu"), ""
 	}
 }
 
@@ -127,18 +121,18 @@ func folderItemNoun(filter string) string {
 func filterDisplay(filter string) (label, value string) {
 	switch filter {
 	case "sav", "scn":
-		return "File type", fileFilterOptions.label(filter)
+		return messages.Text("profile.file_type"), fileFilterOptions.label(filter)
 	default:
-		return "File types", fileFilterOptions.label("both")
+		return messages.Text("profile.file_types"), fileFilterOptions.label("both")
 	}
 }
 
 func newGRFDesc(mode string) string {
 	switch strings.ToUpper(strings.TrimSpace(mode)) {
 	case "Q":
-		return "Skip NewGRF loading at startup"
+		return messages.Text("profile.skip_newgrf_loading_at_startup")
 	case "QQ":
-		return "Disable all NewGRF scanning and loading for the session"
+		return messages.Text("profile.disable_all_newgrf_scanning_and_loading")
 	default:
 		return ""
 	}

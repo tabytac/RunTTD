@@ -1,7 +1,7 @@
 package platform
 
 import (
-	"fmt"
+	"errors"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"runttd/internal/domain"
+	"runttd/internal/messages"
 )
 
 // DirSize sums the sizes of all regular files under root, skipping unreadable entries.
@@ -57,7 +58,7 @@ func managedRoots(cfg *domain.Config) []string {
 func DeleteInstalledVersion(cfg *domain.Config, path string) error {
 	abs, err := filepath.Abs(path)
 	if err != nil {
-		return fmt.Errorf("invalid path: %w", err)
+		return messages.Wrap("library.invalid_path", err, nil)
 	}
 	for _, root := range managedRoots(cfg) {
 		rootAbs, err := filepath.Abs(root)
@@ -73,7 +74,7 @@ func DeleteInstalledVersion(cfg *domain.Config, path string) error {
 		}
 		return os.RemoveAll(abs)
 	}
-	return fmt.Errorf("refusing to delete %q: not inside a managed download directory", abs)
+	return errors.New(messages.Text("library.unmanaged_path", messages.Values{"Path": abs}))
 }
 
 var nightlyDateRe = regexp.MustCompile(`^openttd-(?:19|20)\d{6}`)
@@ -232,6 +233,5 @@ func revealLinux(path string) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("no file manager available to open %q (tried xdg-open and %s); "+
-		"under WSL no file manager is installed", path, strings.Join(linuxFileManagers, ", "))
+	return errors.New(messages.Text("library.no_file_manager", messages.Values{"Path": path, "Managers": strings.Join(linuxFileManagers, ", ")}))
 }

@@ -1,17 +1,43 @@
 package fyne
 
-import "strings"
+import (
+	"strings"
+
+	"runttd/internal/app"
+	"runttd/internal/messages"
+)
+
+var (
+	latestLabel               = versionPresetLabel("version.latest", messages.Text("version.latest"))
+	stableLabel, testingLabel = vanillaPresetLabels(messages.Text("version.stable"), messages.Text("version.testing"))
+)
+
+func versionPresetLabel(id, label string) string {
+	label = strings.TrimSpace(label)
+	fallback := messages.English(id)
+	if app.IsLatestVersion(label) && !strings.EqualFold(label, fallback) {
+		return fallback
+	}
+	return label
+}
+
+func vanillaPresetLabels(stable, testing string) (string, string) {
+	stable = versionPresetLabel("version.stable", stable)
+	testing = versionPresetLabel("version.testing", testing)
+	if strings.EqualFold(stable, testing) {
+		return messages.English("version.stable"), messages.English("version.testing")
+	}
+	return stable, testing
+}
 
 // versionTrackHintText returns the per-client note about what "latest" resolves
 // to, or "" for nightly and custom. JGRPP "latest" is stable-only by design.
 func versionTrackHintText(clientID string) string {
 	switch clientID {
 	case "vanilla":
-		return "\"latest (Stable)\" tracks final releases only.\n" +
-			"\"latest (Testing)\" also includes betas and release candidates."
+		return messages.Text("version.vanilla_hint", messages.Values{"Stable": stableLabel, "Testing": testingLabel})
 	case "jgrpp":
-		return "\"latest\" installs the newest stable release.\n" +
-			"To play a pre-release, pick its version yourself."
+		return messages.Text("version.jgrpp_hint", messages.Values{"Latest": latestLabel})
 	default:
 		return ""
 	}
@@ -21,11 +47,9 @@ func versionTrackHintText(clientID string) string {
 func defaultVersionOptions(clientID string) []string {
 	switch clientID {
 	case "vanilla":
-		return []string{"latest (Stable)", "latest (Testing)"}
-	case "vanilla-nightly":
-		return []string{"latest"}
+		return []string{stableLabel, testingLabel}
 	default:
-		return []string{"latest"}
+		return []string{latestLabel}
 	}
 }
 
@@ -43,22 +67,22 @@ func displayVersion(clientID, stored string) string {
 		if clientID == "vanilla-nightly" {
 			switch lower {
 			case "", "latest", "latest-stable", "latest-testing", "latest (stable)", "latest (testing)":
-				return "latest"
+				return latestLabel
 			default:
 				return s
 			}
 		}
 		switch lower {
 		case "", "latest", "latest-stable", "latest (stable)":
-			return "latest (Stable)"
+			return stableLabel
 		case "latest-testing", "latest (testing)":
-			return "latest (Testing)"
+			return testingLabel
 		default:
 			return s
 		}
 	default:
-		if s == "" {
-			return "latest"
+		if lower == "" || lower == "latest" {
+			return latestLabel
 		}
 		return s
 	}
@@ -68,6 +92,16 @@ func displayVersion(clientID, stored string) string {
 func storedVersion(clientID, entered string) string {
 	s := strings.TrimSpace(entered)
 	lower := strings.ToLower(s)
+	if clientID == "vanilla" {
+		switch {
+		case strings.EqualFold(s, stableLabel):
+			return "latest-stable"
+		case strings.EqualFold(s, testingLabel):
+			return "latest-testing"
+		}
+	} else if strings.EqualFold(s, latestLabel) {
+		return ""
+	}
 	switch clientID {
 	case "vanilla", "vanilla-nightly":
 		if clientID == "vanilla-nightly" {

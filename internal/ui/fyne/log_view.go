@@ -2,7 +2,6 @@ package fyne
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
@@ -14,6 +13,7 @@ import (
 
 	apppkg "runttd/internal/app"
 	"runttd/internal/domain"
+	"runttd/internal/messages"
 	"runttd/internal/platform"
 )
 
@@ -36,7 +36,7 @@ func (um *UIManager) openingLaunchStatus(isLaunch bool) string {
 	if isLaunch && um.launchInProgress && um.launchStatus != "" {
 		return um.launchStatus
 	}
-	return "Preparing launch"
+	return messages.Text("logs.preparing_launch")
 }
 
 // launchViewProfileIdx redirects a log view request to the launch in flight. The
@@ -63,14 +63,14 @@ func (um *UIManager) showLogView(profileIdx int) {
 
 	var summaryObj fyne.CanvasObject
 	if isLaunch {
-		summary := widget.NewLabel(fmt.Sprintf("Profile: %s\nVersion: %s\nSave path: %s\nServer: %s", profile.Name, valueOrDefault(profile.Version, "latest"), valueOrDefault(profile.SavePath, "(none)"), valueOrDefault(profile.ServerIpPort, "(none)")))
+		summary := widget.NewLabel(messages.Text("logs.launch_context", messages.Values{"Profile": profile.Name, "Version": valueOrDefault(profile.Version, messages.Text("version.latest")), "Save": valueOrDefault(profile.SavePath, messages.Text("common.none")), "Server": valueOrDefault(profile.ServerIpPort, messages.Text("common.none"))}))
 		summary.Wrapping = fyne.TextWrapWord
-		summaryObj = widget.NewCard("Launching", "Current launch context", summary)
+		summaryObj = widget.NewCard(messages.Text("launch.title"), messages.Text("logs.current_launch_context"), summary)
 	}
 
 	statusLabel := widget.NewLabelWithData(statusBinding)
 	statusLabel.Wrapping = fyne.TextWrapWord
-	statusObj := widget.NewCard("Status", "Background operations", statusLabel)
+	statusObj := widget.NewCard(messages.Text("logs.status"), messages.Text("logs.background_operations"), statusLabel)
 	if !isLaunch {
 		statusObj.Hide()
 	}
@@ -116,32 +116,32 @@ func (um *UIManager) showLogView(profileIdx int) {
 		um.viewScroll = nil
 		um.setView(um.makeMainView())
 	}
-	closeBtn := newDialogButton("Back to profiles", back, um.runViewEscape)
+	closeBtn := newDialogButton(messages.Text("logs.back_to_profiles"), back, um.runViewEscape)
 
 	var copyBtn *dialogButton
-	copyBtn = newDialogButton("Copy to clipboard", func() {
+	copyBtn = newDialogButton(messages.Text("logs.copy_to_clipboard"), func() {
 		um.App.Clipboard().SetContent(strings.Join(um.Logger.GetAll(), "\n"))
 		um.showCopied(&copyBtn.Button)
 	}, um.runViewEscape)
 	copyBtn.Icon = theme.ContentCopyIcon()
 
-	clearBtn := newDialogButton("Clear logs", func() {
-		confirmDlg := um.newConfirmDialog("Clear logs?", "Clear", "Cancel",
-			"Remove all messages from this view? Any log file on disk stays as it is.",
+	clearBtn := newDialogButton(messages.Text("logs.clear_logs"), func() {
+		confirmDlg := um.newConfirmDialog(messages.Text("logs.clear_logs_badge"), messages.Text("logs.clear"), messages.Text("action.cancel"),
+			messages.Text("logs.clear_confirm"),
 			func(ok bool) {
 				if !ok {
 					return
 				}
 				um.Logger.Clear()
 				logBox.setLines(nil) // at once, rather than on the next poll
-				um.showToast("Logs cleared")
+				um.showToast(messages.Text("logs.logs_cleared"))
 			})
 		confirmDlg.SetConfirmImportance(widget.DangerImportance)
 		confirmDlg.Show()
 	}, um.runViewEscape)
 	clearBtn.Icon = theme.ContentClearIcon()
 
-	cancelBtn := newDialogButton("Cancel", func() {
+	cancelBtn := newDialogButton(messages.Text("action.cancel"), func() {
 		if um.launchCancel != nil {
 			um.launchCancel()
 		}
@@ -197,11 +197,11 @@ func (um *UIManager) showLogView(profileIdx int) {
 				return // throttle to whole-percent steps
 			}
 			lastPct = pct
-			_ = statusBinding.Set(fmt.Sprintf("Downloading… %d%%", pct))
+			_ = statusBinding.Set(messages.Text("logs.downloading_progress", messages.Values{"Percent": pct}))
 		})
 		if !started {
 			// um.launchCancel still targets the running launch, so Cancel works here though its progress does not show.
-			um.showToast("A launch is already running")
+			um.showToast(messages.Text("launch.already_running"))
 		}
 		um.launchCancelBtn = cancelBtn
 		cancelBtn.Show()
@@ -210,14 +210,13 @@ func (um *UIManager) showLogView(profileIdx int) {
 
 // launchProfile adapts the app-layer pipeline to this UIManager. Cancelling ctx,
 // which the Cancel button does, stops only the version check, download and extract.
-func (um *UIManager) launchProfile(ctx context.Context, profile domain.Profile, updateStatus func(status string), onProgress platform.ProgressFunc, onError func()) {
-	apppkg.LaunchProfile(ctx, profile, apppkg.LaunchDeps{
+func (um *UIManager) launchProfile(ctx context.Context, profile domain.Profile, updateStatus func(status string), onProgress platform.ProgressFunc) apppkg.LaunchResult {
+	return apppkg.LaunchProfile(ctx, profile, apppkg.LaunchDeps{
 		Config:           um.snapshotConfig(),
 		Logger:           um.Logger,
 		Observer:         um,
 		UpdateStatus:     updateStatus,
 		OnProgress:       onProgress,
-		OnError:          onError,
 		InvalidateCaches: func() { um.diskLookups.invalidate() },
 		Confirm:          um.confirmVeryOldVersion,
 	})
@@ -229,7 +228,7 @@ func (um *UIManager) launchProfile(ctx context.Context, profile domain.Profile, 
 func (um *UIManager) confirmVeryOldVersion(message string) bool {
 	proceed := make(chan bool, 1)
 	fyne.Do(func() {
-		confirm := um.newConfirmDialog("Very old OpenTTD version", "Continue", "Cancel", message, func(ok bool) {
+		confirm := um.newConfirmDialog(messages.Text("logs.very_old_openttd_version"), messages.Text("action.continue"), messages.Text("action.cancel"), message, func(ok bool) {
 			um.blockingConfirm, um.blockingConfirmHide = nil, nil
 			proceed <- ok
 		})

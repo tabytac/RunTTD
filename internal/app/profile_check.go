@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"runttd/internal/domain"
+	"runttd/internal/messages"
 	"runttd/internal/platform"
 )
 
@@ -17,21 +18,21 @@ func ProfileSetupIssue(p domain.Profile, docsBasePath string) string {
 		if p.SavePath != "" {
 			gamePath := platform.ResolveProfileSavePath(docsBasePath, p.SavePath)
 			if info, err := os.Stat(gamePath); err != nil {
-				return "Save path not found"
+				return messages.Text("setup.save_path_not_found")
 			} else if info.IsDir() && platform.FindLatestSaveFile(gamePath, p.AutoLatestFilter, p.SaveSearchSubfolders) == "" {
-				return "No matching saves in the save folder"
+				return messages.Text("setup.no_matching_saves_in_the_save")
 			}
 		}
 	case "multiplayer":
 		if strings.TrimSpace(p.ServerIpPort) == "" {
-			return "No server address set"
+			return messages.Text("setup.no_server_address_set")
 		}
 	}
 	if cfg := platform.ResolveProfileConfigOverride(docsBasePath, p.ConfigFilePath); cfg != "" {
 		if info, err := os.Stat(cfg); err != nil {
-			return "Config file override not found"
+			return messages.Text("setup.config_file_override_not_found")
 		} else if info.IsDir() {
-			return "Config file override is a folder, not a file"
+			return messages.Text("setup.config_file_override_is_a_folder")
 		}
 	}
 	return ""

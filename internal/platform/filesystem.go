@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"runttd/internal/domain"
+	"runttd/internal/messages"
 )
 
 // DefaultOSType returns the release asset OS tag for the running platform.
@@ -142,7 +144,7 @@ func logExtractOutput(logger *Logger, out []byte) {
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
-		logger.Append("extract: " + line)
+		logger.Append(messages.Text("logs.extract_output", messages.Values{"Line": line}))
 	}
 }
 
@@ -150,13 +152,13 @@ func logExtractOutput(logger *Logger, out []byte) {
 // if tool is not on PATH.
 func runExtractor(tool, archivePath string, cmd *exec.Cmd, logger *Logger) error {
 	if _, err := exec.LookPath(tool); err != nil {
-		return fmt.Errorf("%q not found on PATH; install it to extract %s", tool, filepath.Base(archivePath))
+		return errors.New(messages.Text("extract.missing_tool", messages.Values{"Tool": tool, "Archive": filepath.Base(archivePath)}))
 	}
 	cmd.SysProcAttr = GetNoWindowSysProcAttr()
 	out, err := cmd.CombinedOutput()
 	logExtractOutput(logger, out)
 	if err != nil {
-		return fmt.Errorf("failed to extract %s with %q: %w", filepath.Base(archivePath), tool, err)
+		return messages.Wrap("extract.tool_failed", err, messages.Values{"Archive": filepath.Base(archivePath), "Tool": tool})
 	}
 	return nil
 }
@@ -191,7 +193,7 @@ func ExtractArchive(archivePath, destDir string, logger *Logger) error {
 		out, err := cmd.CombinedOutput()
 		logExtractOutput(logger, out)
 		if err != nil {
-			return fmt.Errorf("failed to extract %s with Expand-Archive: %w", filepath.Base(archivePath), err)
+			return messages.Wrap("extract.expand_archive_failed", err, messages.Values{"Archive": filepath.Base(archivePath)})
 		}
 		return nil
 	}
@@ -203,11 +205,11 @@ func ExtractArchive(archivePath, destDir string, logger *Logger) error {
 // named after the image.
 func ExtractDMG(dmgPath, destDir string) error {
 	if _, err := exec.LookPath("hdiutil"); err != nil {
-		return fmt.Errorf("%q not found on PATH; install it to extract %s", "hdiutil", filepath.Base(dmgPath))
+		return errors.New(messages.Text("extract.missing_tool", messages.Values{"Tool": "hdiutil", "Archive": filepath.Base(dmgPath)}))
 	}
 	mountPoint, err := os.MkdirTemp("", "runttd_dmg_mount_")
 	if err != nil {
-		return fmt.Errorf("failed to create DMG mount dir: %w", err)
+		return messages.Wrap("extract.mount_dir_failed", err, nil)
 	}
 	defer func() {
 		_ = exec.Command("hdiutil", "detach", mountPoint, "-quiet").Run()
@@ -217,7 +219,7 @@ func ExtractDMG(dmgPath, destDir string) error {
 	attachCmd := exec.Command("hdiutil", "attach", "-nobrowse", "-mountpoint", mountPoint, dmgPath)
 	attachCmd.SysProcAttr = GetNoWindowSysProcAttr()
 	if err := attachCmd.Run(); err != nil {
-		return fmt.Errorf("failed to mount DMG: %w", err)
+		return messages.Wrap("extract.mount_failed", err, nil)
 	}
 
 	baseName := filepath.Base(dmgPath)
@@ -227,7 +229,7 @@ func ExtractDMG(dmgPath, destDir string) error {
 
 	entries, err := os.ReadDir(mountPoint)
 	if err != nil {
-		return fmt.Errorf("failed to read mounted DMG: %w", err)
+		return messages.Wrap("extract.read_dmg_failed", err, nil)
 	}
 	for _, entry := range entries {
 		if entry.IsDir() && strings.HasSuffix(entry.Name(), ".app") {
@@ -236,7 +238,7 @@ func ExtractDMG(dmgPath, destDir string) error {
 			cpCmd := exec.Command("cp", "-R", src, dst)
 			cpCmd.SysProcAttr = GetNoWindowSysProcAttr()
 			if err := cpCmd.Run(); err != nil {
-				return fmt.Errorf("failed to copy %s: %w", entry.Name(), err)
+				return messages.Wrap("extract.copy_failed", err, messages.Values{"Entry": entry.Name()})
 			}
 		}
 	}

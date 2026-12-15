@@ -3,10 +3,10 @@ package app
 import (
 	"context"
 	"errors"
-	"fmt"
 	"sync"
 
 	"runttd/internal/domain"
+	"runttd/internal/messages"
 	"runttd/internal/platform"
 )
 
@@ -15,7 +15,7 @@ var (
 	clientRegistry = map[string]Client{}
 
 	// ErrUnknownClient is returned when a client ID has not been registered.
-	ErrUnknownClient = errors.New("unknown client ID")
+	ErrUnknownClient = errors.New(messages.Text("client.unknown_id"))
 )
 
 // RegisterClient adds c to the registry under c.ID(). It is safe for concurrent use.
@@ -61,7 +61,7 @@ func IsKnownClient(clientID string) bool {
 type jgrppClient struct{}
 
 func (j *jgrppClient) ID() string          { return "jgrpp" }
-func (j *jgrppClient) DisplayName() string { return "JGRPP" }
+func (j *jgrppClient) DisplayName() string { return messages.Text("client.jgrpp_short") }
 func (j *jgrppClient) FetchVersions(ctx context.Context, cfg *domain.Config) ([]string, error) {
 	return platform.FetchAvailableVersions(ctx, cfg)
 }
@@ -75,7 +75,7 @@ func (j *jgrppClient) FindInstalled(ctx context.Context, version string, cfg *do
 type customClient struct{}
 
 func (c *customClient) ID() string          { return "custom" }
-func (c *customClient) DisplayName() string { return "Custom executable" }
+func (c *customClient) DisplayName() string { return messages.Text("client.custom") }
 func (c *customClient) FetchVersions(ctx context.Context, cfg *domain.Config) ([]string, error) {
 	return nil, nil
 }
@@ -94,9 +94,9 @@ func (v *vanillaClient) ID() string {
 }
 func (v *vanillaClient) DisplayName() string {
 	if v.isNightly {
-		return "Vanilla OpenTTD (nightly)"
+		return messages.Text("client.vanilla_nightly")
 	}
-	return "Vanilla OpenTTD (releases)"
+	return messages.Text("client.vanilla")
 }
 func (v *vanillaClient) FetchVersions(ctx context.Context, cfg *domain.Config) ([]string, error) {
 	return platform.FetchAvailableVersionsForClient(ctx, v.ID(), cfg)
@@ -112,7 +112,7 @@ func withClient[T any](clientID string, fn func(Client) (T, error)) (T, error) {
 		return fn(c)
 	}
 	var zero T
-	return zero, fmt.Errorf("%w: %s", ErrUnknownClient, clientID)
+	return zero, messages.Wrap("client.unknown", ErrUnknownClient, messages.Values{"ID": clientID})
 }
 
 func ClientFetchVersions(ctx context.Context, clientID string, cfg *domain.Config) ([]string, error) {

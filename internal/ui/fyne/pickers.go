@@ -2,7 +2,6 @@ package fyne
 
 import (
 	"errors"
-	"fmt"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -10,6 +9,8 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/widget"
 	"github.com/ncruces/zenity"
+
+	"runttd/internal/messages"
 )
 
 // browseSavePath runs off the UI thread. The caller reads docsBase on the UI
@@ -33,7 +34,7 @@ func (um *UIManager) browseSavePath(docsBase, startPath, title string, directory
 		selected, err = zenity.SelectFile(
 			zenity.Title(title),
 			zenity.FileFilters{
-				{Name: "OpenTTD saves and scenarios", Patterns: []string{"*.sav", "*.scn"}},
+				{Name: messages.Text("pickers.openttd_saves_and_scenarios"), Patterns: []string{"*.sav", "*.scn"}},
 			},
 			zenity.Filename(startPath),
 		)
@@ -66,9 +67,9 @@ func (um *UIManager) browseConfigPath(docsBase, startPath string) (string, error
 	defer runtime.UnlockOSThread()
 
 	selected, err := zenity.SelectFile(
-		zenity.Title("Select an OpenTTD config file"),
+		zenity.Title(messages.Text("pickers.select_an_openttd_config_file")),
 		zenity.FileFilters{
-			{Name: "OpenTTD config", Patterns: []string{"*.cfg"}},
+			{Name: messages.Text("pickers.openttd_config"), Patterns: []string{"*.cfg"}},
 		},
 		zenity.Filename(startPath),
 	)
@@ -100,25 +101,25 @@ func (um *UIManager) browseDirectory(entry *widget.Entry, title, logLabel string
 		}
 		defer func() {
 			if r := recover(); r != nil {
-				um.Logger.Append(fmt.Sprintf("CRITICAL: Zenity panicked: %v", r))
+				um.Logger.Append(messages.Text("logs.zenity_panic", messages.Values{"Cause": r}))
 				fyne.Do(func() {
-					um.showErrorf("could not open the folder picker: %v", r)
+					um.showError(messages.Text("pickers.folder_panic", messages.Values{"Cause": r}))
 				})
 			}
 		}()
-		um.Logger.Append(fmt.Sprintf("Opening %s picker…", logLabel))
+		um.Logger.Append(messages.Text("logs.picker_open", messages.Values{"Picker": logLabel}))
 		directory, err := zenity.SelectFile(
 			zenity.Directory(),
 			zenity.Title(title),
 			zenity.Filename(startText),
 		)
-		um.Logger.Append(fmt.Sprintf("The %s picker closed. Error: %v", logLabel, err))
+		um.Logger.Append(messages.Text("logs.picker_close", messages.Values{"Picker": logLabel, "Cause": err}))
 		if errors.Is(err, zenity.ErrCanceled) {
 			return // a cancel is not an error; stay silent
 		}
 		if err != nil {
 			fyne.Do(func() {
-				um.showErrorf("could not open the folder picker: %w", err)
+				um.showErrorDialog(messages.Wrap("pickers.folder_failed", err, nil))
 			})
 			return
 		}

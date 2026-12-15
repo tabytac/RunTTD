@@ -8,19 +8,20 @@ import (
 
 	apppkg "runttd/internal/app"
 	"runttd/internal/domain"
+	"runttd/internal/messages"
 )
 
 // buildLabel names a client the way a player would say it next to a version.
 func buildLabel(client string) string {
 	switch client {
 	case "jgrpp":
-		return "JGRPP"
+		return messages.Text("client.jgrpp_short")
 	case "vanilla":
-		return "OpenTTD"
+		return messages.Text("client.openttd_short")
 	case "vanilla-nightly":
-		return "Nightly"
+		return messages.Text("client.nightly_short")
 	default:
-		return "custom build"
+		return messages.Text("status.custom_build")
 	}
 }
 
@@ -55,7 +56,7 @@ func targetVersion(p domain.Profile, st profileStatus) string {
 // runLabel is Run's button text; it names the action and the build and version it will run.
 func runLabel(p domain.Profile, st profileStatus) string {
 	if st.client == "custom" {
-		return "Run · custom build"
+		return messages.Text("status.run_custom_build")
 	}
 	build := buildLabel(st.client)
 	version := targetVersion(p, st)
@@ -64,11 +65,11 @@ func runLabel(p domain.Profile, st profileStatus) string {
 	}
 	switch st.state {
 	case DotOrange:
-		return "Update & run · " + build + " " + version
+		return messages.Text("status.run_update", messages.Values{"Build": build, "Version": version})
 	case DotRed:
-		return "Download & run · " + build + " " + version
+		return messages.Text("status.run_download", messages.Values{"Build": build, "Version": version})
 	default:
-		return "Run · " + build + " " + version
+		return messages.Text("status.run_installed", messages.Values{"Build": build, "Version": version})
 	}
 }
 
@@ -77,49 +78,52 @@ func runLabel(p domain.Profile, st profileStatus) string {
 func rowCaption(p domain.Profile, st profileStatus, defaultClient string) string {
 	if st.client == "custom" {
 		if st.state == DotRed {
-			return "Custom client · folder not found"
+			return messages.Text("status.custom_client_folder_not_found")
 		}
-		return "Custom client"
+		return messages.Text("status.custom_client")
 	}
-	parts := []string{shortClientLabel(p.Client, defaultClient), displayVersion(st.client, p.Version)}
-	latest := apppkg.IsLatestVersion(p.Version)
+	values := messages.Values{
+		"Client":    shortClientLabel(p.Client, defaultClient),
+		"Version":   displayVersion(st.client, p.Version),
+		"Installed": st.installed,
+	}
 	switch st.state {
 	case DotGreen:
-		if latest && st.installed != "" {
-			parts = append(parts, st.installed)
+		if apppkg.IsLatestVersion(p.Version) && st.installed != "" {
+			return messages.Text("status.row_latest", values)
 		}
 	case DotOrange:
-		parts = append(parts, st.installed, "update available")
+		return messages.Text("status.row_update", values)
 	case DotRed:
-		parts = append(parts, "not installed")
+		return messages.Text("status.row_missing", values)
 	}
-	return strings.Join(parts, " · ")
+	return messages.Text("status.row", values)
 }
 
 // statusSentence is the detail pane's plain-language status line.
 func statusSentence(p domain.Profile, st profileStatus) string {
 	if !apppkg.IsKnownClient(st.client) {
-		return "Unknown client: pick one in Edit"
+		return messages.Text("status.unknown_client_pick_one_in_edit")
 	}
 	build := buildLabel(st.client)
 	switch st.state {
 	case DotGreen:
 		if st.client == "custom" {
-			return "Ready: the custom executable folder exists"
+			return messages.Text("status.ready_the_custom_executable_folder_exists")
 		}
-		return "Ready: " + build + " " + st.installed + " is installed"
+		return messages.Text("status.ready", messages.Values{"Build": build, "Installed": st.installed})
 	case DotOrange:
-		return "Update available: " + build + " " + displayTag(st.client, st.upstream) + " is out, " + st.installed + " is installed"
+		return messages.Text("status.update", messages.Values{"Build": build, "Available": displayTag(st.client, st.upstream), "Installed": st.installed})
 	case DotRed:
 		if st.client == "custom" {
-			return "The custom executable folder was not found"
+			return messages.Text("status.the_custom_executable_folder_was_not")
 		}
 		if v := targetVersion(p, st); v != "" {
-			return "Not installed: Run will download " + build + " " + v
+			return messages.Text("status.download_version", messages.Values{"Build": build, "Version": v})
 		}
-		return "Not installed: Run will download the newest " + build
+		return messages.Text("status.download_latest", messages.Values{"Build": build})
 	default:
-		return "Checking what is installed…"
+		return messages.Text("status.checking_what_is_installed")
 	}
 }
 

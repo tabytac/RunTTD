@@ -2,11 +2,8 @@ package fyne
 
 import (
 	"errors"
-	"fmt"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
@@ -15,6 +12,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"runttd/internal/domain"
+	"runttd/internal/messages"
 )
 
 // copiedTickTime is how long a Copy button shows a tick after copying.
@@ -29,19 +27,11 @@ func (um *UIManager) showCopied(b *widget.Button) {
 
 func (um *UIManager) showError(msg string) { um.showErrorDialog(errors.New(msg)) }
 
-// showErrorf shows an error dialog from a format string; %w keeps a wrapped cause.
-func (um *UIManager) showErrorf(format string, a ...any) {
-	um.showErrorDialog(fmt.Errorf(format, a...))
-}
-
-// showErrorDialog shows err with its first letter capitalised, as Fyne's error
-// dialog does.
 func (um *UIManager) showErrorDialog(err error) {
-	text := err.Error()
-	if r, size := utf8.DecodeRuneInString(text); r != utf8.RuneError {
-		text = string(unicode.ToUpper(r)) + text[size:]
+	if errors.Unwrap(err) != nil {
+		um.Logger.Append(err.Error())
 	}
-	um.showMessage("Error", theme.ErrorIcon(), text)
+	um.showMessage(messages.Text("dialog.error"), theme.ErrorIcon(), err.Error())
 }
 
 func (um *UIManager) showInfo(title, text string) {
@@ -57,7 +47,7 @@ func (um *UIManager) showMessage(title string, icon fyne.Resource, text string) 
 	var d *dialog.CustomDialog
 	var overlay fyne.CanvasObject
 	dismiss := func() { d.Hide() }
-	okBtn := newDialogButton("OK", dismiss, dismiss)
+	okBtn := newDialogButton(messages.Text("action.ok"), dismiss, dismiss)
 	content := container.NewBorder(nil, nil, container.NewVBox(widget.NewIcon(icon)), nil, label)
 	d = dialog.NewCustomWithoutButtons(title, content, um.Window)
 	d.SetButtons([]fyne.CanvasObject{okBtn})
@@ -174,7 +164,7 @@ func containsObject(root, target fyne.CanvasObject) bool {
 // caller with nothing to revert may ignore it, as the dialog told the user.
 func (um *UIManager) saveConfigOrWarn() bool {
 	if err := domain.SaveConfig(um.ConfigPath, um.Config); err != nil {
-		um.showErrorf("could not save your changes to %s: %w", um.ConfigPath, err)
+		um.showErrorDialog(messages.Wrap("settings.save_failed", err, messages.Values{"Path": um.ConfigPath}))
 		return false
 	}
 	return true

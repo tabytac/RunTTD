@@ -1,6 +1,9 @@
 package fyne
 
-import "runttd/internal/app"
+import (
+	"runttd/internal/app"
+	"runttd/internal/messages"
+)
 
 // option pairs a stored config code with the label the UI shows for it.
 type option struct{ code, label string }
@@ -38,20 +41,20 @@ func (t optionTable) code(label string) (code string, ok bool) {
 
 var (
 	launchModeOptions = optionTable{
-		{"", "Main menu"},
-		{"file", "Load file"},
-		{"folder", "Latest in folder"},
-		{"multiplayer", "Multiplayer"},
+		{"", messages.Text("options.main_menu")},
+		{"file", messages.Text("options.load_file")},
+		{"folder", messages.Text("options.latest_in_folder")},
+		{"multiplayer", messages.Text("options.multiplayer")},
 	}
 	fileFilterOptions = optionTable{
-		{"both", "Saves & scenarios"},
-		{"sav", "Saves only"},
-		{"scn", "Scenarios only"},
+		{"both", messages.Text("options.saves_scenarios")},
+		{"sav", messages.Text("options.saves_only")},
+		{"scn", messages.Text("options.scenarios_only")},
 	}
 	newgrfOptions = optionTable{
-		{"", "Default"},
-		{"Q", "Skip startup"},
-		{"QQ", "Disable all"},
+		{"", messages.Text("options.default")},
+		{"Q", messages.Text("options.skip_startup")},
+		{"QQ", messages.Text("options.disable_all")},
 	}
 )
 

@@ -16,6 +16,7 @@ import (
 
 	"runttd/internal/app"
 	"runttd/internal/domain"
+	"runttd/internal/messages"
 	"runttd/internal/platform"
 	fyneuipkg "runttd/internal/ui/fyne"
 )
@@ -36,51 +37,7 @@ const (
 	exitNotStarted   = 6 // the install is present but OpenTTD did not start
 )
 
-const usageText = `RunTTD, a portable launcher for OpenTTD and JGR's Patchpack.
-
-Usage:
-  RunTTD [flags]
-
-Flags:
-  -p, --profile <name>  Launch this profile. The name must match a profile
-                        exactly, or uniquely ignoring case.
-  --headless, --no-gui  Launch the profile given by --profile without opening
-                        the window, then exit.
-  --wait                With --headless, stay running until the game exits and
-                        return its exit code.
-  --version             Print the RunTTD version and exit.
-  --help                Print this message and exit.
-
---profile on its own still opens the window and launches on startup, and takes
-precedence over a configured startup profile. Without --wait a headless run
-exits as soon as the game has started, matching the way RunTTD detaches it.
-
-Exit codes:
-  0  launched
-  1  invalid flags, a startup failure, or a game that ended without a code
-  2  no such profile, an ambiguous name, or setup not finished
-  3  profile setup problem
-  4  download or version problem
-  5  launch declined
-  6  OpenTTD did not start
-
-Under --wait the game's own exit code is returned once it has started, so it can
-reuse any of those values. Every run that fails to start says why on stderr; the
-only started run that also writes to stderr is the game-ended-without-a-code
-case above, which is why that one shares code 1.
-
-RunTTD is a windowed program, so an interactive prompt does not wait for it and
-bare output can mix with the prompt. Pipe for clean text, for example
-"RunTTD --help | more", and read an exit code through something that waits:
-
-  cmd         start /wait RunTTD.exe --headless --wait -p "My Profile"
-  PowerShell  (Start-Process .\RunTTD.exe -Wait -PassThru -ArgumentList
-                '--headless --wait -p "My Profile"').ExitCode
-
-Give PowerShell the arguments as one string, not a list. PowerShell rejoins a
-list without quoting, so a profile name with a space in it arrives as two
-arguments and RunTTD rejects the second.
-`
+var usageText = messages.Text("cli.help")
 
 type cliOptions struct {
 	profile     string
@@ -97,25 +54,25 @@ func parseArgs(args []string) (cliOptions, error) {
 	fs := flag.NewFlagSet("RunTTD", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	fs.Usage = func() {}
-	fs.StringVar(&opts.profile, "profile", "", "launch the named profile")
-	fs.StringVar(&opts.profile, "p", "", "shorthand for -profile")
-	fs.BoolVar(&opts.headless, "headless", false, "launch without opening the window")
-	fs.BoolVar(&opts.headless, "no-gui", false, "alias for -headless")
-	fs.BoolVar(&opts.wait, "wait", false, "wait for the game to exit")
-	fs.BoolVar(&opts.showVersion, "version", false, "print the RunTTD version")
+	fs.StringVar(&opts.profile, "profile", "", messages.Text("cli.flag_profile"))
+	fs.StringVar(&opts.profile, "p", "", messages.Text("cli.flag_profile_short"))
+	fs.BoolVar(&opts.headless, "headless", false, messages.Text("cli.flag_headless"))
+	fs.BoolVar(&opts.headless, "no-gui", false, messages.Text("cli.flag_no_gui"))
+	fs.BoolVar(&opts.wait, "wait", false, messages.Text("cli.flag_wait"))
+	fs.BoolVar(&opts.showVersion, "version", false, messages.Text("cli.flag_version"))
 
 	if err := fs.Parse(args); err != nil {
 		return opts, err
 	}
 	if rest := fs.Args(); len(rest) > 0 {
-		return opts, fmt.Errorf("unexpected argument %q", rest[0])
+		return opts, errors.New(messages.Text("cli.unexpected_argument", messages.Values{"Argument": rest[0]}))
 	}
 	opts.profile = strings.TrimSpace(opts.profile)
 	if opts.headless && opts.profile == "" {
-		return opts, errors.New("--headless needs --profile <name>: there is nothing to launch without one")
+		return opts, errors.New(messages.Text("cli.profile_required"))
 	}
 	if opts.wait && !opts.headless {
-		return opts, errors.New("--wait only applies with --headless: a windowed run stays open anyway")
+		return opts, errors.New(messages.Text("cli.wait_requires_headless"))
 	}
 	return opts, nil
 }
@@ -141,9 +98,9 @@ func resolveProfileIndex(profiles []domain.Profile, name string) (int, error) {
 	case 1:
 		return matches[0], nil
 	case 0:
-		return -1, fmt.Errorf("no profile named %q. Available: %s", name, namesOf(profiles, nil))
+		return -1, errors.New(messages.Text("cli.no_named_profile", messages.Values{"Name": name, "Profiles": namesOf(profiles, nil)}))
 	default:
-		return -1, fmt.Errorf("%q matches more than one profile: %s", name, namesOf(profiles, matches))
+		return -1, errors.New(messages.Text("cli.ambiguous_profile", messages.Values{"Name": name, "Profiles": namesOf(profiles, matches)}))
 	}
 }
 
@@ -160,9 +117,9 @@ func namesOf(profiles []domain.Profile, idx []int) string {
 		}
 	}
 	if len(names) == 0 {
-		return "(none)"
+		return messages.Text("common.none")
 	}
-	return strings.Join(names, ", ")
+	return strings.Join(names, messages.Text("list.separator"))
 }
 
 // headlessFailure maps a launch result to the exit code and the one-line reason
@@ -170,18 +127,18 @@ func namesOf(profiles []domain.Profile, idx []int) string {
 func headlessFailure(result app.LaunchResult) (int, string) {
 	switch result {
 	case app.LaunchProfileError:
-		return exitProfileSetup, "the profile's custom executable folder is not set or does not exist"
+		return exitProfileSetup, messages.Text("cli.profile_setup")
 	case app.LaunchVersionError:
-		return exitVersion, "the requested version could not be resolved, downloaded, or located"
+		return exitVersion, messages.Text("cli.version_setup")
 	case app.LaunchCancelled:
-		return exitDeclined, "this version needs manual setup, so it was not downloaded; launch it once from the window to confirm"
+		return exitDeclined, messages.Text("cli.setup_declined")
 	case app.LaunchStartError:
-		return exitNotStarted, "OpenTTD did not start"
+		return exitNotStarted, messages.Text("cli.open_failed")
 	case app.LaunchStarted:
 		return exitOK, ""
 	default:
 		// LaunchStarted has its own case so an unknown LaunchResult lands here as a failure.
-		return exitUsage, "the launch ended in an unrecognised state"
+		return exitUsage, messages.Text("cli.unknown_launch_state")
 	}
 }
 
@@ -234,7 +191,7 @@ func runHeadless(cfg *domain.Config, logPath string, profile domain.Profile, wai
 		OnProcessStarted: func(w func() int) { waitForGame = w },
 	})
 	if code, reason := headlessFailure(result); reason != "" {
-		fmt.Fprintf(os.Stderr, "RunTTD: %s\n", reason)
+		fmt.Fprintln(os.Stderr, messages.Text("cli.message", messages.Values{"Message": reason}))
 		return code
 	}
 	if !wait {
@@ -243,7 +200,7 @@ func runHeadless(cfg *domain.Config, logPath string, profile domain.Profile, wai
 	if code := waitForGame(); code >= 0 {
 		return code
 	}
-	fmt.Fprintln(os.Stderr, "RunTTD: OpenTTD ended without an exit code")
+	fmt.Fprintln(os.Stderr, messages.Text("cli.no_game_exit_code"))
 	return exitUsage
 }
 
@@ -296,19 +253,19 @@ var interactive = true
 func fatalStartup(msg string) {
 	fmt.Fprintln(os.Stderr, msg)
 	if interactive {
-		_ = zenity.Error(msg, zenity.Title("RunTTD failed to start"))
+		_ = zenity.Error(msg, zenity.Title(messages.Text("startup.failed_title")))
 	}
 	os.Exit(exitUsage)
 }
 
 // fatalProfile reports a --profile that named nothing usable and exits.
 func fatalProfile(msg string, logToFile bool, logPath string) {
-	fmt.Fprintln(os.Stderr, "RunTTD: "+msg)
+	fmt.Fprintln(os.Stderr, messages.Text("cli.message", messages.Values{"Message": msg}))
 	if logToFile {
 		platform.AppendToLogFileRaw(logPath, msg)
 	}
 	if interactive {
-		_ = zenity.Error(msg, zenity.Title("RunTTD could not launch that profile"))
+		_ = zenity.Error(msg, zenity.Title(messages.Text("startup.profile_failed_title")))
 	}
 	os.Exit(exitNoProfile)
 }
@@ -317,6 +274,9 @@ func main() {
 	// Arguments mean console use; a plain double-click stays detached.
 	if len(os.Args) > 1 {
 		attachParentConsole()
+		for _, err := range messages.CatalogErrors() {
+			fmt.Fprintln(os.Stderr, err)
+		}
 	}
 
 	opts, err := parseArgs(os.Args[1:])
@@ -325,12 +285,12 @@ func main() {
 			fmt.Print(usageText)
 			os.Exit(exitOK)
 		}
-		fmt.Fprintf(os.Stderr, "RunTTD: %v\n\n%s", err, usageText)
+		fmt.Fprint(os.Stderr, messages.Text("cli.invalid_usage", messages.Values{"Error": err, "Help": usageText}))
 		os.Exit(exitUsage)
 	}
 	interactive = !opts.headless
 	if opts.showVersion {
-		fmt.Println("RunTTD " + Version)
+		fmt.Println(messages.English("cli.version", messages.Values{"Version": Version}))
 		os.Exit(exitOK)
 	}
 	// A headless run keeps stdout and stderr, since a console or shell redirect is
@@ -357,13 +317,12 @@ func main() {
 		if errors.As(err, &parseErr) {
 			broken := brokenConfigPath(configPath)
 			if recErr := recoverCorruptConfig(configPath); recErr != nil {
-				fatalStartup(fmt.Sprintf("Configuration at %s was unreadable and could not be backed up: %v", configPath, recErr))
+				fatalStartup(messages.Text("startup.config_backup_failed", messages.Values{"Path": configPath, "Cause": recErr}))
 			}
-			fmt.Fprintf(os.Stderr, "Configuration at %s was unreadable; backed up to %s and reset to defaults.\n", configPath, broken)
-			detail := fmt.Sprintf("Your RunTTD configuration file could not be read, so it has been reset to defaults and setup will run again.\n\n"+
-				"The unreadable file was saved as:\n%s\n\nYou can copy your old settings out of it by hand if you want them back.", broken)
+			fmt.Fprintln(os.Stderr, messages.Text("startup.config_reset_console", messages.Values{"Path": configPath, "Backup": broken}))
+			detail := messages.Text("startup.config_reset_detail", messages.Values{"Backup": broken})
 			if interactive {
-				_ = zenity.Warning(detail, zenity.Title("RunTTD configuration reset"))
+				_ = zenity.Warning(detail, zenity.Title(messages.Text("startup.config_reset_title")))
 			}
 		}
 
@@ -372,7 +331,7 @@ func main() {
 		config = buildDefaultConfig()
 		bootstrapFileLog = config.LogToFile
 	default:
-		fatalStartup(fmt.Sprintf("Startup failed while loading the configuration: %v", err))
+		fatalStartup(messages.Text("startup.config_load_failed", messages.Values{"Cause": err}))
 	}
 
 	if bootstrapFileLog {
@@ -380,25 +339,30 @@ func main() {
 		if interactive {
 			_ = os.WriteFile(logPath, []byte{}, 0644)
 		}
-		platform.AppendToLogFileRaw(logPath, fmt.Sprintf("Launcher process starting (config: %s)", configPath))
-		platform.AppendToLogFileRaw(logPath, "Config loaded successfully")
+		platform.AppendToLogFileRaw(logPath, messages.Text("logs.launcher_start", messages.Values{"Config": configPath}))
+		platform.AppendToLogFileRaw(logPath, messages.Text("logs.config_loaded"))
+		if opts.headless {
+			for _, err := range messages.CatalogErrors() {
+				platform.AppendToLogFileRaw(logPath, err.Error())
+			}
+		}
 	}
 
 	defer func() {
 		if r := recover(); r != nil {
-			message := fmt.Sprintf("panic: %v\n%s", r, string(debug.Stack()))
+			message := messages.Text("logs.panic", messages.Values{"Error": r, "Stack": string(debug.Stack())})
 			if bootstrapFileLog {
 				platform.AppendToLogFileRaw(logPath, message)
 			}
 			fmt.Fprintln(os.Stderr, message)
 			// File logging is off by default and the -H=windowsgui build nulls stderr,
 			// so this dialog may be the only sign of a crash.
-			detail := fmt.Sprintf("RunTTD ran into an unexpected error and must close.\n\n%v", r)
+			detail := messages.Text("startup.crash_detail", messages.Values{"Error": r})
 			if bootstrapFileLog {
-				detail += fmt.Sprintf("\n\nDetails were written to %s", logPath)
+				detail = messages.Text("startup.crash_logged", messages.Values{"Error": r, "Log": logPath})
 			}
 			if interactive {
-				_ = zenity.Error(detail, zenity.Title("RunTTD crashed"))
+				_ = zenity.Error(detail, zenity.Title(messages.Text("startup.crashed_title")))
 			}
 			os.Exit(exitUsage)
 		}
@@ -416,7 +380,7 @@ func main() {
 	// A first-run config holds only defaults. Launching from it would download a
 	// client and run with none of the user's settings.
 	if opts.headless && config.FirstRun {
-		fatalProfile("setup has not been completed yet; run RunTTD once with the window to finish it", bootstrapFileLog, logPath)
+		fatalProfile(messages.Text("cli.first_run_required"), bootstrapFileLog, logPath)
 	}
 
 	if opts.headless {
@@ -424,15 +388,18 @@ func main() {
 	}
 
 	ui := fyneuipkg.NewUIManager(config, configPath, Version)
+	for _, err := range messages.CatalogErrors() {
+		ui.Logger.Append(err.Error())
+	}
 	ui.Defaults = domain.NewDefaultConfig(defaultConfigPaths())
 	if launchIdx >= 0 {
 		ui.ArmLaunchProfile(config.Profiles[launchIdx].Name, false)
 	}
 	if bootstrapFileLog {
-		platform.AppendToLogFileRaw(logPath, "Launching UI")
+		platform.AppendToLogFileRaw(logPath, messages.Text("logs.ui_starting"))
 	}
 	ui.Show()
 	if bootstrapFileLog {
-		platform.AppendToLogFileRaw(logPath, "UI exited")
+		platform.AppendToLogFileRaw(logPath, messages.Text("logs.ui_exited"))
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+
 	"time"
 
 	"fyne.io/fyne/v2"
@@ -16,6 +17,7 @@ import (
 
 	apppkg "runttd/internal/app"
 	"runttd/internal/domain"
+	"runttd/internal/messages"
 	"runttd/internal/platform"
 )
 
@@ -121,7 +123,7 @@ func writeScreenshotFixtures(docs, parent string) error {
 
 func renderScreenshotSet(out, mode string, variant fyne.ThemeVariant, root, docs, parent string, profiles []domain.Profile) error {
 	app := test.NewApp()
-	win := app.NewWindow("RunTTD")
+	win := app.NewWindow(messages.Text("product.runttd"))
 	defer win.Close()
 
 	cfg := &domain.Config{
@@ -184,8 +186,9 @@ func renderScreenshotSet(out, mode string, variant fyne.ThemeVariant, root, docs
 	}
 
 	um.showSettingsView()
-	if !tapTab(win.Canvas().Overlays().Top(), "Launching") {
-		return fmt.Errorf("settings tab %q not found", "Launching")
+	launchTab := messages.Text("launch.title")
+	if !tapTab(win.Canvas().Overlays().Top(), launchTab) {
+		return fmt.Errorf("settings tab %q not found", launchTab)
 	}
 	if err := captureScreenshot(win, path("settings-window")); err != nil {
 		return err

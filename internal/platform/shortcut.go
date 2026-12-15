@@ -2,15 +2,16 @@ package platform
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"runttd/internal/messages"
 )
 
 // ErrShortcutNeedsInstall refuses a shortcut to an app whose path is gone once its
 // disk image is ejected or the app quits.
-var ErrShortcutNeedsInstall = errors.New("move RunTTD to your Applications folder and open it from there, since it is running from a disk image or a temporary copy")
+var ErrShortcutNeedsInstall = errors.New(messages.Text("shortcut.install_required"))
 
 // ShortcutDir returns the folder profile shortcuts go in: the Desktop for a macOS app
 // bundle, which must not be written to, else the executable's folder.
@@ -24,7 +25,7 @@ func ShortcutDir(exePath string) (string, error) {
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return "", fmt.Errorf("could not find your home folder: %w", err)
+		return "", messages.Wrap("shortcut.home_failed", err, nil)
 	}
 	return filepath.Join(home, "Desktop"), nil
 }
@@ -65,7 +66,7 @@ func sanitiseShortcutName(name string) string {
 		return "RunTTD"
 	}
 	if reservedDeviceNames[strings.ToUpper(cleaned)] {
-		return cleaned + " shortcut"
+		return messages.English("shortcut.reserved_name", messages.Values{"Name": cleaned})
 	}
 	return cleaned
 }
@@ -74,16 +75,16 @@ func sanitiseShortcutName(name string) string {
 // sanitised filename stem.
 func validateShortcutSpec(destDir string, spec ShortcutSpec) (string, error) {
 	if strings.TrimSpace(spec.ExePath) == "" {
-		return "", fmt.Errorf("no RunTTD executable to point the shortcut at")
+		return "", errors.New(messages.Text("shortcut.no_exe"))
 	}
 	if _, err := os.Stat(spec.ExePath); err != nil {
-		return "", fmt.Errorf("RunTTD executable %s is not readable: %w", spec.ExePath, err)
+		return "", messages.Wrap("shortcut.exe_unreadable", err, messages.Values{"Path": spec.ExePath})
 	}
 	if strings.TrimSpace(destDir) == "" {
-		return "", fmt.Errorf("no folder to write the shortcut into")
+		return "", errors.New(messages.Text("shortcut.no_folder"))
 	}
 	if err := os.MkdirAll(destDir, 0o755); err != nil {
-		return "", fmt.Errorf("could not create %s: %w", destDir, err)
+		return "", messages.Wrap("shortcut.create_path_failed", err, messages.Values{"Path": destDir})
 	}
 	return sanitiseShortcutName(spec.Name), nil
 }

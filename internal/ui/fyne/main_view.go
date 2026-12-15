@@ -16,6 +16,7 @@ import (
 
 	apppkg "runttd/internal/app"
 	"runttd/internal/domain"
+	"runttd/internal/messages"
 )
 
 // mainView holds one profile view's state and widgets. Each makeMainView call
@@ -194,7 +195,7 @@ func (mv *mainView) refreshDetails() {
 	mv.detailsFor = mv.selectedIdx
 
 	if mv.selectedIdx < 0 || mv.selectedIdx >= len(um.Config.Profiles) {
-		mv.detailsContainer.Add(mutedCenteredLabel("Select a profile to view its details and launch."))
+		mv.detailsContainer.Add(mutedCenteredLabel(messages.Text("profiles.no_selection")))
 		mv.statusMark, mv.statusText, mv.startupBtn = nil, nil, nil
 		mv.refreshStatus()
 		mv.detailsContainer.Refresh()
@@ -214,16 +215,16 @@ func (mv *mainView) refreshDetails() {
 	// Unwrapped, its MinSize is its full width, and a vertical Scroll passes that
 	// up, so a long name would widen the window past the screen.
 	name.Wrapping = fyne.TextWrapWord
-	shortcutBtn := um.newViewButton("Create shortcut", func() {
+	shortcutBtn := um.newViewButton(messages.Text("shortcut.title"), func() {
 		um.showShortcutDialog(profile)
 	})
 	shortcutBtn.Importance = widget.LowImportance
 
 	// Low importance, because Run is the one accent action in this pane.
 	isStartup := profile.Name == um.Config.AutoLaunchProfile && um.Config.AutoLaunchProfile != ""
-	startupText := "Launch on startup"
+	startupText := messages.Text("profiles.launch_on_startup")
 	if isStartup {
-		startupText = "Launches on startup"
+		startupText = messages.Text("profiles.launches_on_startup")
 	}
 	mv.startupBtn = um.newViewIconButton(startupText, startupIcon(isStartup), func() {
 		if isStartup {
@@ -236,20 +237,22 @@ func (mv *mainView) refreshDetails() {
 	mv.startupBtn.Importance = widget.LowImportance
 	mv.startupBtn.Alignment = widget.ButtonAlignLeading
 
-	verb, target := intentParts(profile)
-	intentSegs := []widget.RichTextSegment{&widget.TextSegment{
-		Text:  verb,
-		Style: widget.RichTextStyle{Inline: true, ColorName: theme.ColorNamePlaceHolder},
-	}}
-	if target != "" {
-		intentSegs = append(intentSegs, &widget.TextSegment{
-			Text: "  " + target,
-			Style: widget.RichTextStyle{
-				Inline:    true,
-				ColorName: theme.ColorNameForeground,
-				TextStyle: fyne.TextStyle{Bold: true},
-			},
-		})
+	const targetMarker = "\x00"
+	caption, target := profileIntent(profile, targetMarker)
+	var intentSegs []widget.RichTextSegment
+	for i, text := range strings.Split(caption, targetMarker) {
+		if i > 0 {
+			intentSegs = append(intentSegs, &widget.TextSegment{
+				Text:  target,
+				Style: widget.RichTextStyle{Inline: true, ColorName: theme.ColorNameForeground, TextStyle: fyne.TextStyle{Bold: true}},
+			})
+		}
+		if text != "" {
+			intentSegs = append(intentSegs, &widget.TextSegment{
+				Text:  text,
+				Style: widget.RichTextStyle{Inline: true, ColorName: theme.ColorNamePlaceHolder},
+			})
+		}
 	}
 	intent := widget.NewRichText(intentSegs...)
 	intent.Wrapping = fyne.TextWrapWord
@@ -278,48 +281,48 @@ func (mv *mainView) refreshDetails() {
 
 	launch := um.newSection()
 	if profile.LaunchMode == "file" {
-		um.addPathField(launch, "Save file", profile.SavePath, true)
+		um.addPathField(launch, messages.Text("profiles.save_file"), profile.SavePath, true)
 	} else if profile.LaunchMode == "folder" {
-		um.addPathField(launch, "Save folder", profile.SavePath, false)
+		um.addPathField(launch, messages.Text("profiles.save_folder"), profile.SavePath, false)
 		label, value := filterDisplay(profile.AutoLatestFilter)
 		if profile.SaveSearchSubfolders {
-			value += " (including subfolders)"
+			value = messages.Text("profile.filter_recursive", messages.Values{"Filter": value})
 		}
 		launch.addField(label, value, false)
 	}
 	if profile.LaunchMode == "multiplayer" || profile.ServerIpPort != "" {
-		launch.addCopyField("Server", profile.ServerIpPort)
-		launch.addField("Company number", profile.ServerCompanyNumber, false)
-		launch.addReveal("Server password", profile.ServerPassword)
+		launch.addCopyField(messages.Text("profile.server"), profile.ServerIpPort)
+		launch.addField(messages.Text("profile.company_number"), profile.ServerCompanyNumber, false)
+		launch.addReveal(messages.Text("profile.server_password"), profile.ServerPassword)
 		effClient := apppkg.EffectiveClient(profile.Client, um.Config.DefaultClient)
 		if apppkg.ClientSupportsCompanyPassword(effClient) {
-			launch.addReveal("Company password", profile.ServerCompanyPassword)
+			launch.addReveal(messages.Text("profile.company_password"), profile.ServerCompanyPassword)
 		}
 	}
-	launch.emit("Launch", mv.detailsContainer)
+	launch.emit(messages.Text("profile.launch"), mv.detailsContainer)
 
 	client := um.newSection()
 	effective := apppkg.EffectiveClient(profile.Client, um.Config.DefaultClient)
-	client.addField("Client", clientDisplayName(effective), false)
+	client.addField(messages.Text("profile.client"), clientDisplayName(effective), false)
 	if effective == "custom" {
-		um.addPathField(client, "Executable folder", strings.TrimSpace(profile.CustomExecutablePath), false)
+		um.addPathField(client, messages.Text("profile.executable_folder"), strings.TrimSpace(profile.CustomExecutablePath), false)
 	} else {
-		client.addField("Version", displayVersion(effective, profile.Version), false)
+		client.addField(messages.Text("profile.version"), displayVersion(effective, profile.Version), false)
 	}
-	client.emit("Client", mv.detailsContainer)
+	client.emit(messages.Text("profile.client"), mv.detailsContainer)
 
 	adv := um.newSection()
 	if profile.NoConfigSave {
-		adv.addField("No config save", "Enabled", false)
+		adv.addField(messages.Text("profiles.no_config_save"), messages.Text("profiles.enabled"), false)
 	}
-	adv.addField("NewGRF loading", newGRFDesc(profile.NewGRFScanMode), false)
-	um.addPathField(adv, "Config", profile.ConfigFilePath, true)
+	adv.addField(messages.Text("profiles.newgrf_loading"), newGRFDesc(profile.NewGRFScanMode), false)
+	um.addPathField(adv, messages.Text("profiles.config"), profile.ConfigFilePath, true)
 	if profile.ExtraArgsDisabled {
-		adv.addMutedLongField("Arguments (disabled)", profile.ExtraArgs, true)
+		adv.addMutedLongField(messages.Text("profiles.arguments_disabled"), profile.ExtraArgs, true)
 	} else {
-		adv.addLongField("Arguments", profile.ExtraArgs, true)
+		adv.addLongField(messages.Text("profiles.arguments"), profile.ExtraArgs, true)
 	}
-	adv.emit("Advanced", mv.detailsContainer)
+	adv.emit(messages.Text("profile.advanced"), mv.detailsContainer)
 
 	mv.detailsContainer.Refresh()
 }
@@ -329,7 +332,7 @@ func (mv *mainView) refreshDetails() {
 func (mv *mainView) refreshStatus() {
 	um := mv.um
 	if mv.selectedIdx < 0 || mv.selectedIdx >= len(um.Config.Profiles) {
-		mv.runBtn.SetText("Run")
+		mv.runBtn.SetText(messages.Text("action.run"))
 		return
 	}
 	profile := um.Config.Profiles[mv.selectedIdx]
@@ -429,7 +432,7 @@ func (mv *mainView) updateEmptyState() {
 func (mv *mainView) duplicateSelected() {
 	um := mv.um
 	if mv.selectedIdx < 0 {
-		um.showError("select a profile to duplicate")
+		um.showError(messages.Text("profiles.select_a_profile_to_duplicate"))
 		return
 	}
 	dup := um.Config.Profiles[mv.selectedIdx]
@@ -613,7 +616,7 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 		mv.visibleIdx[i] = i
 	}
 
-	selectionHint := widget.NewLabel("Enter or double-click runs the selection · 1-9 launch directly · F1 for every shortcut")
+	selectionHint := widget.NewLabel(messages.Text("profiles.keyboard_hint"))
 	selectionHint.Importance = widget.LowImportance
 	selectionHint.Alignment = fyne.TextAlignCenter
 	selectionHint.Wrapping = fyne.TextWrapWord
@@ -625,9 +628,9 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 	mv.launchBar = widget.NewProgressBar()
 	mv.launchSpin = widget.NewProgressBarInfinite()
 	// -1 shows the logs; a profile index would launch that profile again.
-	mv.launchLogsBtn = um.newViewButton("View logs", func() { um.showLogView(-1) })
+	mv.launchLogsBtn = um.newViewButton(messages.Text("profiles.view_logs"), func() { um.showLogView(-1) })
 	mv.launchLogsBtn.Importance = widget.LowImportance
-	mv.cancelBtn = um.newViewButton("Cancel", func() {
+	mv.cancelBtn = um.newViewButton(messages.Text("action.cancel"), func() {
 		if mv.launchCancel != nil {
 			mv.launchCancel()
 		}
@@ -653,35 +656,35 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 	mv.recomputeVisible()
 	mv.buildProfileList()
 
-	newBtn := um.newViewIconButton("New", theme.ContentAddIcon(), func() {
+	newBtn := um.newViewIconButton(messages.Text("profiles.new"), theme.ContentAddIcon(), func() {
 		um.showProfileEditor(-1, true)
 	})
 	newBtn.Importance = widget.HighImportance
 
-	mv.editBtn = um.newViewButton("Edit", func() {
+	mv.editBtn = um.newViewButton(messages.Text("action.edit"), func() {
 		if mv.selectedIdx >= 0 {
 			um.showProfileEditor(mv.selectedIdx, false)
 		} else {
-			um.showError("select a profile to edit")
+			um.showError(messages.Text("profiles.select_a_profile_to_edit"))
 		}
 	})
-	mv.duplicateBtn = um.newViewButton("Duplicate", mv.duplicateSelected)
-	mv.deleteBtn = um.newViewButton("Delete", mv.deleteSelected)
+	mv.duplicateBtn = um.newViewButton(messages.Text("action.duplicate"), mv.duplicateSelected)
+	mv.deleteBtn = um.newViewButton(messages.Text("action.delete"), mv.deleteSelected)
 
-	mv.runBtn = um.newViewButton("Run", mv.runSelected)
+	mv.runBtn = um.newViewButton(messages.Text("action.run"), mv.runSelected)
 	mv.runBtn.Importance = widget.HighImportance
 
-	mv.seeLogsBtn = um.newViewIconButton("Logs", theme.DocumentIcon(), func() {
+	mv.seeLogsBtn = um.newViewIconButton(messages.Text("profiles.logs"), theme.DocumentIcon(), func() {
 		um.showLogView(-1)
 	})
 	mv.seeLogsBtn.Importance = widget.LowImportance
 
-	manageInstallsBtn := um.newViewIconButton("Installs", theme.StorageIcon(), func() {
+	manageInstallsBtn := um.newViewIconButton(messages.Text("profiles.installs"), theme.StorageIcon(), func() {
 		um.showLibraryView()
 	})
 	manageInstallsBtn.Importance = widget.LowImportance
 
-	settingsBtn := um.newViewIconButton("Settings", theme.SettingsIcon(), func() {
+	settingsBtn := um.newViewIconButton(messages.Text("settings.title"), theme.SettingsIcon(), func() {
 		um.showSettingsView()
 	})
 	settingsBtn.Importance = widget.LowImportance
@@ -692,10 +695,10 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 	)
 
 	mv.searchEntry = newSearchEntry()
-	mv.searchEntry.SetPlaceHolder("Search profiles…")
+	mv.searchEntry.SetPlaceHolder(messages.Text("profiles.search_profiles"))
 
 	title := widget.NewRichText(&widget.TextSegment{
-		Text: "Profiles",
+		Text: messages.Text("profiles.title"),
 		Style: widget.RichTextStyle{
 			SizeName:  theme.SizeNameSubHeadingText,
 			TextStyle: fyne.TextStyle{Bold: true},
@@ -706,18 +709,18 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 	headerBand := NewThemedBox(ColorNameDetailHeader, container.NewPadded(headerRow))
 
 	mv.noResults = newEmptyState(
-		centeredLabel("No profiles match your search."),
-		mutedCenteredLabel("Press Esc to clear."),
+		centeredLabel(messages.Text("profiles.no_profiles_match_your_search")),
+		mutedCenteredLabel(messages.Text("profiles.press_esc_to_clear")),
 	)
 	mv.noResults.Hide()
 
-	firstRunBtn := um.newViewIconButton("New profile", theme.ContentAddIcon(), func() {
+	firstRunBtn := um.newViewIconButton(messages.Text("profile.new"), theme.ContentAddIcon(), func() {
 		um.showProfileEditor(-1, true)
 	})
 	firstRunBtn.Importance = widget.HighImportance
 	mv.firstRun = newEmptyState(
-		centeredLabel("No profiles yet."),
-		mutedCenteredLabel("Create your first profile to get started."),
+		centeredLabel(messages.Text("profiles.no_profiles_yet")),
+		mutedCenteredLabel(messages.Text("profiles.get_started")),
 		container.NewCenter(firstRunBtn),
 	)
 	mv.firstRun.Hide()
@@ -725,7 +728,7 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 	// Undo is an in-panel band, not a toast, because an overlay would take the click meant for Undo.
 	mv.undoLabel = widget.NewLabel("")
 	mv.undoLabel.Wrapping = fyne.TextWrapWord
-	undoBtn := um.newViewButton("Undo", mv.undoDelete)
+	undoBtn := um.newViewButton(messages.Text("profiles.undo"), mv.undoDelete)
 	undoBtn.Importance = widget.HighImportance
 	mv.undoBand = NewThemedBox(ColorNameDetailHeader, container.NewPadded(
 		container.NewBorder(nil, nil, nil, undoBtn, mv.undoLabel),
@@ -798,7 +801,7 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 	split := container.NewHSplit(leftPanel, rightPanel)
 	split.Offset = 0.35
 
-	headerLabel := widget.NewLabel("RunTTD")
+	headerLabel := widget.NewLabel(messages.Text("product.runttd"))
 	headerLabel.TextStyle = fyne.TextStyle{Bold: true}
 	titleBox := container.NewHBox(headerLabel, mutedLabel(versionCaption(um.Version)))
 	var themeToggleBtn *viewButton

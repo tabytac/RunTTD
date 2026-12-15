@@ -2,7 +2,6 @@ package fyne
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -16,6 +15,7 @@ import (
 
 	"runttd/internal/app"
 	"runttd/internal/domain"
+	"runttd/internal/messages"
 )
 
 // valueOrDefault returns def if val is empty or whitespace
@@ -39,10 +39,10 @@ func trimSavePrefix(p string) string {
 	}
 }
 
-// pathExistsWarning returns a "<label> not found" warning if raw resolves to a
+// pathExistsWarning renders the supplied warning if raw resolves to a
 // missing path, or "" if raw is empty or exists. Relative paths resolve against
 // base, as they do at launch, so the warning matches the launch.
-func pathExistsWarning(label, raw, base string) string {
+func pathExistsWarning(messageID, raw, base string) string {
 	p := strings.TrimSpace(raw)
 	if p == "" {
 		return ""
@@ -51,7 +51,7 @@ func pathExistsWarning(label, raw, base string) string {
 		p = filepath.Join(base, p)
 	}
 	if _, err := os.Stat(p); err != nil {
-		return fmt.Sprintf("Warning: %s not found: %s", label, p)
+		return messages.Text(messageID, messages.Values{"Path": p})
 	}
 	return ""
 }
@@ -88,23 +88,23 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 
 	nameEntry := newDialogEntry(onEscape, onEnter)
 	nameEntry.SetText(profile.Name)
-	nameEntry.SetPlaceHolder("Profile name")
+	nameEntry.SetPlaceHolder(messages.Text("editor.profile_name"))
 
-	const versionEntryPlaceholder = "latest (Stable), latest (Testing), or 15.3"
-	const versionFetchFailedPlaceholder = "Version list unavailable; type a version"
-	const versionFetchFailedHint = "Could not load the version list. Check your connection, or type a version directly."
+	versionEntryPlaceholder := messages.Text("editor.version_placeholder", messages.Values{"Stable": stableLabel, "Testing": testingLabel})
+	versionFetchFailedPlaceholder := messages.Text("editor.version_fetch_failed_placeholder")
+	versionFetchFailedHint := messages.Text("editor.version_fetch_failed_hint")
 	versionEntry := newDialogSelectEntry(um.CachedVersions, onEscape, onEnter)
-	versionEntry.SetOptions([]string{"latest (Stable)", "latest (Testing)"})
+	versionEntry.SetOptions(defaultVersionOptions("vanilla"))
 	versionEntry.PlaceHolder = versionEntryPlaceholder
 
 	customFolderEntry := newDialogEntry(onEscape, onEnter)
 	customFolderEntry.SetText(profile.CustomExecutablePath)
-	customFolderEntry.SetPlaceHolder("Folder that contains the openttd executable")
+	customFolderEntry.SetPlaceHolder(messages.Text("editor.folder_that_contains_the_openttd_executable"))
 
 	var customFolderBtn *dialogButton
-	customFolderBtn = newDialogButton("Browse…", func() {
+	customFolderBtn = newDialogButton(messages.Text("action.browse"), func() {
 		customFolderBtn.Disable()
-		um.browseDirectory(&customFolderEntry.Entry, "Select the custom executable folder", "custom executable folder", customFolderBtn.Enable)
+		um.browseDirectory(&customFolderEntry.Entry, messages.Text("editor.select_the_custom_executable_folder"), messages.Text("logs.picker_custom_folder"), customFolderBtn.Enable)
 	}, onEscape)
 	customFolderRow := container.NewBorder(nil, nil, nil, customFolderBtn, customFolderEntry)
 
@@ -112,8 +112,8 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	versionTrackHint := NewSectionDescription("")
 	versionTrackHint.Hide()
 
-	versionGroup := container.NewVBox(widget.NewLabel("Version"), versionEntry, versionTrackHint)
-	customFolderGroup := container.NewVBox(widget.NewLabel("Executable folder"), customFolderRow)
+	versionGroup := container.NewVBox(widget.NewLabel(messages.Text("profile.version")), versionEntry, versionTrackHint)
+	customFolderGroup := container.NewVBox(widget.NewLabel(messages.Text("profile.executable_folder")), customFolderRow)
 
 	applyVersionHint := func(clientID string) {
 		if hint := versionTrackHintText(clientID); hint != "" {
@@ -148,7 +148,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 			versionEntry.Refresh()
 			return
 		}
-		versionEntry.PlaceHolder = "Loading versions…"
+		versionEntry.PlaceHolder = messages.Text("editor.loading_versions")
 		versionEntry.Refresh()
 		cfg := um.snapshotConfig() // settings can write um.Config while this runs
 		um.startAsync(func() {
@@ -161,7 +161,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 					return // superseded by a newer fetch
 				}
 				if err != nil {
-					um.Logger.Append(fmt.Sprintf("Failed to fetch versions for %s: %v", clientID, err))
+					um.Logger.Append(messages.Text("logs.version_list_failed", messages.Values{"Client": clientID, "Cause": err}))
 					// The placeholder only paints on an empty field, so the hint carries this.
 					versionEntry.PlaceHolder = versionFetchFailedPlaceholder
 					versionTrackHint.SetText(versionFetchFailedHint)
@@ -237,11 +237,11 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	updateFolderInstructions := func(filter string) {
 		switch filter {
 		case "sav":
-			folderInstructions.SetText("Select a folder. RunTTD loads the most recent save in it:")
+			folderInstructions.SetText(messages.Text("editor.folder_save_instructions"))
 		case "scn":
-			folderInstructions.SetText("Select a folder. RunTTD loads the most recent scenario in it:")
+			folderInstructions.SetText(messages.Text("editor.folder_scenario_instructions"))
 		default: // both
-			folderInstructions.SetText("Select a folder. RunTTD loads the most recent save or scenario in it:")
+			folderInstructions.SetText(messages.Text("editor.folder_instructions"))
 		}
 	}
 
@@ -250,7 +250,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	multiplayerOption := container.NewVBox()
 	pathManualOption := container.NewVBox()
 	folderFilterOption := container.NewVBox()
-	normalOption := widget.NewLabel("The game opens at the main menu.")
+	normalOption := widget.NewLabel(messages.Text("editor.the_game_opens_at_the_main"))
 	optionsStack := container.NewVBox(normalOption, fileOption, folderOption, multiplayerOption, pathManualOption, folderFilterOption)
 
 	updateVisibility := func(mode string) {
@@ -286,36 +286,36 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 
 	ipPortEntry := newDialogEntry(onEscape, onEnter)
 	ipPortEntry.SetText(profile.ServerIpPort)
-	ipPortEntry.SetPlaceHolder("host:port")
+	ipPortEntry.SetPlaceHolder(messages.Text("editor.server_placeholder"))
 
 	serverPassEntry := newDialogEntry(onEscape, onEnter)
 	serverPassEntry.Password = true
 	serverPassEntry.SetText(profile.ServerPassword)
-	serverPassEntry.SetPlaceHolder("Optional password")
+	serverPassEntry.SetPlaceHolder(messages.Text("editor.optional_password"))
 
 	companyPassEntry := newDialogEntry(onEscape, onEnter)
 	companyPassEntry.Password = true
 	companyPassEntry.SetText(profile.ServerCompanyPassword)
-	companyPassEntry.SetPlaceHolder("Optional company password")
+	companyPassEntry.SetPlaceHolder(messages.Text("editor.optional_company_password"))
 
 	companyNumEntry := newDialogEntry(onEscape, onEnter)
 	companyNumEntry.SetText(profile.ServerCompanyNumber)
-	companyNumEntry.SetPlaceHolder("Optional company number")
+	companyNumEntry.SetPlaceHolder(messages.Text("editor.optional_company_number"))
 
 	savePathEntry := newDialogEntry(onEscape, onEnter)
 	savePathEntry.SetText(profile.SavePath)
-	savePathEntry.SetPlaceHolder("Path to file or folder")
+	savePathEntry.SetPlaceHolder(messages.Text("editor.path_to_file_or_folder"))
 
 	extraArgsEntry := newDialogMultiLineEntry(onEscape)
 	extraArgsEntry.SetText(profile.ExtraArgs)
-	extraArgsEntry.SetPlaceHolder("Example: -d 3 -r 1920x1080")
+	extraArgsEntry.SetPlaceHolder(messages.Text("editor.arguments_placeholder"))
 	extraArgsEntry.Wrapping = fyne.TextWrapWord
 
 	configFileEntry := newDialogEntry(onEscape, onEnter)
 	configFileEntry.SetText(profile.ConfigFilePath)
-	configFileEntry.SetPlaceHolder("Optional path to an openttd.cfg file")
+	configFileEntry.SetPlaceHolder(messages.Text("editor.optional_path_to_an_openttd_cfg"))
 
-	noConfigSaveCheck := newDialogCheck("Do not save config changes on exit", func(bool) {
+	noConfigSaveCheck := newDialogCheck(messages.Text("editor.do_not_save_config_changes_on"), func(bool) {
 		if refreshDirty != nil {
 			refreshDirty()
 		}
@@ -324,7 +324,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 
 	// The stored field, ExtraArgsDisabled, is the inverse of this check, so an old
 	// profile without the field still applies its arguments.
-	applyExtraArgsCheck := newDialogCheck("Apply custom arguments at launch", func(bool) {
+	applyExtraArgsCheck := newDialogCheck(messages.Text("editor.apply_custom_arguments_at_launch"), func(bool) {
 		if refreshDirty != nil {
 			refreshDirty()
 		}
@@ -333,7 +333,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 
 	// browseConfigBtn is declared first so its own callback can disable and re-enable it.
 	var browseConfigBtn *dialogButton
-	browseConfigBtn = newDialogButton("Browse…", func() {
+	browseConfigBtn = newDialogButton(messages.Text("action.browse"), func() {
 		browseConfigBtn.Disable() // stops a second picker opening on top of this one
 		// Read widgets and config on the UI thread; both can change during the pick.
 		docsBase := um.Config.DocsBasePath
@@ -347,12 +347,12 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 			defer fyne.Do(browseConfigBtn.Enable)
 			defer func() {
 				if r := recover(); r != nil {
-					um.Logger.Append(fmt.Sprintf("CRITICAL: config picker panicked: %v", r))
+					um.Logger.Append(messages.Text("logs.config_picker_panic", messages.Values{"Cause": r}))
 				}
 			}()
 			path, err := um.browseConfigPath(docsBase, startPath)
 			if err != nil {
-				fyne.Do(func() { um.showErrorf("could not open the config picker: %w", err) })
+				fyne.Do(func() { um.showErrorDialog(messages.Wrap("pickers.config_failed", err, nil)) })
 				return
 			}
 			if path == "" {
@@ -383,7 +383,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	}, onEscape)
 	updateFolderInstructions(initialFilter)
 
-	includeSubfoldersCheck := newDialogCheck("Include subfolders", func(bool) {
+	includeSubfoldersCheck := newDialogCheck(messages.Text("editor.include_subfolders"), func(bool) {
 		if refreshDirty != nil {
 			refreshDirty()
 		}
@@ -391,7 +391,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	includeSubfoldersCheck.SetChecked(profile.SaveSearchSubfolders)
 
 	var browseFileBtn *dialogButton
-	browseFileBtn = newDialogButton("Browse file…", func() {
+	browseFileBtn = newDialogButton(messages.Text("editor.browse_file"), func() {
 		browseFileBtn.Disable()
 		docsBase, startPath := um.Config.DocsBasePath, savePathEntry.Text
 		if startPath == "" {
@@ -405,12 +405,12 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 			defer fyne.Do(browseFileBtn.Enable)
 			defer func() {
 				if r := recover(); r != nil {
-					um.Logger.Append(fmt.Sprintf("CRITICAL: file picker panicked: %v", r))
+					um.Logger.Append(messages.Text("logs.file_picker_panic", messages.Values{"Cause": r}))
 				}
 			}()
-			path, err := um.browseSavePath(docsBase, startPath, "Select a save or scenario", false)
+			path, err := um.browseSavePath(docsBase, startPath, messages.Text("editor.select_a_save_or_scenario"), false)
 			if err != nil {
-				fyne.Do(func() { um.showErrorf("could not open the file picker: %w", err) })
+				fyne.Do(func() { um.showErrorDialog(messages.Wrap("pickers.save_failed", err, nil)) })
 				return
 			}
 			if path == "" {
@@ -422,7 +422,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	browseFileBtn.Icon = theme.FileIcon()
 
 	var browseFolderBtn *dialogButton
-	browseFolderBtn = newDialogButton("Browse folder…", func() {
+	browseFolderBtn = newDialogButton(messages.Text("editor.browse_folder"), func() {
 		browseFolderBtn.Disable()
 		docsBase, startPath := um.Config.DocsBasePath, savePathEntry.Text
 		if startPath == "" {
@@ -436,12 +436,12 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 			defer fyne.Do(browseFolderBtn.Enable)
 			defer func() {
 				if r := recover(); r != nil {
-					um.Logger.Append(fmt.Sprintf("CRITICAL: folder picker panicked: %v", r))
+					um.Logger.Append(messages.Text("logs.folder_picker_panic", messages.Values{"Cause": r}))
 				}
 			}()
-			path, err := um.browseSavePath(docsBase, startPath, "Select a save folder", true)
+			path, err := um.browseSavePath(docsBase, startPath, messages.Text("editor.select_a_save_folder"), true)
 			if err != nil {
-				fyne.Do(func() { um.showErrorf("could not open the folder picker: %w", err) })
+				fyne.Do(func() { um.showErrorDialog(messages.Wrap("pickers.folder_failed", err, nil)) })
 				return
 			}
 			if path == "" {
@@ -453,7 +453,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	browseFolderBtn.Icon = theme.FolderIcon()
 
 	fileOption.Objects = []fyne.CanvasObject{
-		widget.NewLabel("Select a specific save or scenario file to load:"),
+		widget.NewLabel(messages.Text("editor.select_a_specific_save_or_scenario")),
 		browseFileBtn,
 	}
 	folderOption.Objects = []fyne.CanvasObject{
@@ -462,17 +462,17 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	}
 	folderFilterOption.Objects = []fyne.CanvasObject{
 		widget.NewSeparator(),
-		widget.NewLabel("File type filter"),
+		widget.NewLabel(messages.Text("editor.file_type_filter")),
 		container.NewHBox(autoLatestFilterRadio.Container),
 		includeSubfoldersCheck,
 	}
 	pathManualOption.Objects = []fyne.CanvasObject{
 		widget.NewSeparator(),
-		widget.NewLabel("Path, relative or absolute"),
+		widget.NewLabel(messages.Text("editor.path_relative_or_absolute")),
 		savePathEntry,
 	}
-	companyNumGroup := container.NewVBox(widget.NewLabel("Company number"), companyNumEntry)
-	companyPassGroup := container.NewVBox(widget.NewLabel("Company password"), companyPassEntry)
+	companyNumGroup := container.NewVBox(widget.NewLabel(messages.Text("profile.company_number")), companyNumEntry)
+	companyPassGroup := container.NewVBox(widget.NewLabel(messages.Text("profile.company_password")), companyPassEntry)
 	companyDetailsRow := container.NewStack()
 
 	// Rebuild as one column when -P is unsupported; hiding alone leaves Company number in a half-width grid.
@@ -489,11 +489,11 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	setCompanyPasswordVisible(app.ClientSupportsCompanyPassword(companyPasswordClientID(currentClient)))
 
 	multiplayerOption.Objects = []fyne.CanvasObject{
-		NewSectionTitle("Server connection"),
-		widget.NewLabel("Server IP:Port"), ipPortEntry,
-		widget.NewLabel("Server password"), serverPassEntry,
+		NewSectionTitle(messages.Text("editor.server_connection")),
+		widget.NewLabel(messages.Text("editor.server_ip_port")), ipPortEntry,
+		widget.NewLabel(messages.Text("profile.server_password")), serverPassEntry,
 		widget.NewSeparator(),
-		NewSectionTitle("Company details"),
+		NewSectionTitle(messages.Text("editor.company_details")),
 		companyDetailsRow,
 	}
 
@@ -506,34 +506,35 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	validate := func() (bool, string) {
 		name := strings.TrimSpace(nameEntry.Text)
 		if name == "" {
-			return false, "Profile name is required."
+			return false, messages.Text("editor.profile_name_is_required")
 		}
 
 		for i, p := range um.Config.Profiles {
 			if i != profileIdx && strings.EqualFold(strings.TrimSpace(p.Name), name) {
-				return false, "A profile with this name already exists."
+				return false, messages.Text("editor.a_profile_with_this_name_already")
 			}
 		}
 
-		if strings.TrimSpace(clientSelect.Selected) == "" {
-			return false, "Choose a client."
+		cli, ok := clients.code(clientSelect.Selected)
+		if !ok {
+			return false, messages.Text("editor.choose_a_client")
 		}
 
-		if cli, _ := clients.code(clientSelect.Selected); cli == "custom" {
+		if cli == "custom" {
 			if strings.TrimSpace(customFolderEntry.Text) == "" {
-				return false, "A custom client needs an executable folder."
+				return false, messages.Text("editor.a_custom_client_needs_an_executable")
 			}
 		} else if strings.TrimSpace(versionEntry.Text) == "" {
-			return false, "Enter a version number, or use the dropdown to choose the latest or a specific release."
+			return false, messages.Text("editor.enter_a_version_number_or_use")
 		}
 
 		if strings.TrimSpace(ipPortEntry.Text) != "" && !strings.Contains(ipPortEntry.Text, ":") {
-			return false, "Server IP:Port should look like host:port."
+			return false, messages.Text("editor.server_ip_port_should_look_like")
 		}
 
 		if strings.TrimSpace(companyNumEntry.Text) != "" {
 			if _, err := strconv.Atoi(strings.TrimSpace(companyNumEntry.Text)); err != nil {
-				return false, "Company number must be a number."
+				return false, messages.Text("editor.company_number_must_be_a_number")
 			}
 		}
 
@@ -567,9 +568,9 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 
 		gen := pathCheckGuard.next()
 		pathCheckTimer = um.startDebounce(300*time.Millisecond, func() {
-			warn := pathExistsWarning("config file", configPath, docsBase)
+			warn := pathExistsWarning("editor.config_missing", configPath, docsBase)
 			if warn == "" && checkSave {
-				warn = pathExistsWarning("save path", rawSave, saveBase)
+				warn = pathExistsWarning("editor.save_missing", rawSave, saveBase)
 			}
 			fyne.Do(func() {
 				if !pathCheckGuard.current(gen) {
@@ -594,12 +595,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		oldProfileName := profile.Name
 		profile.Name = strings.TrimSpace(nameEntry.Text)
 
-		selectedClient := "jgrpp"
-		if en := strings.TrimSpace(clientSelect.Selected); en != "" {
-			if mapped, ok := clients.code(en); ok {
-				selectedClient = mapped
-			}
-		}
+		selectedClient, _ := clients.code(clientSelect.Selected)
 		profile.Client = selectedClient
 		if selectedClient == "custom" {
 			profile.Version = ""
@@ -681,49 +677,49 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	commitSave = func() { saveProfile(false) }
 
 	generalScroll := container.NewVScroll(container.NewVBox(
-		NewSectionTitle("Identity"),
-		widget.NewLabel("Name"), nameEntry,
-		widget.NewLabel("Client"), clientSelect.Container,
+		NewSectionTitle(messages.Text("editor.identity")),
+		widget.NewLabel(messages.Text("editor.name")), nameEntry,
+		widget.NewLabel(messages.Text("profile.client")), clientSelect.Container,
 		versionGroup,
 		customFolderGroup,
 	))
 
 	launchScroll := container.NewVScroll(container.NewVBox(
-		NewSectionTitle("How should the game start?"),
+		NewSectionTitle(messages.Text("editor.how_should_the_game_start")),
 		modeSelect.Container,
 		widget.NewSeparator(),
 		optionsStack,
 	))
 
 	advancedScroll := container.NewVScroll(container.NewVBox(
-		NewSectionTitle("OpenTTD config behaviour"),
-		widget.NewLabel("Config file override (optional)"),
+		NewSectionTitle(messages.Text("editor.openttd_config_behaviour")),
+		widget.NewLabel(messages.Text("editor.config_file_override_optional")),
 		container.NewBorder(nil, nil, nil, browseConfigBtn, configFileEntry),
 		noConfigSaveCheck,
 		widget.NewSeparator(),
-		NewSectionTitle("NewGRF scan behaviour"),
-		widget.NewLabel("How OpenTTD scans and loads NewGRFs at startup:"),
+		NewSectionTitle(messages.Text("editor.newgrf_scan_behaviour")),
+		widget.NewLabel(messages.Text("editor.how_openttd_scans_and_loads_newgrfs")),
 		container.NewHBox(newgrfRadio.Container),
 		widget.NewSeparator(),
-		NewSectionTitle("Custom command-line arguments"),
+		NewSectionTitle(messages.Text("editor.custom_command_line_arguments")),
 		applyExtraArgsCheck,
-		widget.NewLabel("Extra flags to pass to the OpenTTD executable:"),
+		widget.NewLabel(messages.Text("editor.extra_flags_to_pass_to_the")),
 		extraArgsEntry,
 	))
 
 	tabs := newDialogTabs([]dialogTab{
-		{"General", theme.InfoIcon(), generalScroll},
-		{"Launch", theme.MediaPlayIcon(), launchScroll},
-		{"Advanced", theme.SettingsIcon(), advancedScroll},
+		{messages.Text("editor.general"), theme.InfoIcon(), generalScroll},
+		{messages.Text("profile.launch"), theme.MediaPlayIcon(), launchScroll},
+		{messages.Text("profile.advanced"), theme.SettingsIcon(), advancedScroll},
 	}, onEscape)
 
 	form := container.NewBorder(statusLabel, nil, nil, nil, tabs)
 
-	saveBtn = newDialogButton("Save", func() { saveProfile(false) }, onEscape)
-	saveAndRunBtn = newDialogButton("Save & run", func() { saveProfile(true) }, onEscape)
+	saveBtn = newDialogButton(messages.Text("action.save"), func() { saveProfile(false) }, onEscape)
+	saveAndRunBtn = newDialogButton(messages.Text("editor.save_run"), func() { saveProfile(true) }, onEscape)
 	if isNew {
-		saveBtn.SetText("Create")
-		saveAndRunBtn.SetText("Create & run")
+		saveBtn.SetText(messages.Text("action.create"))
+		saveAndRunBtn.SetText(messages.Text("editor.create_run"))
 	}
 
 	// Dirty state compares live widget values to a baseline, as the settings dialog
@@ -764,15 +760,15 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 			hideEditor()
 			return
 		}
-		um.newConfirmDialog("Discard changes?", "Discard", "Keep editing",
-			"You have unsaved changes to this profile.",
+		um.newConfirmDialog(messages.Text("dialog.discard.title"), messages.Text("action.discard"), messages.Text("action.keep_editing"),
+			messages.Text("editor.you_have_unsaved_changes_to_this"),
 			func(discard bool) {
 				if discard {
 					hideEditor()
 				}
 			}).Show()
 	}
-	cancelBtn := newDialogButton("Cancel", cancelOrConfirm, onEscape)
+	cancelBtn := newDialogButton(messages.Text("action.cancel"), cancelOrConfirm, onEscape)
 
 	updateState = func() {
 		ok, _ := validate()
@@ -801,9 +797,9 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	}
 	updateState()
 
-	dialogTitle := "Edit profile"
+	dialogTitle := messages.Text("editor.edit_profile")
 	if isNew {
-		dialogTitle = "Create profile"
+		dialogTitle = messages.Text("editor.create_profile")
 	}
 	editDialog = NewModalDialog(um.Window.Canvas(), dialogTitle, form, cancelBtn, saveBtn, saveAndRunBtn)
 	editDialog.Resize(fyne.NewSize(850, 600))
@@ -826,7 +822,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		saveAndRunBtn.Refresh()
 		if titleLabel != nil {
 			if dirty {
-				titleLabel.SetText(dialogTitle + " *")
+				titleLabel.SetText(messages.Text("dialog.unsaved_title", messages.Values{"Title": dialogTitle}))
 			} else {
 				titleLabel.SetText(dialogTitle)
 			}

@@ -3,6 +3,7 @@ package platform
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"runttd/internal/domain"
+	"runttd/internal/messages"
 )
 
 var httpClient = &http.Client{
@@ -43,16 +45,16 @@ func FetchAvailableVersions(ctx context.Context, config *domain.Config) ([]strin
 
 	resp, err := doGETWithRetry(ctx, httpClient, repoURL)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get release info: %w", err)
+		return nil, messages.Wrap("jgrpp.fetch_failed", err, nil)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		return nil, fmt.Errorf("failed to get release info: HTTP %d", resp.StatusCode)
+		return nil, errors.New(messages.Text("jgrpp.http_error", messages.Values{"Status": resp.StatusCode}))
 	}
 
 	var releases []domain.ReleaseInfo
 	if err := json.NewDecoder(resp.Body).Decode(&releases); err != nil {
-		return nil, fmt.Errorf("failed to parse release info: %w", err)
+		return nil, messages.Wrap("jgrpp.parse_failed", err, nil)
 	}
 
 	versions := make([]string, 0, len(releases))
@@ -66,27 +68,27 @@ func FetchAvailableVersions(ctx context.Context, config *domain.Config) ([]strin
 // on failure. The reason goes to logger, which may be nil, never to stdout, which the
 // windowsgui build discards.
 func CheckForNewVersion(ctx context.Context, config *domain.Config, logger *Logger) string {
-	logf := func(format string, args ...any) {
+	logLine := func(line string) {
 		if logger != nil {
-			logger.Append(fmt.Sprintf(format, args...))
+			logger.Append(line)
 		}
 	}
 	repoURL := fmt.Sprintf("%s/releases/latest", config.JgrppApiUrl)
 
 	resp, err := doGETWithRetry(ctx, httpClient, repoURL)
 	if err != nil {
-		logf("Failed to get latest release info: %v", err)
+		logLine(messages.Text("logs.latest_jgrpp_fetch_failed", messages.Values{"Cause": err}))
 		return ""
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		logf("Failed to get latest release info: HTTP %d", resp.StatusCode)
+		logLine(messages.Text("logs.latest_jgrpp_http_error", messages.Values{"Status": resp.StatusCode}))
 		return ""
 	}
 
 	var releaseInfo domain.ReleaseInfo
 	if err := json.NewDecoder(resp.Body).Decode(&releaseInfo); err != nil {
-		logf("Failed to parse latest release info: %v", err)
+		logLine(messages.Text("logs.latest_jgrpp_parse_failed", messages.Values{"Cause": err}))
 		return ""
 	}
 
@@ -100,9 +102,9 @@ func CheckForNewVersion(ctx context.Context, config *domain.Config, logger *Logg
 // DownloadAndExtractVersionWithLogger installs a JGRPP version into the jgrpp download
 // directory, logging any failure. It reports whether the version is installed.
 func DownloadAndExtractVersionWithLogger(ctx context.Context, version string, config *domain.Config, logger *Logger, progress ProgressFunc) bool {
-	logf := func(format string, args ...any) {
+	logLine := func(line string) {
 		if logger != nil {
-			logger.Append(fmt.Sprintf(format, args...))
+			logger.Append(line)
 		}
 	}
 
@@ -111,12 +113,12 @@ func DownloadAndExtractVersionWithLogger(ctx context.Context, version string, co
 
 	resp, err := doGETWithRetry(ctx, httpClient, repoURL)
 	if err != nil {
-		logf("Failed to look up JGRPP release %s: %v", version, err)
+		logLine(messages.Text("logs.jgrpp_lookup_failed", messages.Values{"Version": version, "Cause": err}))
 		return false
 	}
 	if resp.StatusCode != 200 {
 		resp.Body.Close()
-		logf("Failed to look up JGRPP release %s: HTTP %d", version, resp.StatusCode)
+		logLine(messages.Text("logs.jgrpp_lookup_http_error", messages.Values{"Version": version, "Status": resp.StatusCode}))
 		return false
 	}
 
@@ -124,7 +126,7 @@ func DownloadAndExtractVersionWithLogger(ctx context.Context, version string, co
 	decodeErr := json.NewDecoder(resp.Body).Decode(&releaseInfo)
 	resp.Body.Close()
 	if decodeErr != nil {
-		logf("Failed to parse JGRPP release info: %v", decodeErr)
+		logLine(messages.Text("logs.jgrpp_parse_failed", messages.Values{"Cause": decodeErr}))
 		return false
 	}
 
@@ -138,20 +140,20 @@ func DownloadAndExtractVersionWithLogger(ctx context.Context, version string, co
 
 	downloadURL, assetName := findReleaseAsset(releaseInfo.Assets, aliases)
 	if downloadURL == "" {
-		logf("No downloadable asset found for %s (OS type %s)", tagName, osType)
+		logLine(messages.Text("logs.no_jgrpp_asset", messages.Values{"Tag": tagName, "OS": osType}))
 		return false
 	}
 
 	archivePath := filepath.Join(downloadDir, assetName)
-	logf("Downloading version: %s", tagName)
+	logLine(messages.Text("logs.downloading_tag", messages.Values{"Tag": tagName}))
 
 	if err := os.MkdirAll(downloadDir, 0755); err != nil {
-		logf("Failed to create download directory %s: %v", downloadDir, err)
+		logLine(messages.Text("logs.create_download_directory_failed", messages.Values{"Path": downloadDir, "Cause": err}))
 		return false
 	}
 
 	if err := downloadAndExtractTo(ctx, downloadClient, downloadURL, archivePath, downloadDir, osType, logger, progress); err != nil {
-		logf("Failed to install %s: %v", assetName, err)
+		logLine(messages.Text("logs.install_failed", messages.Values{"Asset": assetName, "Cause": err}))
 		return false
 	}
 	return true

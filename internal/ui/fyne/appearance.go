@@ -2,10 +2,8 @@ package fyne
 
 import (
 	"context"
-	"fmt"
 	"image/color"
 	neturl "net/url"
-	"strings"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
@@ -13,6 +11,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"runttd/internal/messages"
 	"runttd/internal/platform"
 )
 
@@ -48,10 +47,10 @@ func (um *UIManager) startUpdateCheck(headerRight *fyne.Container) {
 // addUpdatePill prepends a pill that opens the release page to the header. Call
 // it on the UI thread, inside fyne.Do or a UI callback.
 func (um *UIManager) addUpdatePill(headerRight *fyne.Container, tag, releaseURL string) {
-	pill := um.newViewButton("↻  Update to "+tag, func() {
+	pill := um.newViewButton(messages.Text("appearance.update_available", messages.Values{"Version": tag}), func() {
 		if u, perr := neturl.Parse(releaseURL); perr == nil {
 			if err := fyne.CurrentApp().OpenURL(u); err != nil {
-				um.Logger.Append(fmt.Sprintf("could not open the release page for %s: %v", tag, err))
+				um.Logger.Append(messages.Text("logs.release_page_failed", messages.Values{"Tag": tag, "Cause": err}))
 			}
 		}
 	})
@@ -82,18 +81,18 @@ func (um *UIManager) setAutoLaunchProfile(name string) {
 	}
 }
 
-// themeModes are the theme control's options; System follows the OS setting.
-var themeModes = []string{"Light", "Dark", "System"}
+// The option codes are the values persisted in ThemeVariant.
+var themeModeOptions = optionTable{
+	{"light", messages.Text("appearance.light")},
+	{"dark", messages.Text("appearance.dark")},
+	{"system", messages.Text("settings.system")},
+}
 
 func themeModeLabel(variant string) string {
-	switch variant {
-	case "light":
-		return "Light"
-	case "system":
-		return "System"
-	default:
-		return "Dark"
+	if label := themeModeOptions.label(variant); label != "" {
+		return label
 	}
+	return themeModeOptions.label("dark")
 }
 
 // showThemeCustomizer opens the header popover for theme mode and accent colour.
@@ -104,8 +103,9 @@ func (um *UIManager) showThemeCustomizer(pos fyne.Position) {
 
 	var pop *widget.PopUp
 	var updateButtons func()
-	modeSelect := NewSegmentedRadio(themeModes, currentMode, func(s string) {
-		apply(strings.ToLower(s), um.Config.AccentPreset)
+	modeSelect := NewSegmentedRadio(themeModeOptions.labels(), currentMode, func(s string) {
+		variant, _ := themeModeOptions.code(s)
+		apply(variant, um.Config.AccentPreset)
 		updateButtons()
 	}, func() { pop.Hide() })
 
@@ -151,9 +151,9 @@ func (um *UIManager) showThemeCustomizer(pos fyne.Position) {
 	updateButtons()
 
 	content := container.NewVBox(
-		widget.NewLabel("Theme"),
+		widget.NewLabel(messages.Text("appearance.theme")),
 		modeSelect.Container,
-		widget.NewLabel("Accent colour"),
+		widget.NewLabel(messages.Text("appearance.accent")),
 		colorGrid,
 	)
 

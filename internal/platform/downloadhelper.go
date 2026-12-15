@@ -2,13 +2,15 @@ package platform
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"runttd/internal/messages"
 )
 
 // ProgressFunc reports download progress; total is -1 when the size is unknown.
@@ -44,7 +46,7 @@ func downloadAndExtractTo(ctx context.Context, client *http.Client, url, archive
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		return fmt.Errorf("HTTP %d", resp.StatusCode)
+		return errors.New(messages.Text("download.http_status", messages.Values{"Status": resp.StatusCode}))
 	}
 
 	file, err := os.Create(archivePath)
@@ -89,7 +91,7 @@ func extractIntoVersionFolder(archivePath, downloadDir, osTag string, logger *Lo
 		return err
 	}
 	if len(entries) == 0 {
-		return fmt.Errorf("archive %s extracted no files", filepath.Base(archivePath))
+		return errors.New(messages.Text("extract.empty_archive", messages.Values{"Archive": filepath.Base(archivePath)}))
 	}
 
 	src := tmp
@@ -114,7 +116,7 @@ func swapInVersionFolder(src, dst, downloadDir string, rename func(string, strin
 	}
 	// Any other stat error is ambiguous; refuse rather than risk the old install.
 	if statErr != nil {
-		return fmt.Errorf("could not check existing install: %w", statErr)
+		return messages.Wrap("download.check_install_failed", statErr, nil)
 	}
 
 	backupDir, err := os.MkdirTemp(downloadDir, ".bak-")
@@ -125,13 +127,13 @@ func swapInVersionFolder(src, dst, downloadDir string, rename func(string, strin
 	// A locked old install can't be backed up; abort and leave it untouched.
 	if err := rename(dst, backup); err != nil {
 		os.RemoveAll(backupDir)
-		return fmt.Errorf("could not back up existing install: %w", err)
+		return messages.Wrap("download.backup_failed", err, nil)
 	}
 
 	if err := rename(src, dst); err != nil {
 		// If the restore fails too, the backup is the only intact copy; keep it and report its path.
 		if restoreErr := rename(backup, dst); restoreErr != nil {
-			return fmt.Errorf("install update failed (%w) and the previous version could not be restored (%v); it is preserved at %s", err, restoreErr, backup)
+			return messages.Wrap("download.restore_failed", err, messages.Values{"RestoreError": restoreErr, "Path": backup})
 		}
 		os.RemoveAll(backupDir)
 		return err
@@ -139,7 +141,7 @@ func swapInVersionFolder(src, dst, downloadDir string, rename func(string, strin
 
 	// The new install is in place, so a leftover backup only needs logging.
 	if err := os.RemoveAll(backupDir); err != nil && logger != nil {
-		logger.Append(fmt.Sprintf("Could not remove backup of replaced install: %v", err))
+		logger.Append(messages.Text("logs.install_backup_cleanup_failed", messages.Values{"Cause": err}))
 	}
 	return nil
 }

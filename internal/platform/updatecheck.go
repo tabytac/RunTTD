@@ -3,13 +3,14 @@ package platform
 import (
 	"context"
 	"encoding/json"
-	"fmt"
+	"errors"
 	"net/http"
 	"strings"
 
 	"golang.org/x/mod/semver"
 
 	"runttd/internal/domain"
+	"runttd/internal/messages"
 )
 
 // runttdReleasesURL is the GitHub API endpoint for RunTTD's own latest release.
@@ -25,19 +26,19 @@ func LatestRunTTDRelease(ctx context.Context) (tag string, htmlURL string, err e
 func latestReleaseFrom(ctx context.Context, url string) (string, string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return "", "", fmt.Errorf("failed to create request: %w", err)
+		return "", "", messages.Wrap("updates.request_failed", err, nil)
 	}
 	resp, err := httpClient.Do(req)
 	if err != nil {
-		return "", "", fmt.Errorf("failed to get latest release: %w", err)
+		return "", "", messages.Wrap("updates.fetch_failed", err, nil)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return "", "", fmt.Errorf("failed to get latest release: HTTP %d", resp.StatusCode)
+		return "", "", errors.New(messages.Text("updates.http_error", messages.Values{"Status": resp.StatusCode}))
 	}
 	var info domain.ReleaseInfo
 	if err := json.NewDecoder(resp.Body).Decode(&info); err != nil {
-		return "", "", fmt.Errorf("failed to parse latest release: %w", err)
+		return "", "", messages.Wrap("updates.parse_failed", err, nil)
 	}
 	return info.TagName, info.HTMLURL, nil
 }

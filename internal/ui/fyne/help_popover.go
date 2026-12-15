@@ -6,6 +6,8 @@ import (
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
+
+	"runttd/internal/messages"
 )
 
 // showHelp opens the status legend and shortcut list in a popover with its top
@@ -17,12 +19,12 @@ func (um *UIManager) showHelp(pos fyne.Position) {
 		return d
 	}
 	status := container.New(layout.NewFormLayout(),
-		mark(DotGreen), widget.NewLabel("Ready: installed and current"),
-		mark(DotOrange), widget.NewLabel("Update available: Run downloads it first"),
-		mark(DotRed), widget.NewLabel("Not installed: Run downloads it"),
-		mark(DotGrey), widget.NewLabel("Checking what is installed"),
-		newStartupMarker(), widget.NewLabel("Launches when RunTTD opens"),
-		newSetupWarning(), widget.NewLabel("Setup issue: see the profile's details"),
+		mark(DotGreen), widget.NewLabel(messages.Text("help.ready_installed_and_current")),
+		mark(DotOrange), widget.NewLabel(messages.Text("help.update_available_run_downloads_it_first")),
+		mark(DotRed), widget.NewLabel(messages.Text("help.not_installed_run_downloads_it")),
+		mark(DotGrey), widget.NewLabel(messages.Text("help.checking_what_is_installed")),
+		newStartupMarker(), widget.NewLabel(messages.Text("help.launches_when_runttd_opens")),
+		newSetupWarning(), widget.NewLabel(messages.Text("help.setup_issue_see_the_profiles_details")),
 	)
 
 	key := func(k string) fyne.CanvasObject {
@@ -31,26 +33,26 @@ func (um *UIManager) showHelp(pos fyne.Position) {
 		return l
 	}
 	keys := container.New(layout.NewFormLayout(),
-		key("1-9, 0"), widget.NewLabel("Launch that profile"),
-		key("Enter"), widget.NewLabel("Run the selected profile"),
-		key("Up, Down"), widget.NewLabel("Select a profile"),
-		key("Alt+Up/Down"), widget.NewLabel("Move the selected profile"),
-		key("Delete"), widget.NewLabel("Delete it. Ctrl+Z restores it"),
-		key("Ctrl+N"), widget.NewLabel("New profile"),
-		key("Ctrl+D"), widget.NewLabel("Duplicate profile"),
-		key("Ctrl+F"), widget.NewLabel("Search profiles"),
-		key("Ctrl+,"), widget.NewLabel("Settings"),
-		key("F5"), widget.NewLabel("Check installs and updates again"),
-		key("Esc"), widget.NewLabel("Clear the search, or go back"),
-		key("F1"), widget.NewLabel("This help"),
+		key(messages.Text("key.digits")), widget.NewLabel(messages.Text("help.launch_that_profile")),
+		key(messages.Text("key.enter")), widget.NewLabel(messages.Text("help.run_the_selected_profile")),
+		key(messages.Text("key.arrows")), widget.NewLabel(messages.Text("help.select_a_profile")),
+		key(messages.Text("key.reorder")), widget.NewLabel(messages.Text("help.move_the_selected_profile")),
+		key(messages.Text("key.delete")), widget.NewLabel(messages.Text("help.delete_it_ctrl_z_restores_it")),
+		key(messages.Text("key.new")), widget.NewLabel(messages.Text("profile.new")),
+		key(messages.Text("key.duplicate")), widget.NewLabel(messages.Text("help.duplicate_profile")),
+		key(messages.Text("key.find")), widget.NewLabel(messages.Text("help.search_profiles")),
+		key(messages.Text("key.settings")), widget.NewLabel(messages.Text("settings.title")),
+		key(messages.Text("key.refresh")), widget.NewLabel(messages.Text("help.check_installs_and_updates_again")),
+		key(messages.Text("key.escape")), widget.NewLabel(messages.Text("help.clear_the_search_or_go_back")),
+		key(messages.Text("key.help")), widget.NewLabel(messages.Text("help.this_help")),
 	)
 
 	content := container.NewVBox(
 		container.NewGridWithColumns(2,
-			container.NewVBox(NewSectionHeader("Profile status"), status),
-			container.NewVBox(NewSectionHeader("Keyboard"), keys),
+			container.NewVBox(NewSectionHeader(messages.Text("help.profile_status")), status),
+			container.NewVBox(NewSectionHeader(messages.Text("help.keyboard")), keys),
 		),
-		mutedLabel("Right-click a profile to edit it. Drag rows to reorder them."),
+		mutedLabel(messages.Text("help.right_click_a_profile_to_edit")),
 	)
 	c := um.Window.Canvas()
 	pop := widget.NewPopUp(container.NewPadded(content), c)

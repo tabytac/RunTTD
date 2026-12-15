@@ -3,11 +3,13 @@
 package platform
 
 import (
-	"fmt"
+	"errors"
 	"runtime"
+
+	"runttd/internal/messages"
 )
 
 // CreateShortcut returns an error; RunTTD writes shortcuts only on its three release targets.
 func CreateShortcut(destDir string, spec ShortcutSpec) (string, error) {
-	return "", fmt.Errorf("creating shortcuts is not supported on %s", runtime.GOOS)
+	return "", errors.New(messages.Text("shortcut.unsupported", messages.Values{"OS": runtime.GOOS}))
 }

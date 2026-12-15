@@ -5,7 +5,7 @@
 [![Downloads](https://img.shields.io/github/downloads/tabytac/RunTTD/total)](https://github.com/tabytac/RunTTD/releases)
 [![License](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-blue.svg)](LICENSE)
 
-A small desktop launcher for OpenTTD and JGR's Patchpack (JGRPP). It downloads the version you want, from vanilla stable, vanilla nightly or JGRPP, and keeps your servers, saves and launch options grouped into profiles.
+A small desktop launcher for OpenTTD and JGR's Patchpack (JGRPP). RunTTD downloads vanilla releases, nightly builds or JGRPP. Profiles keep your servers, saves and launch options together.
 
 <p align="center">
   <picture>
@@ -73,7 +73,7 @@ Each profile stores:
 | **NewGRF scan behaviour** | How OpenTTD scans and loads NewGRFs at startup |
 | **Custom arguments** | Extra command-line flags passed straight to the OpenTTD executable |
 
-Create, edit, duplicate and delete profiles from the main window. Everything lives in `runttd-config.json`, next to the executable on Windows and Linux, or in `~/Library/Application Support/RunTTD/` for the Mac app. The UI covers all of it, but you can edit the file by hand too.
+Create, edit, duplicate and delete profiles from the main window. Everything lives in `runttd-config.json`, next to the executable on Windows and Linux, or in `~/Library/Application Support/RunTTD/` for the Mac app. You can also edit the file by hand.
 
 The **Installs** screen lists every downloaded version grouped by client, with its size on disk and the profiles that use it. One click cleans up the versions nothing uses.
 
@@ -108,14 +108,12 @@ Click **Settings** at the bottom of the profile list. The options sit in four ta
 
 ## Known issues
 
-Things that are rough or untested:
-
 - **The Mac app isn't signed by Apple.** The first time you open each new version, macOS blocks it until you click **Open Anyway**, as described in [Getting started](#getting-started). macOS also asks before RunTTD first uses your Documents folder, and (on macOS 15 or later) before a game it starts first joins a server on your local network. It may ask again after an update.
 - **On a Mac, a profile shortcut opens a Terminal window.** It shows the launch progress, and you can close it once the game starts; the game keeps running. Because the game then runs from Terminal, macOS asks the first time whether Terminal may use your Documents folder.
 - **Linux is only tested through WSL on amd64.** Native Linux desktops, Wayland and other architectures may work. I haven't tried them.
 - **On Linux, RunTTD only uses the generic build.** It downloads `linux-generic-amd64`, not the Debian or Ubuntu packages or the dedicated-server builds. You can still point a custom executable profile at another build you installed yourself, but dedicated-server builds are headless and won't run as a playable client.
 - **Error handling is best-effort.** If a download or extraction fails, RunTTD cleans up the partial archive, logs what went wrong when verbose logging is on, and stops rather than retrying. It does try several archive formats and URLs first.
-- **Not heavily tested across odd config combinations.** It works for the setups I use. Unusual path, version or profile combinations may surface bugs.
+- **Not heavily tested across odd config combinations.** It works for the setups I use. Unusual path, version or profile combinations may cause errors.
 - **No invite-code join.** The Server IP:Port field only takes a plain `host:port`. OpenTTD's `+XXXXXXXX` invite codes don't work here, so join those servers from the in-game server browser instead.
 - **Toggling per-client subfolders does not migrate existing installs.** Switching it on or off does not move folders you already downloaded, so RunTTD won't find them in the new location and downloads them again on the next launch. It leaves the old folders where they are. Move or delete them yourself.
 
@@ -142,6 +140,21 @@ go build -trimpath -ldflags "-s -w" -o dist/RunTTD ./cmd/runttd
 # macOS: RunTTD.app in dist/RunTTD-macos-universal.dmg
 bash packaging/macos/package.sh dev
 ```
+
+## Translations
+
+RunTTD embeds [the English catalog](internal/messages/catalog/en.json) for the window and command line.
+To add a language, create a JSON file in the same directory named for its locale, such as
+`fr.json`, and rebuild. RunTTD matches the system's preferred languages and uses English
+for missing messages or templates it can't render. On Windows, it uses your preferred
+display languages. RunTTD skips rejected optional catalogs
+and reports the file and error in the launcher's log or on CLI stderr.
+Keep the message IDs and named values such as `{{.Profile}}`.
+For messages with counts, provide the plural forms your language uses, including `other`.
+Keep CLI flags, command examples, filenames and product names intact. Use distinct labels
+within each option group. Version preset labels should differ from release tags and stored
+aliases such as `latest-testing`. The `messages.English` calls supply generated names stored on
+disk and the fixed `--version` output.
 
 ## License
 

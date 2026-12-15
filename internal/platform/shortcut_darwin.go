@@ -3,10 +3,11 @@
 package platform
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"runttd/internal/messages"
 )
 
 // CreateShortcut writes a double-clickable .command script into destDir and returns
@@ -34,7 +35,7 @@ func CreateShortcut(destDir string, spec ShortcutSpec) (string, error) {
 	b.WriteString("\n")
 
 	if err := os.WriteFile(path, []byte(b.String()), 0o755); err != nil {
-		return "", fmt.Errorf("could not write %s: %w", path, err)
+		return "", messages.Wrap("shortcut.write_failed", err, messages.Values{"Path": path})
 	}
 	return path, nil
 }

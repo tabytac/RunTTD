@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"runttd/internal/domain"
+	"runttd/internal/messages"
 )
 
 // ProcessObserver receives the log output and start notification of a launched game.
@@ -49,7 +50,7 @@ func StartOpenTTD(
 					saveFile = gamePath
 				}
 			} else {
-				obs.LogImportant(fmt.Sprintf("Save path not found: %s (%v)", gamePath, err))
+				obs.LogImportant(messages.Text("logs.save_missing", messages.Values{"Path": gamePath, "Cause": err}))
 			}
 		}
 	}
@@ -66,11 +67,11 @@ func StartOpenTTD(
 			if len(appGlob) > 0 {
 				exePath = appGlob[0]
 			} else {
-				obs.LogImportant(fmt.Sprintf("Executable not found in %s or its .app bundles", versionFolder))
+				obs.LogImportant(messages.Text("logs.executable_missing_mac", messages.Values{"Folder": versionFolder}))
 				return false, neverStarted
 			}
 		} else {
-			obs.LogImportant(fmt.Sprintf("Executable not found in %s", versionFolder))
+			obs.LogImportant(messages.Text("logs.executable_missing", messages.Values{"Folder": versionFolder}))
 			return false, neverStarted
 		}
 	}
@@ -81,9 +82,9 @@ func StartOpenTTD(
 
 	cmd := exec.CommandContext(ctx, exePath, args...)
 	if len(args) > 0 {
-		obs.LogVerbose(fmt.Sprintf("Running command: %s %v", exePath, args))
+		obs.LogVerbose(messages.Text("logs.command", messages.Values{"Path": exePath, "Args": args}))
 	} else {
-		obs.LogVerbose(fmt.Sprintf("Running command: %s", exePath))
+		obs.LogVerbose(messages.Text("logs.command_no_args", messages.Values{"Path": exePath}))
 	}
 	cmd.SysProcAttr = GetDetachedSysProcAttr()
 
@@ -91,11 +92,11 @@ func StartOpenTTD(
 	stderr, _ := cmd.StderrPipe()
 
 	if err := cmd.Start(); err != nil {
-		obs.LogImportant(fmt.Sprintf("Failed to start OpenTTD: %v", err))
+		obs.LogImportant(messages.Text("logs.start_failed", messages.Values{"Cause": err}))
 		return false, neverStarted
 	}
 
-	obs.LogImportant("OpenTTD started")
+	obs.LogImportant(messages.Text("logs.game_started"))
 	obs.OnStarted()
 
 	go func() {
@@ -107,16 +108,16 @@ func StartOpenTTD(
 	go func() {
 		scanner := bufio.NewScanner(stderr)
 		for scanner.Scan() {
-			obs.LogVerbose("ERR: " + scanner.Text())
+			obs.LogVerbose(messages.Text("logs.game_stderr", messages.Values{"Line": scanner.Text()}))
 		}
 	}()
 	exited := make(chan struct{})
 	exitCode := -1
 	go func() {
 		if err := cmd.Wait(); err != nil {
-			obs.LogImportant(fmt.Sprintf("OpenTTD exited with error: %v", err))
+			obs.LogImportant(messages.Text("logs.game_exit_error", messages.Values{"Cause": err}))
 		} else {
-			obs.LogVerbose("OpenTTD exited normally")
+			obs.LogVerbose(messages.Text("logs.game_exited"))
 		}
 		if cmd.ProcessState != nil {
 			exitCode = cmd.ProcessState.ExitCode()

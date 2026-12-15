@@ -5,6 +5,8 @@ import (
 	"os"
 	"sync"
 	"time"
+
+	"runttd/internal/messages"
 )
 
 // Logger keeps the session log in memory, capped at 2000 lines, and can also
@@ -46,7 +48,7 @@ func (l *Logger) Append(s string) {
 		// channel, so its failure must leave a trace.
 		if err := appendToLogFile(l.logPath, s); err != nil && !l.fileWarned {
 			l.fileWarned = true
-			l.lines = append(l.lines, fmt.Sprintf("Log to file is on, but %s could not be written: %v", l.logPath, err))
+			l.lines = append(l.lines, messages.Text("logs.file_write_warning", messages.Values{"Path": l.logPath, "Cause": err}))
 		}
 	}
 }

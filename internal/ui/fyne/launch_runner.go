@@ -2,17 +2,18 @@ package fyne
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/widget"
 
+	apppkg "runttd/internal/app"
 	"runttd/internal/domain"
+	"runttd/internal/messages"
 	"runttd/internal/platform"
 )
 
-type launchPipelineFunc func(ctx context.Context, profile domain.Profile, updateStatus func(string), onProgress platform.ProgressFunc, onError func())
+type launchPipelineFunc func(ctx context.Context, profile domain.Profile, updateStatus func(string), onProgress platform.ProgressFunc) apppkg.LaunchResult
 
 // startLaunch runs the pipeline for the profile at idx. It owns the guard, cancel,
 // status and completion because a launch outlives the view that starts it; onStatus
@@ -34,28 +35,28 @@ func (um *UIManager) startLaunch(idx int, onStatus func(string), onProgress plat
 			onStatus(status)
 		}
 	}
-	emit("Starting " + profile.Name)
+	emit(messages.Text("launch.starting_profile", messages.Values{"Name": profile.Name}))
 
 	pipeline := um.launchPipeline
 	if pipeline == nil {
 		pipeline = um.launchProfile
 	}
-	failed := false
 	um.startAsync(func() {
+		result := apppkg.LaunchStartError
 		defer fyne.Do(func() {
 			um.launchInProgress = false
 			cancel()
 			um.launchCancel = nil
 			um.hideLaunchCancel() // a log view opened over this launch has its own Cancel showing
-			um.finishLaunch(failed, profile.Name)
+			um.finishLaunch(result, profile.Name)
 		})
-		pipeline(ctx, profile,
+		result = pipeline(ctx, profile,
 			func(status string) { fyne.Do(func() { emit(status) }) },
 			func(done, total int64) {
 				// The pipeline sends no status when extraction starts, so emit one; extraction cannot be cancelled.
 				if total > 0 && done >= total {
 					fyne.Do(func() {
-						emit("Extracting, which can take a moment for large installs")
+						emit(messages.Text("launch.extracting"))
 						um.hideLaunchCancel()
 					})
 				}
@@ -63,7 +64,6 @@ func (um *UIManager) startLaunch(idx int, onStatus func(string), onProgress plat
 					onProgress(done, total)
 				}
 			},
-			func() { failed = true },
 		)
 	})
 	return true
@@ -81,10 +81,10 @@ func (um *UIManager) publishLaunchStatus(status string) {
 
 // finishLaunch settles the band and buttons on the current view once a launch
 // ends, for the same reason publishLaunchStatus does not use captured widgets.
-func (um *UIManager) finishLaunch(failed bool, profileName string) {
+func (um *UIManager) finishLaunch(result apppkg.LaunchResult, profileName string) {
 	um.launchStatus = ""
 	if um.mainView != nil {
-		um.mainView.finishLaunch(failed, profileName)
+		um.mainView.finishLaunch(result, profileName)
 	}
 }
 
@@ -93,7 +93,7 @@ func (um *UIManager) finishLaunch(failed bool, profileName string) {
 func (mv *mainView) launchIndex(idx int) {
 	um := mv.um
 	if idx < 0 || idx >= len(um.Config.Profiles) {
-		um.showError("select a profile to launch")
+		um.showError(messages.Text("launch.select_a_profile_to_launch"))
 		return
 	}
 	if um.Config.AutoOpenLog {
@@ -151,7 +151,7 @@ func (mv *mainView) launchIndex(idx int) {
 
 // finishLaunch settles the band and buttons once a launch ends. It runs on the
 // current view, which may not be the one that started the launch.
-func (mv *mainView) finishLaunch(failed bool, profileName string) {
+func (mv *mainView) finishLaunch(result apppkg.LaunchResult, profileName string) {
 	um := mv.um
 	mv.launchInProgress = false
 	mv.launchCancel = nil
@@ -160,19 +160,17 @@ func (mv *mainView) finishLaunch(failed bool, profileName string) {
 	mv.launchBar.Hide()
 	mv.runBtn.Enable()
 	mv.updateButtonStates()
-	if failed {
-		// A cancel reports as a failure, but the user asked for it, so skip the red and the logs button.
-		if !strings.HasPrefix(mv.launchPhase.Text, "Cancelled") {
+	if result != apppkg.LaunchStarted {
+		if result != apppkg.LaunchCancelled {
 			mv.launchPhase.Importance = widget.DangerImportance
 			mv.launchLogsBtn.Show()
 		}
-		mv.launchPhase.SetText(strings.TrimPrefix(mv.launchPhase.Text, "Failed: "))
 		mv.launchPhase.Refresh()
 		return
 	}
 	mv.launchPhase.Importance = widget.MediumImportance
 	mv.launchPhase.TextStyle = fyne.TextStyle{Bold: true}
-	mv.launchPhase.SetText("Launched " + profileName)
+	mv.launchPhase.SetText(messages.Text("launch.launched_profile", messages.Values{"Name": profileName}))
 	mv.launchPhase.Refresh()
 	if um.profileListRefresh != nil {
 		um.profileListRefresh() // launchProfile already invalidated the disk cache on a fresh download

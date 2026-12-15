@@ -2,6 +2,7 @@ package platform
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"strings"
 
 	"runttd/internal/domain"
+	"runttd/internal/messages"
 )
 
 var (
@@ -116,11 +118,11 @@ func selectManifestAsset(ids, aliases, exts []string) (string, int) {
 func osDisplayHint(osType string) string {
 	switch {
 	case strings.Contains(osType, "linux"):
-		return "Linux"
+		return messages.Text("platform.linux")
 	case strings.Contains(osType, "mac") || strings.Contains(osType, "darwin"):
-		return "macOS"
+		return messages.Text("platform.macos")
 	default:
-		return "Windows"
+		return messages.Text("platform.windows")
 	}
 }
 
@@ -129,15 +131,15 @@ func FetchNightlyManifest(ctx context.Context, base, year, version string) (doma
 	url := fmt.Sprintf("%s/%s/%s/manifest.yaml", strings.TrimRight(base, "/"), year, version)
 	resp, err := doGETWithRetry(ctx, httpClient, url)
 	if err != nil {
-		return domain.NightlyManifestData{}, fmt.Errorf("failed to fetch nightly manifest: %w", err)
+		return domain.NightlyManifestData{}, messages.Wrap("cdn.nightly_manifest_fetch_failed", err, nil)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		return domain.NightlyManifestData{}, fmt.Errorf("failed to fetch nightly manifest: HTTP %d", resp.StatusCode)
+		return domain.NightlyManifestData{}, errors.New(messages.Text("cdn.nightly_manifest_http_error", messages.Values{"Status": resp.StatusCode}))
 	}
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return domain.NightlyManifestData{}, fmt.Errorf("failed to read nightly manifest: %w", err)
+		return domain.NightlyManifestData{}, messages.Wrap("cdn.nightly_manifest_read_failed", err, nil)
 	}
 	return ParseReleaseManifest(string(body)), nil
 }
@@ -148,15 +150,15 @@ func FetchReleaseManifest(ctx context.Context, base, version string) (domain.Nig
 	url := fmt.Sprintf("%s/%s/manifest.yaml", strings.TrimRight(base, "/"), version)
 	resp, err := doGETWithRetry(ctx, httpClient, url)
 	if err != nil {
-		return domain.NightlyManifestData{}, fmt.Errorf("failed to fetch release manifest: %w", err)
+		return domain.NightlyManifestData{}, messages.Wrap("cdn.release_manifest_fetch_failed", err, nil)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		return domain.NightlyManifestData{}, fmt.Errorf("failed to fetch release manifest: HTTP %d", resp.StatusCode)
+		return domain.NightlyManifestData{}, errors.New(messages.Text("cdn.release_manifest_http_error", messages.Values{"Status": resp.StatusCode}))
 	}
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return domain.NightlyManifestData{}, fmt.Errorf("failed to read release manifest: %w", err)
+		return domain.NightlyManifestData{}, messages.Wrap("cdn.release_manifest_read_failed", err, nil)
 	}
 	return ParseReleaseManifest(string(body)), nil
 }
@@ -171,15 +173,15 @@ func FetchRecentNightlyVersions(ctx context.Context, base string, limit int) ([]
 
 	resp, err := doGETWithRetry(ctx, httpClient, baseTrimmed+"/")
 	if err != nil {
-		return nil, fmt.Errorf("failed to fetch nightly root index: %w", err)
+		return nil, messages.Wrap("cdn.nightly_index_fetch_failed", err, nil)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		return nil, fmt.Errorf("failed to fetch nightly root index: HTTP %d", resp.StatusCode)
+		return nil, errors.New(messages.Text("cdn.nightly_index_http_error", messages.Values{"Status": resp.StatusCode}))
 	}
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read nightly root index: %w", err)
+		return nil, messages.Wrap("cdn.nightly_index_read_failed", err, nil)
 	}
 
 	years := ParseCDNYearFoldersFromHTML(string(body))
@@ -245,19 +247,19 @@ func FetchAvailableVersionsForClient(ctx context.Context, client string, cfg *do
 		}
 		resp, err := doGETWithRetry(ctx, httpClient, base)
 		if err != nil {
-			return nil, fmt.Errorf("failed to fetch vanilla index: %w", err)
+			return nil, messages.Wrap("cdn.vanilla_index_fetch_failed", err, nil)
 		}
 		defer resp.Body.Close()
 		if resp.StatusCode != 200 {
-			return nil, fmt.Errorf("failed to fetch vanilla index: HTTP %d", resp.StatusCode)
+			return nil, errors.New(messages.Text("cdn.vanilla_index_http_error", messages.Values{"Status": resp.StatusCode}))
 		}
 		body, err := io.ReadAll(resp.Body)
 		if err != nil {
-			return nil, fmt.Errorf("failed to read vanilla index: %w", err)
+			return nil, messages.Wrap("cdn.vanilla_index_read_failed", err, nil)
 		}
 		return ParseCDNVersionFoldersFromHTML(string(body)), nil
 	default:
-		return nil, fmt.Errorf("unknown client: %s", client)
+		return nil, errors.New(messages.Text("cdn.unknown_client", messages.Values{"Client": client}))
 	}
 }
 
@@ -297,9 +299,9 @@ func CheckForNewVersionForClientTrack(ctx context.Context, client string, cfg *d
 // DownloadAndExtractVersionForClientWithLogger installs version of client into its
 // download directory, logging progress and failures. It reports whether it succeeded.
 func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, client string, cfg *domain.Config, logger *Logger, progress ProgressFunc) bool {
-	logf := func(format string, args ...any) {
+	logLine := func(line string) {
 		if logger != nil {
-			logger.Append(fmt.Sprintf(format, args...))
+			logger.Append(line)
 		}
 	}
 	if client == "jgrpp" {
@@ -334,7 +336,7 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 
 	downloadDir := ClientDownloadDir(cfg, client)
 	if err := os.MkdirAll(downloadDir, 0755); err != nil {
-		logf("Could not create download folder %s: %v", downloadDir, err)
+		logLine(messages.Text("logs.create_download_folder_failed", messages.Values{"Path": downloadDir, "Cause": err}))
 		return false
 	}
 
@@ -348,24 +350,23 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 	if client == "vanilla-nightly" && nightlyYear != "" {
 		manifest, err := FetchNightlyManifest(ctx, baseTrimmed, nightlyYear, version)
 		if err != nil {
-			logf("Nightly manifest fetch failed: %v", err)
+			logLine(messages.Text("logs.nightly_manifest_failed", messages.Values{"Cause": err}))
 		} else {
 			osType := resolveOSType(cfg)
 			id, aliasIdx := selectManifestAsset(manifest.FileIDs, platformAliases, preferredExtsForOS(osType))
 			if id == "" {
-				logf("No %s build exists for nightly %s; install skipped.", osDisplayHint(osType), version)
+				logLine(messages.Text("logs.no_nightly_build", messages.Values{"OS": osDisplayHint(osType), "Version": version}))
 				return false // the manifest is authoritative, so don't guess URLs
 			}
 			if aliasIdx > 0 {
-				logf("No %s build for %s, so using %s, which runs through emulation on this platform.",
-					osType, version, platformAliases[aliasIdx])
+				logLine(messages.Text("logs.build_emulation", messages.Values{"OS": osType, "Version": version, "Asset": platformAliases[aliasIdx]}))
 			}
 			matchedTag := canonicalOSTag(platformAliases[aliasIdx])
 			url := fmt.Sprintf("%s/%s/%s/%s", baseTrimmed, nightlyYear, version, id)
-			logf("Nightly selected asset: %s", url)
+			logLine(messages.Text("logs.selected_nightly_asset", messages.Values{"URL": url}))
 			archivePath := filepath.Join(downloadDir, id)
 			if err := downloadAndExtractTo(ctx, downloadClient, url, archivePath, downloadDir, matchedTag, logger, progress); err != nil {
-				logf("Nightly asset failed (%s): %v", url, err)
+				logLine(messages.Text("logs.nightly_asset_failed", messages.Values{"URL": url, "Cause": err}))
 				return false
 			}
 			return true
@@ -375,24 +376,23 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 	if client == "vanilla" {
 		manifest, err := FetchReleaseManifest(ctx, baseTrimmed, version)
 		if err != nil {
-			logf("Release manifest fetch failed (%s); trying candidate URLs: %v", version, err)
+			logLine(messages.Text("logs.release_manifest_failed", messages.Values{"Version": version, "Cause": err}))
 		} else {
 			osType := resolveOSType(cfg)
 			id, aliasIdx := selectManifestAsset(manifest.FileIDs, platformAliases, preferredExtsForOS(osType))
 			if id == "" {
-				logf("No %s build exists for %s; install skipped.", osDisplayHint(osType), version)
+				logLine(messages.Text("logs.no_release_build", messages.Values{"OS": osDisplayHint(osType), "Version": version}))
 				return false // the manifest is authoritative, so don't guess URLs
 			}
 			if aliasIdx > 0 {
-				logf("No %s build for %s, so using %s, which runs through emulation on this platform.",
-					osType, version, platformAliases[aliasIdx])
+				logLine(messages.Text("logs.build_emulation", messages.Values{"OS": osType, "Version": version, "Asset": platformAliases[aliasIdx]}))
 			}
 			matchedTag := canonicalOSTag(platformAliases[aliasIdx])
 			url := baseTrimmed + "/" + version + "/" + id
-			logf("Selected asset: %s", url)
+			logLine(messages.Text("logs.selected_asset", messages.Values{"URL": url}))
 			archivePath := filepath.Join(downloadDir, id)
 			if err := downloadAndExtractTo(ctx, downloadClient, url, archivePath, downloadDir, matchedTag, logger, progress); err != nil {
-				logf("Asset download failed (%s): %v", url, err)
+				logLine(messages.Text("logs.asset_download_failed", messages.Values{"URL": url, "Cause": err}))
 				return false
 			}
 			return true

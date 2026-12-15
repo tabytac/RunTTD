@@ -1,7 +1,6 @@
 package fyne
 
 import (
-	"fmt"
 	"strings"
 
 	"fyne.io/fyne/v2"
@@ -10,6 +9,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"runttd/internal/messages"
 	"runttd/internal/platform"
 )
 
@@ -130,8 +130,8 @@ func (um *UIManager) addPathField(s *section, label, value string, isFile bool) 
 			err = platform.RevealInFileManager(value)
 		}
 		if err != nil {
-			um.Logger.Append(fmt.Sprintf("Reveal failed for %s: %v", value, err))
-			um.showErrorf("could not open the folder: %w", err)
+			um.Logger.Append(messages.Text("logs.reveal_failed", messages.Values{"Path": value, "Cause": err}))
+			um.showErrorDialog(messages.Wrap("library.open_folder_failed", err, nil))
 		}
 	})
 	btn.Importance = widget.LowImportance

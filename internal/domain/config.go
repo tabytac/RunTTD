@@ -2,10 +2,11 @@ package domain
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/url"
 	"os"
 	"strings"
+
+	"runttd/internal/messages"
 )
 
 // Official endpoints. A config may override them with a custom mirror, but only
@@ -60,7 +61,7 @@ func NewDefaultConfig(parentDir, docsBasePath, osDefault string) *Config {
 		SubfolderPerClient: true,
 		VanillaMirror:      DefaultVanillaMirror,
 		NightlyMirror:      DefaultNightlyMirror,
-		Profiles:           []Profile{{Name: "Default", Version: "latest"}},
+		Profiles:           []Profile{{Name: messages.English("profile.default_name"), Version: "latest"}},
 	}
 }
 
@@ -78,14 +79,16 @@ func (c *Config) WindowSize() (w, h float32) {
 // ConfigParseError; it wraps the os error, such as os.ErrNotExist.
 type ConfigParseError struct{ err error }
 
-func (e *ConfigParseError) Error() string { return "failed to parse config file: " + e.err.Error() }
+func (e *ConfigParseError) Error() string {
+	return messages.Text("config.parse_failed", messages.Values{"Cause": e.err})
+}
 func (e *ConfigParseError) Unwrap() error { return e.err }
 
 // LoadConfig reads a config file. Invalid JSON returns a *ConfigParseError.
 func LoadConfig(filename string) (*Config, error) {
 	data, err := os.ReadFile(filename)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read config file: %w", err)
+		return nil, messages.Wrap("config.read_failed", err, nil)
 	}
 
 	var config Config
@@ -94,7 +97,7 @@ func LoadConfig(filename string) (*Config, error) {
 	}
 
 	if len(config.Profiles) == 0 {
-		config.Profiles = []Profile{{Name: "Default", Version: "latest"}}
+		config.Profiles = []Profile{{Name: messages.English("profile.default_name"), Version: "latest"}}
 	}
 
 	config.sanitizeURLs()
@@ -130,17 +133,17 @@ func SaveConfig(filename string, config *Config) error {
 	config.sanitizeURLs()
 	data, err := json.MarshalIndent(config, "", "  ")
 	if err != nil {
-		return fmt.Errorf("failed to marshal config: %w", err)
+		return messages.Wrap("config.marshal_failed", err, nil)
 	}
 
 	tmpFile := filename + ".tmp"
 	if err := os.WriteFile(tmpFile, data, 0644); err != nil {
-		return fmt.Errorf("failed to write temp config file: %w", err)
+		return messages.Wrap("config.write_failed", err, nil)
 	}
 
 	if err := os.Rename(tmpFile, filename); err != nil {
 		os.Remove(tmpFile)
-		return fmt.Errorf("failed to rename config file: %w", err)
+		return messages.Wrap("config.rename_failed", err, nil)
 	}
 
 	return nil

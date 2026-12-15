@@ -3,13 +3,15 @@
 package platform
 
 import (
-	"fmt"
+	"errors"
 	"path/filepath"
 	"runtime"
 	"strings"
 
 	ole "github.com/go-ole/go-ole"
 	"github.com/go-ole/go-ole/oleutil"
+
+	"runttd/internal/messages"
 )
 
 // CreateShortcut writes a .lnk into destDir and returns its path. It drives
@@ -29,33 +31,33 @@ func CreateShortcut(destDir string, spec ShortcutSpec) (path string, err error) 
 	// A panic crossing the COM boundary kills the process, silently on the windowsgui build.
 	defer func() {
 		if r := recover(); r != nil {
-			err = fmt.Errorf("creating the shortcut failed: %v", r)
+			err = errors.New(messages.Text("shortcut.panic", messages.Values{"Cause": r}))
 		}
 	}()
 
 	if err := ole.CoInitializeEx(0, ole.COINIT_APARTMENTTHREADED); err != nil {
 		// S_FALSE means this thread was already initialised, which is harmless.
 		if oleErr, ok := err.(*ole.OleError); !ok || oleErr.Code() != 1 {
-			return "", fmt.Errorf("could not initialise COM: %w", err)
+			return "", messages.Wrap("shortcut.com_failed", err, nil)
 		}
 	}
 	defer ole.CoUninitialize()
 
 	shellObj, err := oleutil.CreateObject("WScript.Shell")
 	if err != nil {
-		return "", fmt.Errorf("Windows Script Host is unavailable: %w", err)
+		return "", messages.Wrap("shortcut.wsh_unavailable", err, nil)
 	}
 	defer shellObj.Release()
 
 	shell, err := shellObj.QueryInterface(ole.IID_IDispatch)
 	if err != nil {
-		return "", fmt.Errorf("could not talk to Windows Script Host: %w", err)
+		return "", messages.Wrap("shortcut.wsh_failed", err, nil)
 	}
 	defer shell.Release()
 
 	created, err := oleutil.CallMethod(shell, "CreateShortcut", lnkPath)
 	if err != nil {
-		return "", fmt.Errorf("could not create %s: %w", lnkPath, err)
+		return "", messages.Wrap("shortcut.create_path_failed", err, messages.Values{"Path": lnkPath})
 	}
 	// ToIDispatch borrows the variant's pointer without a reference, so Release is the
 	// whole cleanup; clearing the variant too frees it twice and crashes the process.
@@ -70,11 +72,11 @@ func CreateShortcut(destDir string, spec ShortcutSpec) (path string, err error) 
 		{"IconLocation", spec.ExePath + ",0"},
 	} {
 		if _, err := oleutil.PutProperty(link, prop.name, prop.value); err != nil {
-			return "", fmt.Errorf("could not set the shortcut's %s: %w", prop.name, err)
+			return "", messages.Wrap("shortcut.property_failed", err, messages.Values{"Property": prop.name})
 		}
 	}
 	if _, err := oleutil.CallMethod(link, "Save"); err != nil {
-		return "", fmt.Errorf("could not save %s: %w", lnkPath, err)
+		return "", messages.Wrap("shortcut.save_failed", err, messages.Values{"Path": lnkPath})
 	}
 	return lnkPath, nil
 }

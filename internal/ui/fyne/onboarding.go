@@ -12,14 +12,15 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"runttd/internal/domain"
+	"runttd/internal/messages"
 )
 
 func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
-	welcomeLabel := widget.NewLabel("Set up RunTTD · " + versionCaption(um.Version))
+	welcomeLabel := widget.NewLabel(messages.Text("onboarding.title", messages.Values{"Version": versionCaption(um.Version)}))
 	welcomeLabel.TextStyle = fyne.TextStyle{Bold: true, Italic: false}
 	welcomeLabel.Alignment = fyne.TextAlignCenter
 
-	subtitle := NewSectionDescription("Confirm your installation folders and preferences to get started.")
+	subtitle := NewSectionDescription(messages.Text("onboarding.intro"))
 	subtitle.Alignment = fyne.TextAlignCenter
 
 	// Every field's Enter calls tryContinue, which is assigned once the widgets it reads exist.
@@ -28,17 +29,17 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 
 	parentDirEntry := newDialogEntry(nil, onEnter)
 	parentDirEntry.SetText(um.Config.ParentDir)
-	parentDirEntry.SetPlaceHolder("Folder where RunTTD installs game clients")
+	parentDirEntry.SetPlaceHolder(messages.Text("settings.parent_folder_placeholder"))
 
 	var parentDirBtn *dialogButton
-	parentDirBtn = newDialogButton("Browse…", func() {
+	parentDirBtn = newDialogButton(messages.Text("action.browse"), func() {
 		parentDirBtn.Disable()
-		um.browseDirectory(&parentDirEntry.Entry, "Select the parent folder", "parent folder", parentDirBtn.Enable)
+		um.browseDirectory(&parentDirEntry.Entry, messages.Text("settings.select_the_parent_folder"), messages.Text("logs.picker_parent_folder"), parentDirBtn.Enable)
 	}, nil)
 
 	docsBasePathEntry := newDialogEntry(nil, onEnter)
 	docsBasePathEntry.SetText(um.Config.DocsBasePath)
-	docsBasePathEntry.SetPlaceHolder("Folder that holds your saves and openttd.cfg")
+	docsBasePathEntry.SetPlaceHolder(messages.Text("settings.docs_folder_placeholder"))
 
 	validationIcon := widget.NewIcon(theme.CancelIcon())
 	validationIcon.Hide()
@@ -46,9 +47,9 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 	validationLabel.Hide()
 
 	var docsBasePathBtn *dialogButton
-	docsBasePathBtn = newDialogButton("Browse…", func() {
+	docsBasePathBtn = newDialogButton(messages.Text("action.browse"), func() {
 		docsBasePathBtn.Disable()
-		um.browseDirectory(&docsBasePathEntry.Entry, "Select the documents folder", "documents folder", docsBasePathBtn.Enable)
+		um.browseDirectory(&docsBasePathEntry.Entry, messages.Text("settings.select_the_documents_folder"), messages.Text("logs.picker_docs_folder"), docsBasePathBtn.Enable)
 	}, nil)
 
 	// The default client is required; it starts unselected unless the config has one.
@@ -59,15 +60,14 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 	}
 
 	subfolderCheck, subfolderGroup := NewLabeledCheckWithDescription(
-		"Organise downloaded clients into per-client subfolders",
-		"Keeps each client's downloads in its own folder instead of sharing the parent folder. "+
-			"This is easiest to choose now, before anything is downloaded. You can change it later in Settings.",
+		messages.Text("settings.organise_downloaded_clients_into_per_client"),
+		messages.Text("onboarding.subfolders_help"),
 		um.Config.SubfolderPerClient, nil, nil,
 	)
 
 	autoCloseCheck, autoCloseGroup := NewLabeledCheckWithDescription(
-		"Auto-close RunTTD when OpenTTD starts",
-		"Closes RunTTD once the game opens. You can change this later in Settings.",
+		messages.Text("settings.auto_close_runttd_when_openttd_starts"),
+		messages.Text("onboarding.closes_runttd_once_the_game_opens"),
 		um.Config.AutoCloseOnStart, nil, nil,
 	)
 
@@ -81,7 +81,7 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 			defaultClientSelect.Selected != ""
 	}
 
-	continueBtn := newDialogButton("Continue", func() {
+	continueBtn := newDialogButton(messages.Text("action.continue"), func() {
 		if !validate() {
 			return
 		}
@@ -98,7 +98,7 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 		if err := domain.SaveConfig(um.ConfigPath, um.Config); err != nil {
 			// Stay on setup with FirstRun intact; clearing it before a failed save
 			// would let a later window-close write skip setup for good.
-			um.showErrorf("could not save your settings to %s: %w", um.ConfigPath, err)
+			um.showErrorDialog(messages.Wrap("settings.save_initial_failed", err, messages.Values{"Path": um.ConfigPath}))
 			return
 		}
 		um.Config.FirstRun = false
@@ -156,10 +156,10 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 				}
 				if statErr == nil {
 					validationIcon.SetResource(theme.ConfirmIcon())
-					validationLabel.SetText("openttd.cfg found")
+					validationLabel.SetText(messages.Text("settings.openttd_cfg_found"))
 				} else {
 					validationIcon.SetResource(theme.CancelIcon())
-					validationLabel.SetText("No openttd.cfg here")
+					validationLabel.SetText(messages.Text("settings.no_openttd_cfg_here"))
 				}
 				validationIcon.Show()
 				validationLabel.Show()
@@ -171,13 +171,13 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 	updateState := func(_ string) {
 		switch {
 		case strings.TrimSpace(parentDirEntry.Text) == "":
-			statusLabel.SetText("Enter a parent folder to continue.")
+			statusLabel.SetText(messages.Text("settings.enter_a_parent_folder_to_continue"))
 			continueBtn.Disable()
 		case strings.TrimSpace(docsBasePathEntry.Text) == "":
-			statusLabel.SetText("Enter a documents folder to continue.")
+			statusLabel.SetText(messages.Text("settings.enter_a_documents_folder_to_continue"))
 			continueBtn.Disable()
 		case defaultClientSelect.Selected == "":
-			statusLabel.SetText("Choose a default client to continue.")
+			statusLabel.SetText(messages.Text("onboarding.choose_a_default_client_to_continue"))
 			continueBtn.Disable()
 		default:
 			statusLabel.SetText("")
@@ -196,21 +196,21 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 	form := container.NewVBox(
 		welcomeLabel,
 		subtitle,
-		NewSectionHeader("Folders"),
+		NewSectionHeader(messages.Text("settings.folders")),
 		NewLabeledField(
-			"Parent folder (required)",
-			"RunTTD downloads, installs and removes game clients here.",
+			messages.Text("settings.parent_folder_required"),
+			messages.Text("settings.parent_folder_description"),
 			container.NewBorder(nil, nil, nil, parentDirBtn, parentDirEntry),
 		),
 		NewLabeledField(
-			"Documents folder (required)",
-			"Where your saves and openttd.cfg live. RunTTD reads from here but never changes your files.",
+			messages.Text("settings.documents_folder_required"),
+			messages.Text("settings.docs_folder_description"),
 			container.NewBorder(nil, nil, nil, container.NewHBox(validationIcon, validationLabel, docsBasePathBtn), docsBasePathEntry),
 		),
-		NewSectionHeader("Preferences"),
+		NewSectionHeader(messages.Text("onboarding.preferences")),
 		NewLabeledField(
-			"Default client (required)",
-			"The client new profiles use by default. You can change it per profile.",
+			messages.Text("onboarding.default_client_required"),
+			messages.Text("settings.default_client_description"),
 			defaultClientSelect,
 		),
 		subfolderGroup,

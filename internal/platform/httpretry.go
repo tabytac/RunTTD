@@ -2,12 +2,14 @@ package platform
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"net"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
+
+	"runttd/internal/messages"
 )
 
 // downloadClient has no total timeout, so a slow archive transfer is never cut off.
@@ -101,7 +103,7 @@ func doGETWithRetry(ctx context.Context, client *http.Client, url string) (*http
 		}
 
 		if isRetryableStatus(resp.StatusCode) {
-			lastErr = fmt.Errorf("GET %s: HTTP %d", url, resp.StatusCode)
+			lastErr = errors.New(messages.Text("download.request_http_status", messages.Values{"URL": url, "Status": resp.StatusCode}))
 			if ra := retryAfterDelay(resp); ra > nextDelay {
 				nextDelay = ra
 			}
@@ -113,7 +115,7 @@ func doGETWithRetry(ctx context.Context, client *http.Client, url string) (*http
 	}
 
 	if lastErr == nil {
-		lastErr = fmt.Errorf("GET %s: exhausted retries", url)
+		lastErr = errors.New(messages.Text("download.retries_exhausted", messages.Values{"URL": url}))
 	}
 	return nil, lastErr
 }

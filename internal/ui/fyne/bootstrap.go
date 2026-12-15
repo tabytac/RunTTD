@@ -2,7 +2,6 @@ package fyne
 
 import (
 	_ "embed"
-	"fmt"
 	"path/filepath"
 	"time"
 
@@ -12,6 +11,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"runttd/internal/domain"
+	"runttd/internal/messages"
 	"runttd/internal/platform"
 )
 
@@ -87,7 +87,7 @@ func NewUIManager(config *domain.Config, configPath string, version string) *UIM
 	fyneApp := app.New()
 	appIcon := fyne.NewStaticResource("app_icon.png", appIconBytes)
 	fyneApp.SetIcon(appIcon)
-	window := fyneApp.NewWindow("RunTTD")
+	window := fyneApp.NewWindow(messages.Text("product.runttd"))
 	window.SetIcon(appIcon)
 	window.Resize(fitWorkArea(config.WindowSize()))
 
@@ -104,7 +104,7 @@ func NewUIManager(config *domain.Config, configPath string, version string) *UIM
 		setupIssues:      newSetupIssueCache(),
 		diskLookups:      newDiskLookupCache(),
 	}
-	um.Logger.Append("RunTTD " + versionCaption(version) + " starting")
+	um.Logger.Append(messages.Text("logs.ui_started", messages.Values{"Version": versionCaption(version)}))
 
 	if um.Config.ThemeVariant == "" {
 		um.Config.ThemeVariant = "dark"
@@ -164,7 +164,7 @@ func (um *UIManager) persistWindowSize(w, h int) {
 	um.Config.WindowHeight = h
 	// Log only; the window is closing, so no one would see a dialog.
 	if err := domain.SaveConfig(um.ConfigPath, um.Config); err != nil {
-		um.Logger.Append(fmt.Sprintf("could not save window size: %v", err))
+		um.Logger.Append(messages.Text("logs.window_size_save_failed", messages.Values{"Cause": err}))
 	}
 }
 

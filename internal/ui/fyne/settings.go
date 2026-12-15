@@ -2,7 +2,6 @@ package fyne
 
 import (
 	"errors"
-	"fmt"
 	"image/color"
 	"os"
 	"path/filepath"
@@ -16,14 +15,13 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"runttd/internal/domain"
+	"runttd/internal/messages"
 	"runttd/internal/platform"
 )
 
 // An empty stored OSType means auto-detect, resolved per machine by
 // platform.DefaultOSType, so a shared config works on any PC. The other values
 // are explicit overrides.
-const osAutoLabelPrefix = "Auto-detect"
-
 var osTypeValues = []string{
 	"windows-win64", "windows-win32", "windows-arm64",
 	"linux-generic-amd64", "linux-generic-arm64", "linux-generic-i386",
@@ -31,7 +29,7 @@ var osTypeValues = []string{
 }
 
 func osAutoLabel(detected string) string {
-	return fmt.Sprintf("%s (this PC: %s)", osAutoLabelPrefix, osDisplayLabel(detected))
+	return messages.Text("settings.os_auto", messages.Values{"Target": osDisplayLabel(detected)})
 }
 
 // osTypeOptions keeps an unknown stored tag as an extra option, so a save
@@ -67,7 +65,7 @@ func osTypeValueToLabel(detected, value string) string {
 }
 
 func osTypeLabelToValue(detected, label string) string {
-	if label == osAutoLabel(detected) || strings.HasPrefix(label, osAutoLabelPrefix) {
+	if label == osAutoLabel(detected) {
 		return ""
 	}
 	for _, v := range osTypeValues {
@@ -78,7 +76,7 @@ func osTypeLabelToValue(detected, label string) string {
 	return label
 }
 
-const autoLaunchOffLabel = "Off (don't auto-launch)"
+var autoLaunchOffLabel = messages.Text("settings.off_dont_auto_launch")
 
 // autoLaunchOptions puts the off sentinel first and numbers each profile, so a
 // profile named like the sentinel can't collide with it. Fyne's Select keys on
@@ -87,7 +85,7 @@ func autoLaunchOptions(profiles []domain.Profile) ([]string, map[string]int) {
 	opts := []string{autoLaunchOffLabel}
 	labelToIdx := make(map[string]int, len(profiles))
 	for i, p := range profiles {
-		label := fmt.Sprintf("%d. %s", i+1, p.Name)
+		label := messages.Text("settings.numbered_profile", messages.Values{"Number": i + 1, "Name": p.Name})
 		opts = append(opts, label)
 		labelToIdx[label] = i
 	}
@@ -102,7 +100,7 @@ func autoLaunchSelectedLabel(profiles []domain.Profile, stored string) string {
 	}
 	for i, p := range profiles {
 		if p.Name == stored {
-			return fmt.Sprintf("%d. %s", i+1, p.Name)
+			return messages.Text("settings.numbered_profile", messages.Values{"Number": i + 1, "Name": p.Name})
 		}
 	}
 	return autoLaunchOffLabel
@@ -128,8 +126,9 @@ func (um *UIManager) buildAppearanceTab() fyne.CanvasObject {
 	currentMode := themeModeLabel(um.Config.ThemeVariant)
 
 	var updateButtons func()
-	modeSelect := NewSegmentedRadio(themeModes, currentMode, func(s string) {
-		um.applyAppearance(strings.ToLower(s), um.Config.AccentPreset)
+	modeSelect := NewSegmentedRadio(themeModeOptions.labels(), currentMode, func(s string) {
+		variant, _ := themeModeOptions.code(s)
+		um.applyAppearance(variant, um.Config.AccentPreset)
 		updateButtons()
 	}, func() {
 		// No local onEscape here; settingsOnEscape is set before Show and nil-checked.
@@ -185,9 +184,9 @@ func (um *UIManager) buildAppearanceTab() fyne.CanvasObject {
 	updateButtons()
 
 	content := container.NewVBox(
-		NewSectionHeader("Appearance"),
-		NewLabeledField("Theme", "Light, dark, or follow your system setting. Changes apply instantly.", modeSelect.Container),
-		NewLabeledField("Accent colour", "Colours highlights, buttons and selections. Changes apply instantly.", colorGrid),
+		NewSectionHeader(messages.Text("appearance.title")),
+		NewLabeledField(messages.Text("appearance.theme"), messages.Text("settings.light_dark_or_follow_your_system"), modeSelect.Container),
+		NewLabeledField(messages.Text("appearance.accent"), messages.Text("settings.colours_highlights_buttons_and_selections_changes"), colorGrid),
 	)
 	return container.NewBorder(nil, nil, nil, nil, container.NewVScroll(content))
 }
@@ -228,7 +227,7 @@ func (um *UIManager) showSettingsView() {
 
 	parentDirEntry := newDialogEntry(onEscape, onEnter)
 	parentDirEntry.SetText(um.Config.ParentDir)
-	parentDirEntry.SetPlaceHolder("Folder where RunTTD installs game clients")
+	parentDirEntry.SetPlaceHolder(messages.Text("settings.parent_folder_placeholder"))
 	parentDirEntry.Validator = func(s string) error {
 		if strings.TrimSpace(s) == "" {
 			return errors.New("required")
@@ -239,14 +238,14 @@ func (um *UIManager) showSettingsView() {
 	parentDirEntry.Validate()
 
 	var parentDirBtn *dialogButton
-	parentDirBtn = newDialogButton("Browse…", func() {
+	parentDirBtn = newDialogButton(messages.Text("action.browse"), func() {
 		parentDirBtn.Disable()
-		um.browseDirectory(&parentDirEntry.Entry, "Select the parent folder", "Settings parent folder", parentDirBtn.Enable)
+		um.browseDirectory(&parentDirEntry.Entry, messages.Text("settings.select_the_parent_folder"), messages.Text("logs.picker_settings_parent"), parentDirBtn.Enable)
 	}, onEscape)
 
 	docsBasePathEntry := newDialogEntry(onEscape, onEnter)
 	docsBasePathEntry.SetText(um.Config.DocsBasePath)
-	docsBasePathEntry.SetPlaceHolder("Folder that holds your saves and openttd.cfg")
+	docsBasePathEntry.SetPlaceHolder(messages.Text("settings.docs_folder_placeholder"))
 	docsBasePathEntry.Validator = func(s string) error {
 		if strings.TrimSpace(s) == "" {
 			return errors.New("required")
@@ -262,9 +261,9 @@ func (um *UIManager) showSettingsView() {
 	validationLabel.Hide()
 
 	var docsBasePathBtn *dialogButton
-	docsBasePathBtn = newDialogButton("Browse…", func() {
+	docsBasePathBtn = newDialogButton(messages.Text("action.browse"), func() {
 		docsBasePathBtn.Disable()
-		um.browseDirectory(&docsBasePathEntry.Entry, "Select the documents folder", "Settings documents folder", docsBasePathBtn.Enable)
+		um.browseDirectory(&docsBasePathEntry.Entry, messages.Text("settings.select_the_documents_folder"), messages.Text("logs.picker_settings_docs"), docsBasePathBtn.Enable)
 	}, onEscape)
 
 	// os.Stat runs off the UI thread 300ms after typing stops, since the path may
@@ -292,10 +291,10 @@ func (um *UIManager) showSettingsView() {
 				}
 				if statErr == nil {
 					validationIcon.SetResource(theme.ConfirmIcon())
-					validationLabel.SetText("openttd.cfg found")
+					validationLabel.SetText(messages.Text("settings.openttd_cfg_found"))
 				} else {
 					validationIcon.SetResource(theme.CancelIcon())
-					validationLabel.SetText("No openttd.cfg here")
+					validationLabel.SetText(messages.Text("settings.no_openttd_cfg_here"))
 				}
 				validationIcon.Show()
 				validationLabel.Show()
@@ -310,7 +309,7 @@ func (um *UIManager) showSettingsView() {
 		if strings.TrimSpace(s) == "" || domain.IsValidHTTPSURL(s) {
 			return nil
 		}
-		return errors.New("must be a valid https:// URL or blank")
+		return errors.New(messages.Text("settings.must_be_a_valid_https_url"))
 	}
 
 	jgrppApiUrlEntry := newDialogEntry(onEscape, onEnter)
@@ -347,20 +346,20 @@ func (um *UIManager) showSettingsView() {
 	}
 
 	autoCloseCheck, autoCloseGroup := NewLabeledCheckWithDescription(
-		"Auto-close RunTTD when OpenTTD starts",
-		"Closes RunTTD once the game opens.",
+		messages.Text("settings.auto_close_runttd_when_openttd_starts"),
+		messages.Text("settings.closes_runttd_once_the_game_opens"),
 		um.Config.AutoCloseOnStart, onEscape, onEnter,
 	)
 
 	autoOpenLogCheck, autoOpenLogGroup := NewLabeledCheckWithDescription(
-		"Auto-open the log view when a launch starts",
-		"Opens the log view so you can watch the download and start-up progress.",
+		messages.Text("settings.auto_open_the_log_view_when"),
+		messages.Text("settings.opens_the_log_view_so_you"),
 		um.Config.AutoOpenLog, onEscape, onEnter,
 	)
 
 	verboseCheck, verboseGroup := NewLabeledCheckWithDescription(
-		"Verbose logging",
-		"Shows every message in the log view, including debug messages. Useful for troubleshooting.",
+		messages.Text("settings.verbose_logging"),
+		messages.Text("settings.shows_every_message_in_the_log"),
 		um.Config.Verbose, onEscape, onEnter,
 	)
 
@@ -369,9 +368,8 @@ func (um *UIManager) showSettingsView() {
 	autoLaunchSelect.SetSelected(autoLaunchSelectedLabel(um.Config.Profiles, um.Config.AutoLaunchProfile))
 
 	subfolderCheck, subfolderGroup := NewLabeledCheckWithDescription(
-		"Organise downloaded clients into per-client subfolders",
-		"Keeps each client's downloads in its own folder instead of sharing the parent folder. "+
-			"If you change this later, RunTTD downloads existing clients again.",
+		messages.Text("settings.organise_downloaded_clients_into_per_client"),
+		messages.Text("settings.subfolders_help"),
 		um.Config.SubfolderPerClient, onEscape, onEnter,
 	)
 
@@ -397,12 +395,12 @@ func (um *UIManager) showSettingsView() {
 	isDirty := func() bool { return current() != baseline }
 
 	filesContent := container.NewVBox(
-		NewSectionHeader("Folders"),
-		NewLabeledField("Parent folder (required)",
-			"RunTTD downloads, installs and removes game clients here.",
+		NewSectionHeader(messages.Text("settings.folders")),
+		NewLabeledField(messages.Text("settings.parent_folder_required"),
+			messages.Text("settings.parent_folder_description"),
 			container.NewBorder(nil, nil, nil, parentDirBtn, parentDirEntry)),
-		NewLabeledField("Documents folder (required)",
-			"Where your saves and openttd.cfg live. RunTTD reads from here but never changes your files.",
+		NewLabeledField(messages.Text("settings.documents_folder_required"),
+			messages.Text("settings.docs_folder_description"),
 			container.NewBorder(nil, nil, nil, container.NewHBox(validationIcon, validationLabel, docsBasePathBtn), docsBasePathEntry)),
 		subfolderGroup,
 	)
@@ -410,13 +408,13 @@ func (um *UIManager) showSettingsView() {
 	filesBody := container.NewBorder(nil, nil, nil, nil, container.NewVScroll(filesContent))
 
 	launchingContent := container.NewVBox(
-		NewSectionHeader("Profile defaults"),
-		NewLabeledField("Default client for new profiles",
-			"The client new profiles use by default. You can change it per profile.",
+		NewSectionHeader(messages.Text("settings.profile_defaults")),
+		NewLabeledField(messages.Text("settings.default_client_for_new_profiles"),
+			messages.Text("settings.default_client_description"),
 			defaultClientSelect),
-		NewSectionHeader("Launch behaviour"),
-		NewLabeledField("Auto-launch profile on startup",
-			"Launches the chosen profile when RunTTD opens. RunTTD stays open after this startup launch, even if auto-close is on.",
+		NewSectionHeader(messages.Text("settings.launch_behaviour")),
+		NewLabeledField(messages.Text("settings.auto_launch_profile_on_startup"),
+			messages.Text("settings.launches_the_chosen_profile_when_runttd"),
 			autoLaunchSelect),
 		autoCloseGroup,
 		autoOpenLogGroup,
@@ -424,29 +422,29 @@ func (um *UIManager) showSettingsView() {
 	)
 	launchingBody := container.NewBorder(nil, nil, nil, nil, container.NewVScroll(launchingContent))
 
-	mirrorBanner := widget.NewLabel("Expert overrides. RunTTD resets any value that isn't a valid https:// address to the official default. Leave a field blank to use the default.")
+	mirrorBanner := widget.NewLabel(messages.Text("settings.mirror_hint"))
 	mirrorBanner.Wrapping = fyne.TextWrapWord
 	mirrorBanner.Importance = widget.LowImportance
 
 	networkContent := container.NewVBox(
-		NewSectionHeader("Download sources"),
+		NewSectionHeader(messages.Text("settings.download_sources")),
 		mirrorBanner,
-		NewLabeledField("Vanilla releases CDN base URL",
-			"RunTTD downloads vanilla releases, including betas and release candidates, from here.", vanillaMirrorEntry),
-		NewLabeledField("Vanilla nightly CDN base URL", "RunTTD downloads nightly builds from here.", nightlyMirrorEntry),
-		NewLabeledField("JGRPP GitHub API URL", "RunTTD looks up JGR's Patchpack releases here.", jgrppApiUrlEntry),
-		NewSectionHeader("System"),
-		NewLabeledField("Build target",
-			"Auto-detect is recommended and lets a shared config work on any PC. Override it only to download builds for a different system.",
+		NewLabeledField(messages.Text("settings.vanilla_releases_cdn_base_url"),
+			messages.Text("settings.runttd_downloads_vanilla_releases_including_betas"), vanillaMirrorEntry),
+		NewLabeledField(messages.Text("settings.vanilla_nightly_cdn_base_url"), messages.Text("settings.runttd_downloads_nightly_builds_from_here"), nightlyMirrorEntry),
+		NewLabeledField(messages.Text("settings.jgrpp_github_api_url"), messages.Text("settings.runttd_looks_up_jgrs_patchpack_releases"), jgrppApiUrlEntry),
+		NewSectionHeader(messages.Text("settings.system")),
+		NewLabeledField(messages.Text("settings.build_target"),
+			messages.Text("settings.auto_detect_is_recommended_and_lets"),
 			osTypeSelect),
 	)
 	networkBody := container.NewBorder(nil, nil, nil, nil, container.NewVScroll(networkContent))
 
 	tabs := newDialogTabs([]dialogTab{
-		{"Files & storage", theme.FolderIcon(), filesBody},
-		{"Launching", theme.MediaPlayIcon(), launchingBody},
-		{"Appearance", theme.ColorPaletteIcon(), um.buildAppearanceTab()},
-		{"Network & system", theme.ComputerIcon(), networkBody},
+		{messages.Text("settings.files_storage"), theme.FolderIcon(), filesBody},
+		{messages.Text("launch.title"), theme.MediaPlayIcon(), launchingBody},
+		{messages.Text("appearance.title"), theme.ColorPaletteIcon(), um.buildAppearanceTab()},
+		{messages.Text("settings.network_system"), theme.ComputerIcon(), networkBody},
 	}, onEscape)
 
 	var settingsDialog *widget.PopUp
@@ -515,27 +513,27 @@ func (um *UIManager) showSettingsView() {
 
 		if um.Config.SubfolderPerClient != prevSubfolderPerClient {
 			um.showInfo(
-				"Install location changed",
-				"RunTTD now looks for clients in the new location and may download them again. It leaves existing downloads where they are, so move or delete them yourself if you no longer need them.",
+				messages.Text("settings.install_location_changed"),
+				messages.Text("settings.runttd_now_looks_for_clients_in"),
 			)
 		}
 
 		// SaveConfig's sanitizeURLs resets invalid URLs and reports nothing, so tell the user.
 		reset := mirrorResetDiff([]mirrorField{
-			{"Vanilla releases CDN base URL", preVanilla, um.Config.VanillaMirror},
-			{"Vanilla nightly CDN base URL", preNightly, um.Config.NightlyMirror},
-			{"JGRPP GitHub API URL", preJgrpp, um.Config.JgrppApiUrl},
+			{messages.Text("settings.vanilla_releases_cdn_base_url"), preVanilla, um.Config.VanillaMirror},
+			{messages.Text("settings.vanilla_nightly_cdn_base_url"), preNightly, um.Config.NightlyMirror},
+			{messages.Text("settings.jgrpp_github_api_url"), preJgrpp, um.Config.JgrppApiUrl},
 		})
 		if len(reset) > 0 {
 			vanillaMirrorEntry.SetText(um.Config.VanillaMirror)
 			nightlyMirrorEntry.SetText(um.Config.NightlyMirror)
 			jgrppApiUrlEntry.SetText(um.Config.JgrppApiUrl)
-			um.showInfo("Download sources reset",
-				"RunTTD restored these to their official defaults because they weren't valid https URLs:\n  - "+strings.Join(reset, "\n  - "))
+			um.showInfo(messages.Text("settings.download_sources_reset"),
+				messages.Text("settings.sources_reset_detail", messages.Values{"Sources": strings.Join(reset, "\n  - ")}))
 		}
 	}
 	commitSave = saveSettings
-	saveBtn := newDialogButton("Save settings", saveSettings, onEscape)
+	saveBtn := newDialogButton(messages.Text("settings.save_settings"), saveSettings, onEscape)
 
 	statusLabel := widget.NewLabel("")
 	statusLabel.Wrapping = fyne.TextWrapWord
@@ -545,10 +543,10 @@ func (um *UIManager) showSettingsView() {
 	updateState := func(string) {
 		switch {
 		case strings.TrimSpace(parentDirEntry.Text) == "":
-			statusLabel.SetText("Enter a parent folder to continue.")
+			statusLabel.SetText(messages.Text("settings.enter_a_parent_folder_to_continue"))
 			saveBtn.Disable()
 		case strings.TrimSpace(docsBasePathEntry.Text) == "":
-			statusLabel.SetText("Enter a documents folder to continue.")
+			statusLabel.SetText(messages.Text("settings.enter_a_documents_folder_to_continue"))
 			saveBtn.Disable()
 		default:
 			statusLabel.SetText("")
@@ -560,21 +558,21 @@ func (um *UIManager) showSettingsView() {
 			hideSettings()
 			return
 		}
-		um.newConfirmDialog("Discard changes?", "Discard", "Keep editing",
-			"You have unsaved changes. Theme and accent changes stay, because they apply immediately.",
+		um.newConfirmDialog(messages.Text("dialog.discard.title"), messages.Text("action.discard"), messages.Text("action.keep_editing"),
+			messages.Text("settings.you_have_unsaved_changes_theme_and"),
 			func(discard bool) {
 				if discard {
 					hideSettings()
 				}
 			}).Show()
 	}
-	cancelBtn := newDialogButton("Cancel", cancelOrConfirm, onEscape)
+	cancelBtn := newDialogButton(messages.Text("action.cancel"), cancelOrConfirm, onEscape)
 
 	// Reset fills the widgets with defaults that save only on Save; theme and
 	// accent save at once through applyAppearance.
-	resetBtn := newDialogButton("Reset to defaults", func() {
-		um.newConfirmDialog("Reset to defaults?", "Reset", "Cancel",
-			"Reset all settings to their defaults? Your profiles are not affected.",
+	resetBtn := newDialogButton(messages.Text("settings.reset_to_defaults"), func() {
+		um.newConfirmDialog(messages.Text("settings.reset_to_defaults_badge"), messages.Text("settings.reset"), messages.Text("action.cancel"),
+			messages.Text("settings.reset_all_settings_to_their_defaults"),
 			func(ok bool) {
 				if !ok {
 					return
@@ -600,14 +598,14 @@ func (um *UIManager) showSettingsView() {
 
 	// statusLabel sits below the tabs so the blocking hint shows on every tab.
 	content := container.NewBorder(nil, statusLabel, nil, nil, tabs)
-	settingsDialog = NewModalDialog(um.Window.Canvas(), "Global settings", content, resetBtn, cancelBtn, saveBtn)
+	settingsDialog = NewModalDialog(um.Window.Canvas(), messages.Text("settings.global_settings"), content, resetBtn, cancelBtn, saveBtn)
 	// ModalPopUp isn't resizable; the Border-centred scrolls hold this size.
 	settingsDialog.Resize(fyne.NewSize(760, 560))
 
 	um.settingsOverlay = settingsDialog
 	um.settingsOnEscape = cancelOrConfirm
 
-	titleLabel := findTitleLabel(settingsDialog.Content, "Global settings")
+	titleLabel := findTitleLabel(settingsDialog.Content, messages.Text("settings.global_settings"))
 	refreshDirty = func() {
 		dirty := isDirty()
 		if dirty {
@@ -618,9 +616,9 @@ func (um *UIManager) showSettingsView() {
 		saveBtn.Refresh()
 		if titleLabel != nil {
 			if dirty {
-				titleLabel.SetText("Global settings *")
+				titleLabel.SetText(messages.Text("dialog.unsaved_title", messages.Values{"Title": messages.Text("settings.global_settings")}))
 			} else {
-				titleLabel.SetText("Global settings")
+				titleLabel.SetText(messages.Text("settings.global_settings"))
 			}
 		}
 	}

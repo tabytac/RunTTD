@@ -3,11 +3,11 @@ package app
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"strings"
 
 	"runttd/internal/domain"
+	"runttd/internal/messages"
 	"runttd/internal/platform"
 )
 
@@ -74,11 +74,11 @@ func (d LaunchDeps) confirm(message string) bool {
 func (d LaunchDeps) execute(ctx context.Context, versionFolder string, profile domain.Profile, client string) LaunchResult {
 	started, wait := platform.StartOpenTTD(ctx, versionFolder, profile, d.Config.DocsBasePath, ClientSupportsCompanyPassword(client), d.Observer)
 	if !started {
-		d.status("Failed: OpenTTD did not start")
+		d.status(messages.Text("launch.start_failed"))
 		d.failed()
 		return LaunchStartError
 	}
-	d.status("Launch command sent")
+	d.status(messages.Text("launch.command_sent"))
 	if d.OnProcessStarted != nil {
 		d.OnProcessStarted(wait)
 	}
@@ -89,9 +89,9 @@ func (d LaunchDeps) execute(ctx context.Context, versionFolder string, profile d
 // profile. ctx covers only the version check and the download, and the Cancel
 // button cancels it. The game starts on its own context, as execute requires.
 func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps) LaunchResult {
-	deps.status("Resolving profile and version")
-	deps.Observer.LogImportant(fmt.Sprintf("Launching profile %q", profile.Name))
-	deps.Observer.LogVerbose(fmt.Sprintf("Profile config: version=%q savePath=%q server=%q company=%q", profile.Version, profile.SavePath, profile.ServerIpPort, profile.ServerCompanyNumber))
+	deps.status(messages.Text("launch.resolving_profile"))
+	deps.Observer.LogImportant(messages.Text("logs.launching_profile", messages.Values{"Profile": profile.Name}))
+	deps.Observer.LogVerbose(messages.Text("logs.profile_config", messages.Values{"Version": profile.Version, "Save": profile.SavePath, "Server": profile.ServerIpPort, "Company": profile.ServerCompanyNumber}))
 
 	requested := strings.TrimSpace(profile.Version)
 	version := requested
@@ -100,19 +100,19 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 	if client == "custom" {
 		folder := strings.TrimSpace(profile.CustomExecutablePath)
 		if folder == "" {
-			deps.status("Failed: custom executable folder is not set")
-			deps.Observer.LogImportant("The custom client has no executable folder set.")
+			deps.status(messages.Text("launch.custom_path_required"))
+			deps.Observer.LogImportant(messages.Text("logs.custom_path_required"))
 			deps.failed()
 			return LaunchProfileError
 		}
 		if _, err := os.Stat(folder); err != nil {
-			deps.status("Failed: custom executable folder does not exist")
-			deps.Observer.LogImportant(fmt.Sprintf("Custom executable folder not found: %s (%v)", folder, err))
+			deps.status(messages.Text("launch.custom_path_missing"))
+			deps.Observer.LogImportant(messages.Text("logs.custom_folder_missing", messages.Values{"Folder": folder, "Cause": err}))
 			deps.failed()
 			return LaunchProfileError
 		}
-		deps.Observer.LogVerbose(fmt.Sprintf("Using custom executable folder: %s", folder))
-		deps.status("Starting OpenTTD from the custom folder")
+		deps.Observer.LogVerbose(messages.Text("logs.using_custom_folder", messages.Values{"Folder": folder}))
+		deps.status(messages.Text("launch.starting_custom"))
 		return deps.execute(context.Background(), folder, profile, client)
 	}
 
@@ -120,72 +120,72 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 	latestTrack := LatestTrack(client, requested)
 
 	if isLatestRequest {
-		deps.status(fmt.Sprintf("Resolving the latest %s version on the %s track", client, latestTrack))
-		deps.Observer.LogImportant(fmt.Sprintf("Resolving the latest %s version on the %s track", client, latestTrack))
+		deps.status(messages.Text("launch.resolving_latest", messages.Values{"Client": client, "Track": latestTrack}))
+		deps.Observer.LogImportant(messages.Text("launch.resolving_latest", messages.Values{"Client": client, "Track": latestTrack}))
 		version = platform.CheckForNewVersionForClientTrack(ctx, client, deps.Config, latestTrack, deps.Logger)
 		if errors.Is(ctx.Err(), context.Canceled) {
 			// Abort here; falling back to a local install would show "Launched"
 			// after the user clicked Cancel.
-			deps.Observer.LogImportant("Cancelled: version check was cancelled by the user.")
-			deps.status("Cancelled")
+			deps.Observer.LogImportant(messages.Text("logs.version_cancelled"))
+			deps.status(messages.Text("launch.cancelled"))
 			deps.failed()
 			return LaunchCancelled
 		}
 		if version == "" {
-			deps.Observer.LogImportant("Could not reach the download server to check for a newer version. Using the latest local install instead.")
-			deps.status("Update check unavailable, possibly offline. Using the latest local install")
+			deps.Observer.LogImportant(messages.Text("logs.offline_fallback"))
+			deps.status(messages.Text("launch.offline_fallback"))
 			// Pick by version, as the status dot does; by mod time a re-downloaded
 			// older build would win.
 			versionFolder := HighestInstalledFolderInRoot(deps.Config, client, latestTrack)
 			if versionFolder == "" {
-				deps.status("Failed: offline, and no local install of this client")
-				deps.Observer.LogImportant("No local install of this client was found, and the download server could not be reached.")
+				deps.status(messages.Text("launch.offline_no_install"))
+				deps.Observer.LogImportant(messages.Text("logs.offline_no_install"))
 				deps.failed()
 				return LaunchVersionError
 			}
-			deps.Observer.LogVerbose(fmt.Sprintf("Using latest local version folder: %s", versionFolder))
-			deps.status("Starting OpenTTD from the latest local install")
+			deps.Observer.LogVerbose(messages.Text("logs.using_local_folder", messages.Values{"Folder": versionFolder}))
+			deps.status(messages.Text("launch.starting_local"))
 			return deps.execute(context.Background(), versionFolder, profile, client)
 		}
 	}
 	if requested != "" && !isLatestRequest {
-		deps.status(fmt.Sprintf("Using requested %s version %s", client, version))
-		deps.Observer.LogImportant(fmt.Sprintf("Using requested %s version %s", client, version))
+		deps.status(messages.Text("launch.requested_version", messages.Values{"Client": client, "Version": version}))
+		deps.Observer.LogImportant(messages.Text("launch.requested_version", messages.Values{"Client": client, "Version": version}))
 	}
 
-	deps.status("Looking for the local version folder")
+	deps.status(messages.Text("launch.finding_install"))
 	versionFolder := platform.FindVersionFolderClient(platform.ClientDownloadDir(deps.Config, client), version, client, deps.Config)
 	if versionFolder == "" {
-		deps.status("Version not found locally, downloading")
-		deps.Observer.LogImportant(fmt.Sprintf("Version %s is not installed. Downloading it for %s.", version, client))
+		deps.status(messages.Text("launch.downloading"))
+		deps.Observer.LogImportant(messages.Text("logs.downloading_version", messages.Values{"Version": version, "Client": client}))
 		// Pre-1.2.0 vanilla builds have no bundled graphics.
 		if (client == "vanilla" || client == "vanilla-nightly") && platform.VanillaNeedsBaseSetWarning(version) {
 			if !deps.confirm(veryOldVersionWarning(version)) {
-				deps.Observer.LogImportant(fmt.Sprintf("Cancelled: %s needs manual setup before it can run.", version))
-				deps.status("Cancelled: the version needs manual setup")
+				deps.Observer.LogImportant(messages.Text("logs.manual_setup_cancelled", messages.Values{"Version": version}))
+				deps.status(messages.Text("launch.manual_setup_cancelled"))
 				deps.failed()
 				return LaunchCancelled
 			}
 		}
 		if !platform.DownloadAndExtractVersionForClientWithLogger(ctx, version, client, deps.Config, deps.Logger, deps.OnProgress) {
 			if errors.Is(ctx.Err(), context.Canceled) {
-				deps.status("Cancelled")
-				deps.Observer.LogImportant(fmt.Sprintf("Cancelled: download of version %s was cancelled by the user.", version))
+				deps.status(messages.Text("launch.cancelled"))
+				deps.Observer.LogImportant(messages.Text("logs.download_cancelled", messages.Values{"Version": version}))
 				deps.failed()
 				return LaunchCancelled
 			}
-			deps.status(fmt.Sprintf("Failed: download of version %s did not complete", version))
-			deps.Observer.LogImportant(fmt.Sprintf("Failed to download version %s for client %s.", version, client))
+			deps.status(messages.Text("launch.download_failed", messages.Values{"Version": version}))
+			deps.Observer.LogImportant(messages.Text("logs.download_failed", messages.Values{"Version": version, "Client": client}))
 			deps.failed()
 			return LaunchVersionError
 		}
 		// The new folder makes the status dot cache stale, whichever view is showing.
 		deps.invalidateCaches()
-		deps.status("Download complete, resolving extracted folder")
+		deps.status(messages.Text("launch.finding_download"))
 		versionFolder = platform.FindVersionFolderClient(platform.ClientDownloadDir(deps.Config, client), version, client, deps.Config)
 		if versionFolder == "" {
-			deps.status("Failed: downloaded version folder could not be located")
-			deps.Observer.LogImportant("Could not find the downloaded version folder.")
+			deps.status(messages.Text("launch.download_folder_missing"))
+			deps.Observer.LogImportant(messages.Text("logs.download_folder_missing"))
 			deps.failed()
 			return LaunchVersionError
 		}
@@ -194,14 +194,14 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 	// When the version was already installed, no step above checked ctx, so check
 	// for a cancel here before starting.
 	if errors.Is(ctx.Err(), context.Canceled) {
-		deps.Observer.LogImportant("Cancelled: launch was cancelled by the user before starting OpenTTD.")
-		deps.status("Cancelled")
+		deps.Observer.LogImportant(messages.Text("logs.cancelled_before_start"))
+		deps.status(messages.Text("launch.cancelled"))
 		deps.failed()
 		return LaunchCancelled
 	}
 
-	deps.Observer.LogVerbose(fmt.Sprintf("Using version folder: %s", versionFolder))
-	deps.status("Starting OpenTTD")
+	deps.Observer.LogVerbose(messages.Text("logs.using_version_folder", messages.Values{"Folder": versionFolder}))
+	deps.status(messages.Text("launch.starting_game"))
 	return deps.execute(context.Background(), versionFolder, profile, client)
 }
 
@@ -210,20 +210,18 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 // differ only by OS tag stay distinct.
 func LaunchInstalledFolder(folder, client string, deps LaunchDeps) LaunchResult {
 	if _, err := os.Stat(folder); err != nil {
-		deps.status("Failed: install folder does not exist")
-		deps.Observer.LogImportant(fmt.Sprintf("Install folder not found: %s (%v)", folder, err))
+		deps.status(messages.Text("launch.install_missing"))
+		deps.Observer.LogImportant(messages.Text("logs.install_missing", messages.Values{"Folder": folder, "Cause": err}))
 		deps.failed()
 		return LaunchProfileError
 	}
-	deps.Observer.LogImportant(fmt.Sprintf("Launching installed version directly: %s", folder))
-	deps.status("Starting OpenTTD")
+	deps.Observer.LogImportant(messages.Text("logs.launch_installed", messages.Values{"Folder": folder}))
+	deps.status(messages.Text("launch.starting_game"))
 	return deps.execute(context.Background(), folder, domain.Profile{}, client)
 }
 
 // veryOldVersionWarning is the Confirm text for a pre-1.2.0 download, shared by
 // the GUI dialog and the headless refusal.
 func veryOldVersionWarning(version string) string {
-	return fmt.Sprintf("OpenTTD %s needs manual setup before it will run through RunTTD. "+
-		"Versions before 1.2.0 don't include free graphics, so you'll need original "+
-		"Transport Tycoon Deluxe data files to play. Some old releases also lack builds for many systems.", version)
+	return messages.Text("launch.legacy_warning", messages.Values{"Version": version})
 }

@@ -1,7 +1,6 @@
 package fyne
 
 import (
-	"fmt"
 	"slices"
 	"time"
 
@@ -10,6 +9,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"runttd/internal/domain"
+	"runttd/internal/messages"
 )
 
 // deleteRepeatGap is how long after a Delete press or tap another one is ignored.
@@ -29,7 +29,7 @@ func (mv *mainView) deleteSelected() {
 		return
 	}
 	if len(um.Config.Profiles) <= 1 {
-		um.showError("cannot delete the last profile")
+		um.showError(messages.Text("profiles.cannot_delete_the_last_profile"))
 		return
 	}
 	mv.performDelete()
@@ -68,7 +68,7 @@ func (mv *mainView) performDelete() {
 }
 
 func (mv *mainView) showUndoBanner(deleted domain.Profile) {
-	mv.undoLabel.SetText(fmt.Sprintf("Deleted %q · Ctrl+Z to undo", deleted.Name))
+	mv.undoLabel.SetText(messages.Text("profiles.deleted", messages.Values{"Name": deleted.Name}))
 	mv.undoBand.Show()
 	mv.undoBand.Refresh()
 

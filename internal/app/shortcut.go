@@ -1,12 +1,12 @@
 package app
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"runttd/internal/domain"
+	"runttd/internal/messages"
 	"runttd/internal/platform"
 )
 
@@ -23,7 +23,7 @@ func ProfileShortcutArgs(profileName string) []string {
 func GenerateProfileShortcut(profile domain.Profile, title string) (string, error) {
 	exePath, err := runningExecutable()
 	if err != nil {
-		return "", fmt.Errorf("could not locate the RunTTD executable: %w", err)
+		return "", messages.Wrap("shortcut.exe_lookup_failed", err, nil)
 	}
 	destDir, err := platform.ShortcutDir(exePath)
 	if err != nil {
@@ -41,25 +41,22 @@ func GenerateProfileShortcut(profile domain.Profile, title string) (string, erro
 		Args:    ProfileShortcutArgs(profile.Name),
 		WorkDir: exeDir,
 		// The title is free text, so record the profile name here.
-		Description: "RunTTD profile: " + profile.Name,
+		Description: messages.Text("shortcut.description", messages.Values{"Profile": profile.Name}),
 	})
 }
 
-// ShortcutLocationPhrase says where GenerateProfileShortcut puts a shortcut, worded
-// to follow "Creates a shortcut".
-func ShortcutLocationPhrase() string {
+// ShortcutOnDesktop reports where a new shortcut will be written.
+func ShortcutOnDesktop() bool {
 	exePath, err := runningExecutable()
 	if err != nil {
-		return "next to RunTTD"
+		return false
 	}
-	return shortcutLocationPhrase(exePath)
+	return shortcutOnDesktop(exePath)
 }
 
-func shortcutLocationPhrase(exePath string) string {
-	if _, ok := platform.AppBundlePath(exePath); ok {
-		return "on your Desktop"
-	}
-	return "next to RunTTD"
+func shortcutOnDesktop(exePath string) bool {
+	_, bundled := platform.AppBundlePath(exePath)
+	return bundled
 }
 
 // runningExecutable resolves symlinks so a shortcut points at the real target and
