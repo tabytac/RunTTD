@@ -62,15 +62,15 @@ type UIManager struct {
 	launchCancel          func()                                  // cancels the launch's download; nil when no download is running
 	launchCancelBtn       *dialogButton                           // the log view Cancel button on screen; a reopened view replaces it
 	launchStatus          string                                  // the launch's latest status line, so a view built mid-launch can show it
-	launchProfileIdx      int                                     // the launch's profile, so an adopting view can point View logs at it
-	mainView              *mainView                               // the newest profile view; a launch can outlive its view, so it reports here, not to captured widgets
-	viewKeys              func(*fyne.KeyEvent)                    // the profile view's bare-key handler, so a focused button can hand back keys it ignores
-	launchPipeline        launchPipelineFunc                      // tests substitute the network-bound pipeline; nil means um.launchProfile
-	toast                 *toastLayer                             // the notification layer setView puts over every view
-	view                  fyne.CanvasObject                       // the view setView last showed, inside viewRoot
-	viewRoot              *fyne.Container                         // the window content: view under the toast layer
-	initialFocus          fyne.Focusable                          // focused once the first view is on screen
-	viewScroll            func(*fyne.KeyEvent) bool               // the log view's paging keys; reports whether it used the key
+	activeLaunchProfile   *domain.Profile
+	mainView              *mainView                 // the newest profile view; a launch can outlive its view, so it reports here, not to captured widgets
+	viewKeys              func(*fyne.KeyEvent)      // the profile view's bare-key handler, so a focused button can hand back keys it ignores
+	launchPipeline        launchPipelineFunc        // tests substitute the network-bound pipeline; nil means um.launchProfile
+	toast                 *toastLayer               // the notification layer setView puts over every view
+	view                  fyne.CanvasObject         // the view setView last showed, inside viewRoot
+	viewRoot              *fyne.Container           // the window content: view under the toast layer
+	initialFocus          fyne.Focusable            // focused once the first view is on screen
+	viewScroll            func(*fyne.KeyEvent) bool // the log view's paging keys; reports whether it used the key
 }
 
 // snapshotConfig returns a copy for background goroutines. Settings and editor

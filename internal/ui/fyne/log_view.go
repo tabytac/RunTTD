@@ -39,22 +39,14 @@ func (um *UIManager) openingLaunchStatus(isLaunch bool) string {
 	return messages.Text("logs.preparing_launch")
 }
 
-// launchViewProfileIdx redirects a log view request to the launch in flight. The
-// view will not start the requested profile, so describing it would label one
-// launch's logs with another launch's details.
-func (um *UIManager) launchViewProfileIdx(requested int) int {
-	if requested >= 0 && um.launchInProgress && um.launchProfileIdx >= 0 && um.launchProfileIdx < len(um.Config.Profiles) {
-		return um.launchProfileIdx
-	}
-	return requested
-}
-
 // showLogView shows live logs, and launches the profile when profileIdx is not negative.
 func (um *UIManager) showLogView(profileIdx int) {
 	var profile domain.Profile
 	isLaunch := profileIdx >= 0
-	profileIdx = um.launchViewProfileIdx(profileIdx)
-	if isLaunch {
+	hasProfile := um.activeLaunchProfile != nil || isLaunch
+	if um.activeLaunchProfile != nil {
+		profile = *um.activeLaunchProfile
+	} else if profileIdx >= 0 {
 		profile = um.Config.Profiles[profileIdx]
 	}
 
@@ -62,7 +54,7 @@ func (um *UIManager) showLogView(profileIdx int) {
 	_ = statusBinding.Set(um.openingLaunchStatus(isLaunch))
 
 	var summaryObj fyne.CanvasObject
-	if isLaunch {
+	if hasProfile {
 		summary := widget.NewLabel(messages.Text("logs.launch_context", messages.Values{"Profile": profile.Name, "Version": valueOrDefault(profile.Version, messages.Text("version.latest")), "Save": valueOrDefault(profile.SavePath, messages.Text("common.none")), "Server": valueOrDefault(profile.ServerIpPort, messages.Text("common.none"))}))
 		summary.Wrapping = fyne.TextWrapWord
 		summaryObj = widget.NewCard(messages.Text("launch.title"), messages.Text("logs.current_launch_context"), summary)
@@ -71,9 +63,6 @@ func (um *UIManager) showLogView(profileIdx int) {
 	statusLabel := widget.NewLabelWithData(statusBinding)
 	statusLabel.Wrapping = fyne.TextWrapWord
 	statusObj := widget.NewCard(messages.Text("logs.status"), messages.Text("logs.background_operations"), statusLabel)
-	if !isLaunch {
-		statusObj.Hide()
-	}
 
 	logBox := newLogList(um.routeViewKey)
 
@@ -150,8 +139,10 @@ func (um *UIManager) showLogView(profileIdx int) {
 	cancelBtn.Hide()
 
 	top := container.NewVBox()
-	if isLaunch {
+	if hasProfile {
 		top.Add(summaryObj)
+	}
+	if isLaunch {
 		top.Add(statusObj)
 	}
 

@@ -23,8 +23,8 @@ func (um *UIManager) startLaunch(idx int, onStatus func(string), onProgress plat
 		return false
 	}
 	um.launchInProgress = true
-	um.launchProfileIdx = idx
 	profile := um.Config.Profiles[idx]
+	um.activeLaunchProfile = &profile
 
 	ctx, cancel := context.WithCancel(context.Background())
 	um.launchCancel = cancel
@@ -45,6 +45,7 @@ func (um *UIManager) startLaunch(idx int, onStatus func(string), onProgress plat
 		result := apppkg.LaunchStartError
 		defer fyne.Do(func() {
 			um.launchInProgress = false
+			um.activeLaunchProfile = nil
 			cancel()
 			um.launchCancel = nil
 			um.hideLaunchCancel() // a log view opened over this launch has its own Cancel showing
