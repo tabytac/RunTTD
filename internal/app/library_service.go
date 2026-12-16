@@ -82,6 +82,7 @@ func highestInstalledFolderInRoot(cfg *domain.Config, scanned []domain.Installed
 func highestInstalledFolder(cfg *domain.Config, scanned []domain.InstalledVersion, client, root, track string) string {
 	aliases := platform.ClientPlatformAliases(cfg)
 	var best domain.InstalledVersion
+	var bestRank int
 	for _, v := range scanned {
 		if v.Client == "" || v.Client != client {
 			continue
@@ -89,14 +90,17 @@ func highestInstalledFolder(cfg *domain.Config, scanned []domain.InstalledVersio
 		if root != "" && filepath.Dir(v.Path) != root {
 			continue
 		}
-		if !platform.FolderMatchesAnyAlias(strings.ToLower(filepath.Base(v.Path)), aliases) {
+		rank := platform.FolderPlatformRank(strings.ToLower(filepath.Base(v.Path)), aliases)
+		if rank < 0 {
 			continue
 		}
 		if track == "stable" && platform.IsPreReleaseVersion(v.Version) {
 			continue
 		}
-		if best.Path == "" || compareVersions(v.Version, best.Version) > 0 {
+		if best.Path == "" || compareVersions(v.Version, best.Version) > 0 ||
+			(v.Version == best.Version && rank < bestRank) {
 			best = v
+			bestRank = rank
 		}
 	}
 	return best.Path

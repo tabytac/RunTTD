@@ -69,16 +69,21 @@ func ClientPlatformAliases(cfg *domain.Config) []string {
 // FolderMatchesAnyAlias reports whether name contains any alias. Aliases are lowercased
 // and name is not, so callers pass it lowercased.
 func FolderMatchesAnyAlias(name string, aliases []string) bool {
-	for _, alias := range aliases {
+	return FolderPlatformRank(name, aliases) >= 0
+}
+
+// FolderPlatformRank returns the first matching alias index, or -1 for an incompatible folder.
+func FolderPlatformRank(name string, aliases []string) int {
+	for rank, alias := range aliases {
 		alias = strings.ToLower(strings.TrimSpace(alias))
 		if alias == "" {
 			continue
 		}
 		if strings.Contains(name, alias) {
-			return true
+			return rank
 		}
 	}
-	return false
+	return -1
 }
 
 // canonicalOSTag maps the bare "win32" filename alias to the folder tag "windows-win32";
@@ -254,6 +259,8 @@ func FindVersionFolderClient(parentDir, version, client string, cfg *domain.Conf
 	}
 
 	platformAliases := ClientPlatformAliases(cfg)
+	bestRank := len(platformAliases)
+	var bestFolder string
 
 	for _, entry := range entries {
 		if !entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
@@ -262,31 +269,26 @@ func FindVersionFolderClient(parentDir, version, client string, cfg *domain.Conf
 		name := entry.Name()
 		switch client {
 		case "jgrpp":
-			if len(platformAliases) > 0 && !FolderMatchesAnyAlias(strings.ToLower(name), platformAliases) {
+			if !jgrppVersionMatchesFolder(name, version) {
 				continue
-			}
-			if jgrppVersionMatchesFolder(name, version) {
-				return filepath.Join(parentDir, name)
 			}
 		case "vanilla", "vanilla-nightly":
-			lname := strings.ToLower(name)
-			if !strings.Contains(lname, "openttd") {
+			if !strings.Contains(strings.ToLower(name), "openttd") || !VersionMatchesFolder(name, version) {
 				continue
 			}
-			if !VersionMatchesFolder(name, version) {
-				continue
-			}
-			if len(platformAliases) > 0 && !FolderMatchesAnyAlias(lname, platformAliases) {
-				continue
-			}
-			return filepath.Join(parentDir, name)
 		default:
 			if strings.Contains(name, version) {
 				return filepath.Join(parentDir, name)
 			}
+			continue
+		}
+		rank := FolderPlatformRank(strings.ToLower(name), platformAliases)
+		if rank >= 0 && rank < bestRank {
+			bestRank = rank
+			bestFolder = filepath.Join(parentDir, name)
 		}
 	}
-	return ""
+	return bestFolder
 }
 
 // FindLatestSaveFile returns the most recently modified file in gamePath matching
