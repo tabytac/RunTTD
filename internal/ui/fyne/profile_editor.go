@@ -140,7 +140,8 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	var versionFetchGuard debounceGuard
 	fetchVersionsForClient := func(clientID string) {
 		gen := versionFetchGuard.next()
-		if cached, ok := um.versionLists.get(clientID); ok {
+		cached, cacheGen, ok := um.versionLists.get(clientID)
+		if ok {
 			options := versionOptionsFor(clientID, cached)
 			um.CachedVersions = options
 			versionEntry.SetOptions(options)
@@ -153,12 +154,12 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		cfg := um.snapshotConfig() // settings can write um.Config while this runs
 		um.startAsync(func() {
 			versions, err := app.ClientFetchVersions(context.Background(), clientID, cfg)
-			if err == nil {
-				um.versionLists.put(clientID, versions)
+			if err == nil && !um.versionLists.put(clientID, versions, cacheGen) {
+				return
 			}
 			fyne.Do(func() {
-				if !versionFetchGuard.current(gen) {
-					return // superseded by a newer fetch
+				if !versionFetchGuard.current(gen) || !um.versionLists.current(cacheGen) {
+					return // the client selection or Settings changed
 				}
 				if err != nil {
 					um.Logger.Append(messages.Text("logs.version_list_failed", messages.Values{"Client": clientID, "Cause": err}))

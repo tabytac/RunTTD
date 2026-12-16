@@ -159,9 +159,9 @@ func renderScreenshotSet(out, mode string, variant fyne.ThemeVariant, root, docs
 		fn()
 		return tm
 	}
-	um.upstream.store("jgrpp|stable", "0.74.0", okUpstream)
-	um.upstream.store("vanilla|stable", "15.4", okUpstream)
-	um.upstream.store("vanilla-nightly|testing", "20261003-master-g5e6f7a8b", okUpstream)
+	um.upstream.store("jgrpp|stable", "0.74.0", okUpstream, 0)
+	um.upstream.store("vanilla|stable", "15.4", okUpstream, 0)
+	um.upstream.store("vanilla-nightly|testing", "20261003-master-g5e6f7a8b", okUpstream, 0)
 	um.upstream.markPending("vanilla|testing") // draws the checking mark without a network fetch
 
 	p := ThemePresets[3] // Blue

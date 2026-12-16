@@ -367,25 +367,30 @@ func upstreamKey(client, track string) string { return client + "|" + track }
 // refreshes the profile list on the UI thread. Errors show only in the verbose log.
 func (um *UIManager) startUpstreamFetch(client, track string) {
 	key := upstreamKey(client, track)
-	if !um.upstream.markPending(key) {
+	gen, start := um.upstream.markPending(key)
+	if !start {
 		return // already fresh or in flight
 	}
 	cfg := *um.Config
-	verbose := cfg.Verbose
 	um.startAsync(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		tag := apppkg.ClientLatestForTrack(ctx, client, track, &cfg)
+		state := okUpstream
 		if tag == "" {
-			// Not LogVerbose; it reads um.Config.Verbose, which settings can write while this runs.
-			if verbose {
-				um.Logger.Append(messages.Text("logs.upstream_check_failed", messages.Values{"Client": client, "Track": track}))
-			}
-			um.upstream.store(key, "", failedUpstream)
-		} else {
-			um.upstream.store(key, tag, okUpstream)
+			state = failedUpstream
+		}
+		if !um.upstream.store(key, tag, state, gen) {
+			return
 		}
 		fyne.Do(func() {
+			// Settings may have invalidated the result while this callback was queued.
+			if !um.upstream.current(gen) {
+				return
+			}
+			if state == failedUpstream && cfg.Verbose {
+				um.Logger.Append(messages.Text("logs.upstream_check_failed", messages.Values{"Client": client, "Track": track}))
+			}
 			if um.profileListRefresh != nil {
 				um.profileListRefresh()
 			}

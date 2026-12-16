@@ -18,6 +18,7 @@ type upstreamEntry struct {
 // background writes both take the mutex.
 type upstreamCache struct {
 	mu  sync.Mutex
+	gen int
 	m   map[string]upstreamEntry
 	ttl time.Duration
 	now func() time.Time
@@ -57,54 +58,76 @@ func (c *upstreamCache) get(track string) (upstreamEntry, bool) {
 }
 
 // markPending claims the fetch slot for a track and records a pending entry. It
-// returns false if a fresh or pending entry already exists.
-func (c *upstreamCache) markPending(track string) bool {
+// returns the generation for store and false if a fresh or pending entry exists.
+func (c *upstreamCache) markPending(track string) (gen int, start bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	e, ok := c.m[track]
 	if c.fresh(e, ok) {
-		return false
+		return c.gen, false
 	}
 	c.m[track] = upstreamEntry{state: pendingUpstream, fetched: c.now()}
+	return c.gen, true
+}
+
+func (c *upstreamCache) store(track, tag string, state upstreamState, gen int) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if gen != c.gen {
+		return false
+	}
+	c.m[track] = upstreamEntry{tag: tag, state: state, fetched: c.now()}
 	return true
 }
 
-func (c *upstreamCache) store(track, tag string, state upstreamState) {
+func (c *upstreamCache) current(gen int) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.m[track] = upstreamEntry{tag: tag, state: state, fetched: c.now()}
+	return c.gen == gen
 }
 
 // versionListCache keeps each client's fetched version list for the editor's
 // dropdown, so reopening the editor doesn't refetch it every time.
 type versionListCache struct {
 	mu      sync.Mutex
+	gen     int
 	lists   map[string][]string
 	fetched map[string]time.Time
 }
 
-func (c *versionListCache) get(client string) ([]string, bool) {
+func (c *versionListCache) get(client string) (list []string, gen int, fresh bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if time.Since(c.fetched[client]) > 10*time.Minute {
-		return nil, false
+		return nil, c.gen, false
 	}
 	list, ok := c.lists[client]
-	return list, ok
+	return list, c.gen, ok
 }
 
-func (c *versionListCache) put(client string, list []string) {
+func (c *versionListCache) put(client string, list []string, gen int) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if gen != c.gen {
+		return false
+	}
 	if c.lists == nil {
 		c.lists, c.fetched = map[string][]string{}, map[string]time.Time{}
 	}
 	c.lists[client], c.fetched[client] = list, time.Now()
+	return true
+}
+
+func (c *versionListCache) current(gen int) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.gen == gen
 }
 
 func (c *versionListCache) invalidate() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.gen++
 	c.lists, c.fetched = nil, nil
 }
 
@@ -125,5 +148,6 @@ func (c *upstreamCache) expire(minAge time.Duration) {
 func (c *upstreamCache) invalidate() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.gen++
 	c.m = make(map[string]upstreamEntry)
 }
