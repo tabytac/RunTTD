@@ -69,19 +69,24 @@ func ClientLatestForTrack(ctx context.Context, clientID, track string, cfg *doma
 	return platform.CheckForNewVersionForClientTrack(ctx, clientID, cfg, track, nil)
 }
 
-// HighestInstalledFolderInRoot is HighestInstalledFolder limited to track and to
-// the client's own download root, the one FindVersionFolderClient scans. The status
-// dot uses it so a folder misplaced under another client's root can't split its answers.
+// HighestInstalledFolderInRoot returns the installed fallback for a latest profile.
 func HighestInstalledFolderInRoot(cfg *domain.Config, client, track string) string {
-	root := platform.ClientDownloadDir(cfg, client)
+	return highestInstalledFolderInRoot(cfg, platform.ScanInstalledVersions(cfg), client, track)
+}
+
+func highestInstalledFolderInRoot(cfg *domain.Config, scanned []domain.InstalledVersion, client, track string) string {
+	root := filepath.Clean(platform.ClientDownloadDir(cfg, client))
+	return highestInstalledFolder(cfg, scanned, client, root, track)
+}
+
+func highestInstalledFolder(cfg *domain.Config, scanned []domain.InstalledVersion, client, root, track string) string {
 	aliases := platform.ClientPlatformAliases(cfg)
 	var best domain.InstalledVersion
-	found := false
-	for _, v := range platform.ScanInstalledVersions(cfg) {
-		if v.Client != client {
+	for _, v := range scanned {
+		if v.Client == "" || v.Client != client {
 			continue
 		}
-		if filepath.Dir(v.Path) != root {
+		if root != "" && filepath.Dir(v.Path) != root {
 			continue
 		}
 		if !platform.FolderMatchesAnyAlias(strings.ToLower(filepath.Base(v.Path)), aliases) {
@@ -90,75 +95,44 @@ func HighestInstalledFolderInRoot(cfg *domain.Config, client, track string) stri
 		if track == "stable" && platform.IsPreReleaseVersion(v.Version) {
 			continue
 		}
-		if !found || compareVersions(v.Version, best.Version) > 0 {
+		if best.Path == "" || compareVersions(v.Version, best.Version) > 0 {
 			best = v
-			found = true
 		}
 	}
-	if found {
-		return best.Path
-	}
-	return ""
-}
-
-// highestInstalledByClient returns each client's highest-version install on the
-// configured platform, so the launch target beats an alphabetically earlier OS build.
-func highestInstalledByClient(cfg *domain.Config, stableOnly bool) map[string]domain.InstalledVersion {
-	aliases := platform.ClientPlatformAliases(cfg)
-	out := map[string]domain.InstalledVersion{}
-	for _, v := range platform.ScanInstalledVersions(cfg) {
-		if v.Client == "" {
-			continue
-		}
-		if !platform.FolderMatchesAnyAlias(strings.ToLower(filepath.Base(v.Path)), aliases) {
-			continue
-		}
-		if stableOnly && platform.IsPreReleaseVersion(v.Version) {
-			continue
-		}
-		cur, ok := out[v.Client]
-		if !ok || compareVersions(v.Version, cur.Version) > 0 {
-			out[v.Client] = v
-		}
-	}
-	return out
+	return best.Path
 }
 
 // HighestInstalledFolder returns the highest-version install for client on the
 // configured platform across every track, or "". It ignores mod time, which a
 // later re-download of an older version would win.
 func HighestInstalledFolder(cfg *domain.Config, client string) string {
-	if v, ok := highestInstalledByClient(cfg, false)[client]; ok {
-		return v.Path
-	}
-	return ""
+	return highestInstalledFolder(cfg, platform.ScanInstalledVersions(cfg), client, "", "")
 }
 
-// BuildLibrary annotates each installed version with the profiles that would launch
-// it; an empty ReferencedBy marks an unused folder. A latest profile maps to the
-// highest installed version, as an online launch would. ctx is unused.
+// BuildLibrary annotates installed folders with the profiles that depend on them.
+// Latest profiles reference their offline fallback.
 func BuildLibrary(ctx context.Context, cfg *domain.Config) []domain.LibraryEntry {
 	scanned := platform.ScanInstalledVersions(cfg)
-
-	anyByClient := highestInstalledByClient(cfg, false)
-	stableByClient := highestInstalledByClient(cfg, true)
+	type clientTrack struct{ client, track string }
+	latest := map[clientTrack]string{}
+	resolvedInstalls := map[string]string{}
 
 	refs := map[string][]string{} // folder path to profile names
 	for _, p := range cfg.Profiles {
 		client := EffectiveClient(p.Client, cfg.DefaultClient)
 		if client == "custom" {
+			addCustomInstallReferences(refs, resolvedInstalls, scanned, p)
 			continue
 		}
 		version := strings.TrimSpace(p.Version)
 		var folder string
 		if IsLatestVersion(version) {
-			// A latest-stable profile launches the newest stable, never a higher beta.
-			byClient := anyByClient
-			if LatestTrack(client, version) == "stable" {
-				byClient = stableByClient
-			}
-			if v, ok := byClient[client]; ok {
-				folder = v.Path
+			key := clientTrack{client, LatestTrack(client, version)}
+			var ok bool
+			folder, ok = latest[key]
+			if !ok {
+				folder = highestInstalledFolderInRoot(cfg, scanned, key.client, key.track)
+				latest[key] = folder
 			}
 		} else {
 			folder = platform.FindVersionFolderClient(platform.ClientDownloadDir(cfg, client), version, client, cfg)
@@ -176,6 +150,41 @@ func BuildLibrary(ctx context.Context, cfg *domain.Config) []domain.LibraryEntry
 		})
 	}
 	return out
+}
+
+func addCustomInstallReferences(refs map[string][]string, resolvedInstalls map[string]string, scanned []domain.InstalledVersion, profile domain.Profile) {
+	folder := strings.TrimSpace(profile.CustomExecutablePath)
+	if folder == "" {
+		return
+	}
+	folder, err := filepath.Abs(folder)
+	if err != nil {
+		return
+	}
+	resolvedFolder, _ := platform.ResolveExistingPath(folder)
+	for _, v := range scanned {
+		install, err := filepath.Abs(v.Path)
+		if err != nil {
+			continue
+		}
+		inside := containsInstalledPath(install, folder)
+		if !inside && resolvedFolder != "" {
+			resolvedInstall, cached := resolvedInstalls[install]
+			if !cached {
+				resolvedInstall, _ = platform.ResolveExistingPath(install)
+				resolvedInstalls[install] = resolvedInstall
+			}
+			inside = resolvedInstall != "" && containsInstalledPath(resolvedInstall, resolvedFolder)
+		}
+		if inside {
+			refs[v.Path] = append(refs[v.Path], profile.Name)
+		}
+	}
+}
+
+func containsInstalledPath(install, folder string) bool {
+	rel, err := filepath.Rel(install, folder)
+	return err == nil && filepath.IsLocal(rel)
 }
 
 // LibraryGroup holds one client's entries, sorted by version descending.

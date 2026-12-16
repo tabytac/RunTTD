@@ -38,7 +38,7 @@ See [Known issues](#known-issues) for compatibility details.
 - **Custom themes.** Eight accent colour presets, with light, dark and system theme modes.
 - **Multiplayer quick-join.** Store the server address, passwords and company details per profile, and the game opens straight to that server.
 - **Save path loading.** Point a profile at a save folder and RunTTD loads the most recent `.sav` file in it.
-- **Installed-clients library.** See every downloaded version, its size on disk and the total space used. Remove versions you no longer need, or clean up every version no profile uses in one click.
+- **Installed-clients library.** See every downloaded version, its size on disk and the total space used. Bulk cleanup skips pinned installs, the offline fallback for each latest profile, and installs containing a custom profile’s executable folder. You can still remove these folders individually after a warning names the affected profiles.
 - **Profile search.** Filter the profile list by name when you have many profiles.
 
 ## Compatibility
