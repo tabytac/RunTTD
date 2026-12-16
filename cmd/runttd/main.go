@@ -232,14 +232,27 @@ func buildDefaultConfig() *domain.Config {
 	return domain.NewDefaultConfig(defaultConfigPaths())
 }
 
-func brokenConfigPath(path string) string { return path + ".broken" }
-
-// recoverCorruptConfig renames an unreadable config to <path>.broken, replacing
-// any earlier one, so the file is kept but can't fail the next load.
-func recoverCorruptConfig(path string) error {
-	broken := brokenConfigPath(path)
-	os.Remove(broken)
-	return os.Rename(path, broken)
+func recoverCorruptConfig(path string) (string, error) {
+	base := path + ".broken"
+	for n, backup := 1, base; ; n, backup = n+1, fmt.Sprintf("%s.%d", base, n) {
+		// Reserve the name before renaming so simultaneous recoveries cannot overwrite it.
+		reservation, err := os.OpenFile(backup, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if errors.Is(err, os.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		if err := reservation.Close(); err != nil {
+			_ = os.Remove(backup)
+			return "", err
+		}
+		if err := os.Rename(path, backup); err != nil {
+			_ = os.Remove(backup)
+			return "", err
+		}
+		return backup, nil
+	}
 }
 
 // interactive is false for a headless run. Every dialog checks it, because a
@@ -313,10 +326,10 @@ func main() {
 	case err == nil:
 		bootstrapFileLog = config.LogToFile
 	case errors.Is(err, os.ErrNotExist), errors.As(err, &parseErr):
-		// Start from defaults. A corrupt file moves to .broken first so it can't keep failing.
+		// Start from defaults. A corrupt file moves to a backup first so it can't keep failing.
 		if errors.As(err, &parseErr) {
-			broken := brokenConfigPath(configPath)
-			if recErr := recoverCorruptConfig(configPath); recErr != nil {
+			broken, recErr := recoverCorruptConfig(configPath)
+			if recErr != nil {
 				fatalStartup(messages.Text("startup.config_backup_failed", messages.Values{"Path": configPath, "Cause": recErr}))
 			}
 			fmt.Fprintln(os.Stderr, messages.Text("startup.config_reset_console", messages.Values{"Path": configPath, "Backup": broken}))
