@@ -3,6 +3,7 @@ package fyne
 import (
 	_ "embed"
 	"path/filepath"
+	"sync/atomic"
 	"time"
 
 	"fyne.io/fyne/v2"
@@ -75,6 +76,7 @@ type UIManager struct {
 	viewRoot              *fyne.Container           // the window content: view under the toast layer
 	initialFocus          fyne.Focusable            // focused once the first view is on screen
 	viewScroll            func(*fyne.KeyEvent) bool // the log view's paging keys; reports whether it used the key
+	verbose               atomic.Bool               // mirrors Config.Verbose for LogVerbose, which the game's output scanners call off the UI thread
 }
 
 // snapshotConfig returns a copy for background goroutines. Settings and editor
@@ -108,6 +110,7 @@ func NewUIManager(config *domain.Config, configPath string, version string) *UIM
 		setupIssues:      newSetupIssueCache(),
 		diskLookups:      newDiskLookupCache(),
 	}
+	um.verbose.Store(config.Verbose)
 	um.Logger.Append(messages.Text("logs.ui_started", messages.Values{"Version": versionCaption(version)}))
 
 	if um.Config.ThemeVariant == "" {
@@ -195,7 +198,7 @@ func (um *UIManager) startAsync(fn func()) {
 
 // LogVerbose appends msg only when verbose logging is on.
 func (um *UIManager) LogVerbose(msg string) {
-	if um.Config.Verbose {
+	if um.verbose.Load() {
 		um.Logger.Append(msg)
 	}
 }
@@ -242,12 +245,15 @@ func (um *UIManager) Show() {
 }
 
 // OnOpenTTDStarted quits the launcher when auto-close is on, except after the startup auto-launch.
+// The launch goroutine calls it, so the work runs on the UI thread.
 func (um *UIManager) OnOpenTTDStarted() {
-	if um.suppressAutoCloseOnce {
-		um.suppressAutoCloseOnce = false
-		return
-	}
-	if um.Config.AutoCloseOnStart {
-		um.quit()
-	}
+	fyne.Do(func() {
+		if um.suppressAutoCloseOnce {
+			um.suppressAutoCloseOnce = false
+			return
+		}
+		if um.Config.AutoCloseOnStart {
+			um.quit()
+		}
+	})
 }

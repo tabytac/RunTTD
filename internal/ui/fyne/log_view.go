@@ -175,9 +175,9 @@ func (um *UIManager) showLogView(profileIdx int) {
 	}
 }
 
-func (um *UIManager) launchProfile(ctx context.Context, profile domain.Profile, updateStatus func(string), onProgress platform.ProgressFunc, onPhase func(apppkg.LaunchPhase, string)) apppkg.LaunchResult {
+func (um *UIManager) launchProfile(ctx context.Context, cfg *domain.Config, profile domain.Profile, updateStatus func(string), onProgress platform.ProgressFunc, onPhase func(apppkg.LaunchPhase, string)) apppkg.LaunchResult {
 	return apppkg.LaunchProfile(ctx, profile, apppkg.LaunchDeps{
-		Config:           um.snapshotConfig(),
+		Config:           cfg,
 		Logger:           um.Logger,
 		Observer:         um,
 		UpdateStatus:     updateStatus,

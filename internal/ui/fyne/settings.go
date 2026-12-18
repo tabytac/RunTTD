@@ -499,6 +499,7 @@ func (um *UIManager) showSettingsView() {
 			*um.Config = prevConfig
 			return // keep the dialog open so the user can retry
 		}
+		um.verbose.Store(um.Config.Verbose)
 		// The folder settings move where installs are searched, and a URL change
 		// stales the cached upstream tags, so invalidate everything.
 		um.diskLookups.invalidate()

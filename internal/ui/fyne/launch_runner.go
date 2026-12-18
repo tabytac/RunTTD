@@ -13,7 +13,7 @@ import (
 	"runttd/internal/platform"
 )
 
-type launchPipelineFunc func(ctx context.Context, profile domain.Profile, updateStatus func(string), onProgress platform.ProgressFunc, onPhase func(apppkg.LaunchPhase, string)) apppkg.LaunchResult
+type launchPipelineFunc func(ctx context.Context, cfg *domain.Config, profile domain.Profile, updateStatus func(string), onProgress platform.ProgressFunc, onPhase func(apppkg.LaunchPhase, string)) apppkg.LaunchResult
 
 // startLaunch owns the feedback and cancellation state because a launch outlives its views.
 func (um *UIManager) startLaunch(idx int) bool {
@@ -36,12 +36,13 @@ func (um *UIManager) startLaunch(idx int) bool {
 	if pipeline == nil {
 		pipeline = um.launchProfile
 	}
+	cfg := um.snapshotConfig()
 	um.startAsync(func() {
 		result := apppkg.LaunchStartError
 		defer fyne.Do(func() { um.finishLaunch(result, profile.Name) })
 		defer cancel()
 		lastPct := -1
-		result = pipeline(ctx, profile,
+		result = pipeline(ctx, cfg, profile,
 			func(status string) { fyne.Do(func() { um.publishLaunchStatus(status) }) },
 			func(done, total int64) {
 				if total <= 0 {
