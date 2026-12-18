@@ -64,7 +64,7 @@ func FetchAvailableVersions(ctx context.Context, config *domain.Config) ([]strin
 	return versions, nil
 }
 
-// CheckForNewVersion returns the version suffix of the latest JGRPP release tag, or ""
+// CheckForNewVersion returns the latest JGRPP release tag without "jgrpp-", or ""
 // on failure. The reason goes to logger, which may be nil, never to stdout, which the
 // windowsgui build discards.
 func CheckForNewVersion(ctx context.Context, config *domain.Config, logger *Logger) string {
@@ -92,11 +92,7 @@ func CheckForNewVersion(ctx context.Context, config *domain.Config, logger *Logg
 		return ""
 	}
 
-	parts := strings.Split(releaseInfo.TagName, "-")
-	if len(parts) > 0 {
-		return parts[len(parts)-1]
-	}
-	return ""
+	return strings.TrimPrefix(releaseInfo.TagName, "jgrpp-")
 }
 
 // DownloadAndExtractVersionWithLogger installs a JGRPP version into the jgrpp download
