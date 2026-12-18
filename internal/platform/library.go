@@ -199,7 +199,7 @@ var nightlyDateRe = regexp.MustCompile(`^openttd-(?:19|20)\d{6}`)
 var versionRe = regexp.MustCompile(`(\d+\.\d+(?:\.\d+)?)`)
 
 // nightlyDateTokenRe captures the YYYYMMDD build date of a nightly folder name.
-var nightlyDateTokenRe = regexp.MustCompile(`^openttd-((?:19|20)\d{6})`)
+var nightlyDateTokenRe = regexp.MustCompile(`(?i)^openttd-((?:19|20)\d{6})`)
 
 // installOSTokenRe finds the OS token that ensureOSTag guarantees in every folder
 // the downloaders create.
@@ -274,17 +274,16 @@ func ScanInstalledVersions(cfg *domain.Config) []domain.InstalledVersion {
 // parseVersionFromName returns a nightly's build date as YYYY-MM-DD, else the text
 // from the dotted version to the OS tag, so suffixes such as 16.0-beta2 survive.
 func parseVersionFromName(name string) string {
-	l := strings.ToLower(name)
-	if m := nightlyDateTokenRe.FindStringSubmatch(l); len(m) == 2 {
+	if m := nightlyDateTokenRe.FindStringSubmatch(name); len(m) == 2 {
 		d := m[1]
 		return d[0:4] + "-" + d[4:6] + "-" + d[6:8]
 	}
-	loc := versionRe.FindStringIndex(l)
+	loc := versionRe.FindStringIndex(name)
 	if loc == nil {
 		return ""
 	}
 	end := len(name)
-	if tag := osTagRe.FindStringIndex(l); tag != nil && tag[0] > loc[0] {
+	if tag := osTagRe.FindStringIndex(name); tag != nil && tag[0] > loc[0] {
 		end = tag[0]
 	}
 	return name[loc[0]:end]
