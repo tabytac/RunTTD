@@ -101,7 +101,7 @@ func CheckForNewVersion(ctx context.Context, config *domain.Config, logger *Logg
 
 // DownloadAndExtractVersionWithLogger installs a JGRPP version into the jgrpp download
 // directory, logging any failure. It reports whether the version is installed.
-func DownloadAndExtractVersionWithLogger(ctx context.Context, version string, config *domain.Config, logger *Logger, progress ProgressFunc) bool {
+func DownloadAndExtractVersionWithLogger(ctx context.Context, version string, config *domain.Config, logger *Logger, callbacks *DownloadCallbacks) bool {
 	logLine := func(line string) {
 		if logger != nil {
 			logger.Append(line)
@@ -152,7 +152,7 @@ func DownloadAndExtractVersionWithLogger(ctx context.Context, version string, co
 		return false
 	}
 
-	if err := downloadAndExtractTo(ctx, downloadClient, downloadURL, archivePath, downloadDir, osType, logger, progress); err != nil {
+	if err := downloadAndExtractTo(ctx, downloadClient, downloadURL, archivePath, downloadDir, osType, logger, callbacks); err != nil {
 		logLine(messages.Text("logs.install_failed", messages.Values{"Asset": assetName, "Cause": err}))
 		return false
 	}

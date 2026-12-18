@@ -23,6 +23,19 @@ const (
 	LaunchStartError                // the install is present but the game did not start
 )
 
+type LaunchPhase int
+
+const (
+	LaunchPreparing LaunchPhase = iota
+	LaunchDownloading
+	LaunchExtracting
+	LaunchFinishing
+)
+
+func (p LaunchPhase) Cancellable() bool {
+	return p == LaunchPreparing || p == LaunchDownloading
+}
+
 // LaunchDeps carries everything the launch pipeline needs from its caller, so
 // the pipeline itself stays free of any UI. Observer must not be nil; every
 // callback may be, and is then skipped.
@@ -33,6 +46,7 @@ type LaunchDeps struct {
 
 	UpdateStatus func(status string)
 	OnProgress   platform.ProgressFunc
+	OnPhase      func(LaunchPhase, string) // synchronous phase updates, with UpdateStatus as the fallback
 	OnError      func()
 
 	// InvalidateCaches is called after a download adds a new folder on disk.
@@ -50,6 +64,14 @@ type LaunchDeps struct {
 func (d LaunchDeps) status(s string) {
 	if d.UpdateStatus != nil {
 		d.UpdateStatus(s)
+	}
+}
+
+func (d LaunchDeps) phase(phase LaunchPhase, status string) {
+	if d.OnPhase != nil {
+		d.OnPhase(phase, status)
+	} else {
+		d.status(status)
 	}
 }
 
@@ -85,6 +107,17 @@ func (d LaunchDeps) execute(ctx context.Context, versionFolder string, profile d
 	return LaunchStarted
 }
 
+func (d LaunchDeps) startProfile(ctx context.Context, folder string, profile domain.Profile, client, status string) LaunchResult {
+	d.phase(LaunchFinishing, status)
+	if errors.Is(ctx.Err(), context.Canceled) {
+		d.Observer.LogImportant(messages.Text("logs.cancelled_before_start"))
+		d.status(messages.Text("launch.cancelled"))
+		d.failed()
+		return LaunchCancelled
+	}
+	return d.execute(context.Background(), folder, profile, client)
+}
+
 // LaunchProfile runs the resolve, ensure-installed and start pipeline for one
 // profile. ctx covers only the version check and the download, and the Cancel
 // button cancels it. The game starts on its own context, as execute requires.
@@ -112,8 +145,7 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 			return LaunchProfileError
 		}
 		deps.Observer.LogVerbose(messages.Text("logs.using_custom_folder", messages.Values{"Folder": folder}))
-		deps.status(messages.Text("launch.starting_custom"))
-		return deps.execute(context.Background(), folder, profile, client)
+		return deps.startProfile(ctx, folder, profile, client, messages.Text("launch.starting_custom"))
 	}
 
 	isLatestRequest := IsLatestVersion(requested)
@@ -144,8 +176,7 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 				return LaunchVersionError
 			}
 			deps.Observer.LogVerbose(messages.Text("logs.using_local_folder", messages.Values{"Folder": versionFolder}))
-			deps.status(messages.Text("launch.starting_local"))
-			return deps.execute(context.Background(), versionFolder, profile, client)
+			return deps.startProfile(ctx, versionFolder, profile, client, messages.Text("launch.starting_local"))
 		}
 	}
 	if requested != "" && !isLatestRequest {
@@ -156,7 +187,7 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 	deps.status(messages.Text("launch.finding_install"))
 	versionFolder := platform.FindVersionFolderClient(platform.ClientDownloadDir(deps.Config, client), version, client, deps.Config)
 	if versionFolder == "" {
-		deps.status(messages.Text("launch.downloading"))
+		deps.status(messages.Text("launch.preparing_download"))
 		deps.Observer.LogImportant(messages.Text("logs.downloading_version", messages.Values{"Version": version, "Client": client}))
 		// Pre-1.2.0 vanilla builds have no bundled graphics.
 		if (client == "vanilla" || client == "vanilla-nightly") && platform.VanillaNeedsBaseSetWarning(version) {
@@ -167,7 +198,18 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 				return LaunchCancelled
 			}
 		}
-		if !platform.DownloadAndExtractVersionForClientWithLogger(ctx, version, client, deps.Config, deps.Logger, deps.OnProgress) {
+		callbacks := platform.DownloadCallbacks{
+			Progress: deps.OnProgress,
+			OnPhase: func(phase platform.DownloadPhase) {
+				switch phase {
+				case platform.Downloading:
+					deps.phase(LaunchDownloading, messages.Text("launch.downloading"))
+				case platform.Extracting:
+					deps.phase(LaunchExtracting, messages.Text("launch.extracting"))
+				}
+			},
+		}
+		if !platform.DownloadAndExtractVersionForClientWithLogger(ctx, version, client, deps.Config, deps.Logger, &callbacks) {
 			if errors.Is(ctx.Err(), context.Canceled) {
 				deps.status(messages.Text("launch.cancelled"))
 				deps.Observer.LogImportant(messages.Text("logs.download_cancelled", messages.Values{"Version": version}))
@@ -180,8 +222,8 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 			return LaunchVersionError
 		}
 		// The new folder makes the status dot cache stale, whichever view is showing.
+		deps.phase(LaunchFinishing, messages.Text("launch.finding_download"))
 		deps.invalidateCaches()
-		deps.status(messages.Text("launch.finding_download"))
 		versionFolder = platform.FindVersionFolderClient(platform.ClientDownloadDir(deps.Config, client), version, client, deps.Config)
 		if versionFolder == "" {
 			deps.status(messages.Text("launch.download_folder_missing"))
@@ -191,18 +233,8 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 		}
 	}
 
-	// When the version was already installed, no step above checked ctx, so check
-	// for a cancel here before starting.
-	if errors.Is(ctx.Err(), context.Canceled) {
-		deps.Observer.LogImportant(messages.Text("logs.cancelled_before_start"))
-		deps.status(messages.Text("launch.cancelled"))
-		deps.failed()
-		return LaunchCancelled
-	}
-
 	deps.Observer.LogVerbose(messages.Text("logs.using_version_folder", messages.Values{"Folder": versionFolder}))
-	deps.status(messages.Text("launch.starting_game"))
-	return deps.execute(context.Background(), versionFolder, profile, client)
+	return deps.startProfile(ctx, versionFolder, profile, client, messages.Text("launch.starting_game"))
 }
 
 // LaunchInstalledFolder starts the game from folder at the main menu, with no

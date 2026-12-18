@@ -33,8 +33,7 @@ type mainView struct {
 
 	// Launch-band state.
 	launchInProgress bool
-	launchGen        int    // bumped per launch so a stale success auto-hide does nothing
-	launchCancel     func() // cancels the running launch's download, if any
+	launchGen        int // bumped per launch so a stale success auto-hide does nothing
 
 	// Undo-banner state. undoProfile is nil unless a restore is pending. Only the
 	// newest deletion can be undone; a second deletion replaces the older offer.
@@ -631,8 +630,8 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 	mv.launchLogsBtn = um.newViewButton(messages.Text("profiles.view_logs"), func() { um.showLogView(-1) })
 	mv.launchLogsBtn.Importance = widget.LowImportance
 	mv.cancelBtn = um.newViewButton(messages.Text("action.cancel"), func() {
-		if mv.launchCancel != nil {
-			mv.launchCancel()
+		if um.mainView == mv && mv.cancelBtn.Visible() {
+			um.cancelLaunch()
 		}
 	})
 	mv.cancelBtn.Importance = widget.DangerImportance

@@ -7,7 +7,6 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/data/binding"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
@@ -30,17 +29,10 @@ func (um *UIManager) hideLaunchCancel() {
 	}
 }
 
-// openingLaunchStatus is the status a log view opens on. Opening the view does not
-// restart a launch in flight, so it shows that launch's progress, not a fixed line.
-func (um *UIManager) openingLaunchStatus(isLaunch bool) string {
-	if isLaunch && um.launchInProgress && um.launchStatus != "" {
-		return um.launchStatus
-	}
-	return messages.Text("logs.preparing_launch")
-}
-
 // showLogView shows live logs, and launches the profile when profileIdx is not negative.
 func (um *UIManager) showLogView(profileIdx int) {
+	um.hideLaunchCancel()
+	um.launchLogStatus = nil
 	var profile domain.Profile
 	isLaunch := profileIdx >= 0
 	hasProfile := um.activeLaunchProfile != nil || isLaunch
@@ -50,9 +42,6 @@ func (um *UIManager) showLogView(profileIdx int) {
 		profile = um.Config.Profiles[profileIdx]
 	}
 
-	statusBinding := binding.NewString()
-	_ = statusBinding.Set(um.openingLaunchStatus(isLaunch))
-
 	var summaryObj fyne.CanvasObject
 	if hasProfile {
 		summary := widget.NewLabel(messages.Text("logs.launch_context", messages.Values{"Profile": profile.Name, "Version": valueOrDefault(profile.Version, messages.Text("version.latest")), "Save": valueOrDefault(profile.SavePath, messages.Text("common.none")), "Server": valueOrDefault(profile.ServerIpPort, messages.Text("common.none"))}))
@@ -60,7 +49,7 @@ func (um *UIManager) showLogView(profileIdx int) {
 		summaryObj = widget.NewCard(messages.Text("launch.title"), messages.Text("logs.current_launch_context"), summary)
 	}
 
-	statusLabel := widget.NewLabelWithData(statusBinding)
+	statusLabel := widget.NewLabel(messages.Text("logs.preparing_launch"))
 	statusLabel.Wrapping = fyne.TextWrapWord
 	statusObj := widget.NewCard(messages.Text("logs.status"), messages.Text("logs.background_operations"), statusLabel)
 
@@ -101,6 +90,8 @@ func (um *UIManager) showLogView(profileIdx int) {
 		default:
 			close(done)
 		}
+		um.hideLaunchCancel()
+		um.launchLogStatus = nil
 		um.viewEscape = nil
 		um.viewScroll = nil
 		um.setView(um.makeMainView())
@@ -130,9 +121,10 @@ func (um *UIManager) showLogView(profileIdx int) {
 	}, um.runViewEscape)
 	clearBtn.Icon = theme.ContentClearIcon()
 
-	cancelBtn := newDialogButton(messages.Text("action.cancel"), func() {
-		if um.launchCancel != nil {
-			um.launchCancel()
+	var cancelBtn *dialogButton
+	cancelBtn = newDialogButton(messages.Text("action.cancel"), func() {
+		if um.launchCancelBtn == cancelBtn && cancelBtn.Visible() {
+			um.cancelLaunch()
 		}
 	}, um.runViewEscape)
 	cancelBtn.Importance = widget.DangerImportance
@@ -173,41 +165,24 @@ func (um *UIManager) showLogView(profileIdx int) {
 	}
 	um.setView(content)
 
-	// Launch through the shared runner, as the profile view does; only the status binding is this view's own.
 	if isLaunch {
-		lastPct := -1
-		started := um.startLaunch(profileIdx, func(status string) {
-			// binding.String.Set is documented safe from any goroutine.
-			_ = statusBinding.Set(status)
-		}, func(done, total int64) {
-			if total <= 0 || done >= total {
-				return // unknown size or extracting; the status callback reports those
-			}
-			pct := int(done * 100 / total)
-			if pct == lastPct {
-				return // throttle to whole-percent steps
-			}
-			lastPct = pct
-			_ = statusBinding.Set(messages.Text("logs.downloading_progress", messages.Values{"Percent": pct}))
-		})
-		if !started {
-			// um.launchCancel still targets the running launch, so Cancel works here though its progress does not show.
+		um.launchLogStatus = statusLabel
+		um.launchCancelBtn = cancelBtn
+		if !um.startLaunch(profileIdx) {
+			um.refreshLaunchFeedback()
 			um.showToast(messages.Text("launch.already_running"))
 		}
-		um.launchCancelBtn = cancelBtn
-		cancelBtn.Show()
 	}
 }
 
-// launchProfile adapts the app-layer pipeline to this UIManager. Cancelling ctx,
-// which the Cancel button does, stops only the version check, download and extract.
-func (um *UIManager) launchProfile(ctx context.Context, profile domain.Profile, updateStatus func(status string), onProgress platform.ProgressFunc) apppkg.LaunchResult {
+func (um *UIManager) launchProfile(ctx context.Context, profile domain.Profile, updateStatus func(string), onProgress platform.ProgressFunc, onPhase func(apppkg.LaunchPhase, string)) apppkg.LaunchResult {
 	return apppkg.LaunchProfile(ctx, profile, apppkg.LaunchDeps{
 		Config:           um.snapshotConfig(),
 		Logger:           um.Logger,
 		Observer:         um,
 		UpdateStatus:     updateStatus,
 		OnProgress:       onProgress,
+		OnPhase:          onPhase,
 		InvalidateCaches: func() { um.diskLookups.invalidate() },
 		Confirm:          um.confirmVeryOldVersion,
 	})

@@ -10,6 +10,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	apppkg "runttd/internal/app"
 	"runttd/internal/domain"
 	"runttd/internal/messages"
 	"runttd/internal/platform"
@@ -59,9 +60,12 @@ type UIManager struct {
 	libraryRescan         func()                                  // F5 target while the library view is active; nil elsewhere
 	viewEscape            func()                                  // Escape target for the view on screen; Back in the library and log views, clear search in the profile view
 	launchInProgress      bool                                    // the cross-path launch guard; mainView.launchInProgress is a per-view mirror
-	launchCancel          func()                                  // cancels the launch's download; nil when no download is running
-	launchCancelBtn       *dialogButton                           // the log view Cancel button on screen; a reopened view replaces it
-	launchStatus          string                                  // the launch's latest status line, so a view built mid-launch can show it
+	launchCancel          func()
+	launchPhase           apppkg.LaunchPhase
+	launchPercent         int // -1 until transfer size is known
+	launchStatus          string
+	launchCancelBtn       *dialogButton
+	launchLogStatus       *widget.Label
 	activeLaunchProfile   *domain.Profile
 	mainView              *mainView                 // the newest profile view; a launch can outlive its view, so it reports here, not to captured widgets
 	viewKeys              func(*fyne.KeyEvent)      // the profile view's bare-key handler, so a focused button can hand back keys it ignores

@@ -190,6 +190,7 @@
   "launch.download_failed": "Failed: download of version {{.Version}} did not complete",
   "launch.download_folder_missing": "Failed: downloaded version folder could not be located",
   "launch.downloading": "Version not found locally, downloading",
+  "launch.preparing_download": "Looking up the download",
   "launch.extracting": "Extracting, which can take a moment for large installs",
   "launch.finding_download": "Download complete, resolving extracted folder",
   "launch.finding_install": "Looking for the local version folder",

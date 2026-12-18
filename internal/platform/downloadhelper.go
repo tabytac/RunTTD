@@ -16,6 +16,24 @@ import (
 // ProgressFunc reports download progress; total is -1 when the size is unknown.
 type ProgressFunc func(done, total int64)
 
+type DownloadPhase int
+
+const (
+	Downloading DownloadPhase = iota
+	Extracting
+)
+
+type DownloadCallbacks struct {
+	Progress ProgressFunc
+	OnPhase  func(DownloadPhase) // called synchronously before the GET and before extraction
+}
+
+func (c *DownloadCallbacks) phase(phase DownloadPhase) {
+	if c != nil && c.OnPhase != nil {
+		c.OnPhase(phase)
+	}
+}
+
 // progressReader forwards byte counts to a ProgressFunc as the body is read.
 type progressReader struct {
 	r     io.Reader
@@ -35,8 +53,12 @@ func (p *progressReader) Read(b []byte) (int, error) {
 
 // downloadAndExtractTo fetches url into archivePath, extracts it into downloadDir and
 // removes the archive. It applies a per-attempt timeout and deletes the partial archive
-// on failure, so callers can try the next candidate URL on error. progress may be nil.
-func downloadAndExtractTo(ctx context.Context, client *http.Client, url, archivePath, downloadDir, osTag string, logger *Logger, progress ProgressFunc) error {
+// on failure, so callers can try the next candidate URL on error.
+func downloadAndExtractTo(ctx context.Context, client *http.Client, url, archivePath, downloadDir, osTag string, logger *Logger, callbacks *DownloadCallbacks) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	callbacks.phase(Downloading)
 	dlCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
 
@@ -53,23 +75,28 @@ func downloadAndExtractTo(ctx context.Context, client *http.Client, url, archive
 	if err != nil {
 		return err
 	}
+	defer os.Remove(archivePath)
 	var src io.Reader = resp.Body
-	if progress != nil {
-		src = &progressReader{r: resp.Body, total: resp.ContentLength, cb: progress}
+	if callbacks != nil && callbacks.Progress != nil {
+		src = &progressReader{r: resp.Body, total: resp.ContentLength, cb: callbacks.Progress}
 	}
-	if _, err = io.Copy(file, src); err != nil {
-		file.Close()
-		os.Remove(archivePath)
+	_, copyErr := io.Copy(file, src)
+	closeErr := file.Close()
+	if copyErr != nil {
+		return copyErr
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	if err := ctx.Err(); err != nil {
 		return err
 	}
-	file.Close()
-
-	if err := extractIntoVersionFolder(archivePath, downloadDir, osTag, logger); err != nil {
-		os.Remove(archivePath)
+	callbacks.phase(Extracting)
+	// The phase callback can synchronize with a Cancel already queued by the UI.
+	if err := ctx.Err(); err != nil {
 		return err
 	}
-	os.Remove(archivePath)
-	return nil
+	return extractIntoVersionFolder(archivePath, downloadDir, osTag, logger)
 }
 
 // extractIntoVersionFolder extracts archivePath into downloadDir as one versioned

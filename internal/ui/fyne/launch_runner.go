@@ -13,12 +13,10 @@ import (
 	"runttd/internal/platform"
 )
 
-type launchPipelineFunc func(ctx context.Context, profile domain.Profile, updateStatus func(string), onProgress platform.ProgressFunc) apppkg.LaunchResult
+type launchPipelineFunc func(ctx context.Context, profile domain.Profile, updateStatus func(string), onProgress platform.ProgressFunc, onPhase func(apppkg.LaunchPhase, string)) apppkg.LaunchResult
 
-// startLaunch runs the pipeline for the profile at idx. It owns the guard, cancel,
-// status and completion because a launch outlives the view that starts it; onStatus
-// and onProgress may be nil. It returns false when a launch is already running.
-func (um *UIManager) startLaunch(idx int, onStatus func(string), onProgress platform.ProgressFunc) bool {
+// startLaunch owns the feedback and cancellation state because a launch outlives its views.
+func (um *UIManager) startLaunch(idx int) bool {
 	if um.launchInProgress || idx < 0 || idx >= len(um.Config.Profiles) {
 		return false
 	}
@@ -28,14 +26,11 @@ func (um *UIManager) startLaunch(idx int, onStatus func(string), onProgress plat
 
 	ctx, cancel := context.WithCancel(context.Background())
 	um.launchCancel = cancel
-
-	emit := func(status string) {
-		um.publishLaunchStatus(status)
-		if onStatus != nil {
-			onStatus(status)
-		}
+	um.launchPhase = apppkg.LaunchPreparing
+	um.publishLaunchStatus(messages.Text("launch.starting_profile", messages.Values{"Name": profile.Name}))
+	if um.mainView != nil {
+		um.mainView.adoptLaunch()
 	}
-	emit(messages.Text("launch.starting_profile", messages.Values{"Name": profile.Name}))
 
 	pipeline := um.launchPipeline
 	if pipeline == nil {
@@ -43,46 +38,82 @@ func (um *UIManager) startLaunch(idx int, onStatus func(string), onProgress plat
 	}
 	um.startAsync(func() {
 		result := apppkg.LaunchStartError
-		defer fyne.Do(func() {
-			um.launchInProgress = false
-			um.activeLaunchProfile = nil
-			cancel()
-			um.launchCancel = nil
-			um.hideLaunchCancel() // a log view opened over this launch has its own Cancel showing
-			um.finishLaunch(result, profile.Name)
-		})
+		defer fyne.Do(func() { um.finishLaunch(result, profile.Name) })
+		defer cancel()
+		lastPct := -1
 		result = pipeline(ctx, profile,
-			func(status string) { fyne.Do(func() { emit(status) }) },
+			func(status string) { fyne.Do(func() { um.publishLaunchStatus(status) }) },
 			func(done, total int64) {
-				// The pipeline sends no status when extraction starts, so emit one; extraction cannot be cancelled.
-				if total > 0 && done >= total {
-					fyne.Do(func() {
-						emit(messages.Text("launch.extracting"))
-						um.hideLaunchCancel()
-					})
+				if total <= 0 {
+					return
 				}
-				if onProgress != nil {
-					onProgress(done, total)
+				pct := int(done * 100 / total)
+				if pct == lastPct {
+					return
 				}
+				lastPct = pct
+				fyne.Do(func() {
+					um.launchPercent = pct
+					um.refreshLaunchFeedback()
+				})
+			},
+			func(phase apppkg.LaunchPhase, status string) {
+				lastPct = -1
+				// Close the Cancel gate on the UI thread before the worker can extract or start the game.
+				fyne.DoAndWait(func() {
+					um.launchPhase = phase
+					um.publishLaunchStatus(status)
+				})
 			},
 		)
 	})
 	return true
 }
 
-// publishLaunchStatus shows a launch's progress on the current view. A launch
-// survives a view rebuild, such as saving an edit, so it cannot write to the
-// widgets of the view that started it.
 func (um *UIManager) publishLaunchStatus(status string) {
 	um.launchStatus = status
-	if um.mainView != nil {
-		um.mainView.launchPhase.SetText(status)
+	um.launchPercent = -1
+	um.refreshLaunchFeedback()
+}
+
+func (um *UIManager) canCancelLaunch() bool {
+	return um.launchCancel != nil && um.launchPhase.Cancellable()
+}
+
+func (um *UIManager) cancelLaunch() {
+	if um.canCancelLaunch() {
+		um.launchCancel()
+		um.launchCancel = nil
+		um.refreshLaunchFeedback()
 	}
 }
 
-// finishLaunch settles the band and buttons on the current view once a launch
-// ends, for the same reason publishLaunchStatus does not use captured widgets.
+func (um *UIManager) refreshLaunchFeedback() {
+	if mv := um.mainView; mv != nil && mv.launchInProgress {
+		mv.refreshLaunchFeedback()
+	}
+	if um.launchLogStatus != nil {
+		status := um.launchStatus
+		if um.launchPhase == apppkg.LaunchDownloading && um.launchPercent >= 0 {
+			status = messages.Text("logs.downloading_progress", messages.Values{"Percent": um.launchPercent})
+		}
+		um.launchLogStatus.SetText(status)
+	}
+	if um.launchCancelBtn != nil {
+		if um.canCancelLaunch() {
+			um.launchCancelBtn.Show()
+		} else {
+			um.launchCancelBtn.Hide()
+		}
+	}
+}
+
 func (um *UIManager) finishLaunch(result apppkg.LaunchResult, profileName string) {
+	um.launchInProgress = false
+	um.activeLaunchProfile = nil
+	um.launchCancel = nil
+	um.hideLaunchCancel()
+	um.launchLogStatus = nil
 	um.launchStatus = ""
 	if um.mainView != nil {
 		um.mainView.finishLaunch(result, profileName)
@@ -101,53 +132,7 @@ func (mv *mainView) launchIndex(idx int) {
 		um.showLogView(idx)
 		return
 	}
-	// um.launchInProgress guards both paths; mv.launchInProgress holds this view's band
-	// state, kept apart because AutoOpenLog can change mid-launch.
-	if um.launchInProgress {
-		return // the visible band is the feedback; a toast overlay would block Cancel for 3s
-	}
-	mv.launchInProgress = true
-	mv.launchGen++
-
-	// Reset the band to the marquee before startLaunch publishes its first status.
-	mv.launchLogsBtn.Hide()
-	mv.launchBar.Hide()
-	mv.launchSpin.Show()
-	mv.launchPhase.Importance = widget.MediumImportance
-	mv.launchPhase.TextStyle = fyne.TextStyle{}
-
-	lastPct := -1
-	um.startLaunch(idx, nil, func(done, total int64) {
-		if total <= 0 {
-			return // unknown size, so stay on the marquee
-		}
-		if done >= total {
-			fyne.Do(func() {
-				mv.launchBar.Hide()
-				mv.launchSpin.Show()
-				mv.cancelBtn.Hide() // extraction cannot be cancelled
-			})
-			return
-		}
-		pct := int(done * 100 / total)
-		if pct == lastPct {
-			return // throttle to whole-percent steps
-		}
-		lastPct = pct
-		fyne.Do(func() {
-			mv.launchSpin.Hide()
-			mv.launchBar.Show()
-			mv.launchBar.SetValue(float64(done) / float64(total))
-		})
-	})
-
-	mv.launchBand.Show()
-	mv.launchBand.Refresh()
-	mv.runBtn.Disable()
-	if um.launchCancel != nil {
-		mv.launchCancel = um.launchCancel
-		mv.cancelBtn.Show()
-	}
+	um.startLaunch(idx)
 }
 
 // finishLaunch settles the band and buttons once a launch ends. It runs on the
@@ -155,7 +140,6 @@ func (mv *mainView) launchIndex(idx int) {
 func (mv *mainView) finishLaunch(result apppkg.LaunchResult, profileName string) {
 	um := mv.um
 	mv.launchInProgress = false
-	mv.launchCancel = nil
 	mv.cancelBtn.Hide()
 	mv.launchSpin.Hide()
 	mv.launchBar.Hide()
@@ -187,24 +171,34 @@ func (mv *mainView) finishLaunch(result apppkg.LaunchResult, profileName string)
 	}()
 }
 
-// adoptLaunch shows a running launch in a newly built view: the band, its Cancel
-// and a disabled Run. Without it the view offers an enabled Run that does nothing
-// and no way to cancel the download.
 func (mv *mainView) adoptLaunch() {
-	um := mv.um
+	mv.launchGen++
 	mv.launchInProgress = true
 	mv.launchPhase.Importance = widget.MediumImportance
-	mv.launchPhase.SetText(um.launchStatus)
-	// Stay on the marquee; download progress reports to the view that started the launch.
+	mv.launchPhase.TextStyle = fyne.TextStyle{}
 	mv.launchLogsBtn.Hide()
-	mv.launchBar.Hide()
-	mv.launchSpin.Show()
 	mv.launchBand.Show()
-	if um.launchCancel != nil {
-		mv.launchCancel = um.launchCancel
-		mv.cancelBtn.Show()
-	}
 	mv.runBtn.Disable()
+	mv.refreshLaunchFeedback()
+}
+
+func (mv *mainView) refreshLaunchFeedback() {
+	um := mv.um
+	mv.launchPhase.SetText(um.launchStatus)
+	if um.launchPhase == apppkg.LaunchDownloading && um.launchPercent >= 0 {
+		mv.launchSpin.Hide()
+		mv.launchBar.Show()
+		mv.launchBar.SetValue(float64(um.launchPercent) / 100)
+	} else {
+		mv.launchBar.Hide()
+		mv.launchSpin.Show()
+	}
+	if um.canCancelLaunch() {
+		mv.cancelBtn.Show()
+	} else {
+		mv.cancelBtn.Hide()
+	}
+	mv.launchBand.Refresh()
 }
 
 // shouldAutoHide reports whether the success timer for gen may still hide the

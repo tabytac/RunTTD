@@ -99,7 +99,7 @@ Click **Settings** at the bottom of the profile list. The options sit in four ta
 - **Per-client subfolders.** On by default. Installs go under `/jgrpp`, `/vanilla` and `/vanilla-nightly`. Turn it off to have every client share the parent folder.
 - **Documents folder.** Your OpenTTD documents folder, where `save/` and `openttd.cfg` live.
 - **Auto-close.** Close RunTTD once OpenTTD starts.
-- **Auto-open the log view.** Open the live log view when a launch starts, instead of the compact status band on the main screen.
+- **Auto-open the log view.** Open the live log view when a launch starts, instead of the compact status band on the main screen. Both show when RunTTD is downloading or extracting. You can cancel a download before extraction begins.
 - **Verbose logging.** Detailed log messages during launch. The command summary shows the executable, launcher-selected option names, and whether custom arguments were applied.
 - **Default client.** Which client new profiles start with.
 - **CDN base URLs.** Override the vanilla stable and nightly download mirrors if you want.
