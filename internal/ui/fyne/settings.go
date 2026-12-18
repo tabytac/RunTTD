@@ -122,7 +122,7 @@ func mirrorResetDiff(fields []mirrorField) []string {
 
 // buildAppearanceTab builds the settings Appearance pane. Its changes save on
 // click through um.applyAppearance, so the dialog's dirty state ignores them.
-func (um *UIManager) buildAppearanceTab() fyne.CanvasObject {
+func (um *UIManager) buildAppearanceTab() (fyne.CanvasObject, func()) {
 	currentMode := themeModeLabel(um.Config.ThemeVariant)
 
 	var updateButtons func()
@@ -188,7 +188,11 @@ func (um *UIManager) buildAppearanceTab() fyne.CanvasObject {
 		NewLabeledField(messages.Text("appearance.theme"), messages.Text("settings.light_dark_or_follow_your_system"), modeSelect.Container),
 		NewLabeledField(messages.Text("appearance.accent"), messages.Text("settings.colours_highlights_buttons_and_selections_changes"), colorGrid),
 	)
-	return container.NewBorder(nil, nil, nil, nil, container.NewVScroll(content))
+	refresh := func() {
+		modeSelect.SetSelected(themeModeLabel(um.Config.ThemeVariant))
+		updateButtons()
+	}
+	return container.NewBorder(nil, nil, nil, nil, container.NewVScroll(content)), refresh
 }
 
 // findTitleLabel finds the modal's title label by text so refreshDirty can
@@ -440,10 +444,11 @@ func (um *UIManager) showSettingsView() {
 	)
 	networkBody := container.NewBorder(nil, nil, nil, nil, container.NewVScroll(networkContent))
 
+	appearanceBody, refreshAppearance := um.buildAppearanceTab()
 	tabs := newDialogTabs([]dialogTab{
 		{messages.Text("settings.files_storage"), theme.FolderIcon(), filesBody},
 		{messages.Text("launch.title"), theme.MediaPlayIcon(), launchingBody},
-		{messages.Text("appearance.title"), theme.ColorPaletteIcon(), um.buildAppearanceTab()},
+		{messages.Text("appearance.title"), theme.ColorPaletteIcon(), appearanceBody},
 		{messages.Text("settings.network_system"), theme.ComputerIcon(), networkBody},
 	}, onEscape)
 
@@ -595,6 +600,7 @@ func (um *UIManager) showSettingsView() {
 				autoLaunchSelect.SetSelected(autoLaunchOffLabel)
 				// DefaultClient keeps its value.
 				um.applyAppearance("dark", 0) // saves immediately
+				refreshAppearance()
 				updateState("")
 				refreshDirty()
 			}).Show()
