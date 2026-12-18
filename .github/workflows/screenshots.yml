@@ -10,7 +10,6 @@ on:
       - 'go.mod'
       - 'go.sum'
       - '.github/workflows/screenshots.yml'
-      - '!docs/screenshots/**'
   workflow_dispatch:
 
 permissions:

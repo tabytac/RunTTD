@@ -80,11 +80,6 @@ func ParseReleaseManifest(text string) domain.NightlyManifestData {
 	return out
 }
 
-// NightlyPlatformAliases returns the same aliases as ClientPlatformAliases.
-func NightlyPlatformAliases(cfg *domain.Config) []string {
-	return ClientPlatformAliases(cfg)
-}
-
 // preferredExtsForOS lists acceptable archive extensions, most preferred first. Old
 // folders need several, since Linux gained .tar.xz only at 1.4.0 and macOS used .dmg
 // before .zip. Installers, symbols, packages, source and docs are left out on purpose.
@@ -339,7 +334,7 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 	// Each guessed name keeps the OS tag of the alias it was built from, so a win32
 	// fallback is not filed under the configured architecture.
 	type candidate struct{ name, osTag string }
-	platformAliases := NightlyPlatformAliases(cfg)
+	platformAliases := ClientPlatformAliases(cfg)
 	candidates := []candidate{}
 	for _, plat := range platformAliases {
 		tag := canonicalOSTag(plat)
