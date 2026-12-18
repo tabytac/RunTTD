@@ -113,11 +113,25 @@ func (s *section) addReveal(label, value string) {
 	s.count++
 }
 
-// revealFolder and revealFile open the file manager; tests replace them.
+// Tests replace the platform calls to avoid launching the file manager.
 var (
 	revealFolder = platform.RevealInFileManager
 	revealFile   = platform.RevealFileInFileManager
 )
+
+func (um *UIManager) revealPath(btn fyne.Disableable, target string, reveal func(string) error) {
+	btn.Disable()
+	um.startAsync(func() {
+		err := reveal(target)
+		fyne.Do(func() {
+			btn.Enable()
+			if err != nil {
+				um.Logger.Append(messages.Text("logs.reveal_failed", messages.Values{"Path": target, "Cause": err}))
+				um.showErrorDialog(messages.Wrap("library.open_folder_failed", err, nil))
+			}
+		})
+	})
+}
 
 // addPathField adds a full-width path with a reveal button and skips an empty value.
 // It shows and copies value but reveals target, which launch's resolvers make
@@ -129,18 +143,14 @@ func (um *UIManager) addPathField(s *section, label, value, target string, isFil
 	val := widget.NewLabel(value)
 	val.Wrapping = fyne.TextWrapWord
 	val.TextStyle = fyne.TextStyle{Monospace: true}
-	btn := um.newViewIconButton("", theme.FolderOpenIcon(), func() {
-		var err error
+	btn := um.newViewIconButton("", theme.FolderOpenIcon(), nil)
+	btn.OnTapped = func() {
+		reveal := revealFolder
 		if isFile {
-			err = revealFile(target)
-		} else {
-			err = revealFolder(target)
+			reveal = revealFile
 		}
-		if err != nil {
-			um.Logger.Append(messages.Text("logs.reveal_failed", messages.Values{"Path": target, "Cause": err}))
-			um.showErrorDialog(messages.Wrap("library.open_folder_failed", err, nil))
-		}
-	})
+		um.revealPath(btn, target, reveal)
+	}
 	btn.Importance = widget.LowImportance
 	row := container.NewBorder(nil, nil, nil, container.NewHBox(s.copyButton(value), btn), val)
 	s.extra = append(s.extra, mutedLabel(label), row)

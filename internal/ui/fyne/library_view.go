@@ -392,12 +392,8 @@ func (um *UIManager) libraryRow(e domain.LibraryEntry, launch func(domain.Librar
 	launchBtn := um.newLibraryButton(messages.Text("action.launch"), func() { launch(e) })
 	launchBtn.Icon = theme.MediaPlayIcon()
 	launchBtn.Importance = widget.LowImportance
-	revealBtn := um.newLibraryButton(messages.Text("library.open"), func() {
-		if err := platform.RevealInFileManager(e.Path); err != nil {
-			um.Logger.Append(messages.Text("logs.reveal_failed", messages.Values{"Path": e.Path, "Cause": err}))
-			um.showErrorDialog(messages.Wrap("library.open_folder_failed", err, nil))
-		}
-	})
+	revealBtn := um.newLibraryButton(messages.Text("library.open"), nil)
+	revealBtn.OnTapped = func() { um.revealPath(revealBtn, e.Path, revealFolder) }
 	revealBtn.Icon = theme.FolderOpenIcon()
 	revealBtn.Importance = widget.LowImportance
 	deleteBtn := um.newLibraryButton(messages.Text("action.delete"), func() {
