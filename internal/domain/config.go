@@ -86,7 +86,8 @@ func (e *ConfigParseError) Error() string {
 }
 func (e *ConfigParseError) Unwrap() error { return e.err }
 
-// LoadConfig reads a config file. Invalid JSON returns a *ConfigParseError.
+// LoadConfig reads a config file. Invalid JSON returns a *ConfigParseError, and a
+// config missing either folder comes back as FirstRun so setup fills them in.
 func LoadConfig(filename string) (*Config, error) {
 	data, err := os.ReadFile(filename)
 	if err != nil {
@@ -104,6 +105,9 @@ func LoadConfig(filename string) (*Config, error) {
 	if len(config.Profiles) == 0 {
 		config.Profiles = []Profile{{Name: messages.English("profile.default_name"), Version: "latest"}}
 	}
+	// A hand-written config may leave the folders out, and downloads would then land
+	// relative to the working folder. Setup asks for them instead.
+	config.FirstRun = strings.TrimSpace(config.ParentDir) == "" || strings.TrimSpace(config.DocsBasePath) == ""
 
 	config.sanitizeURLs()
 	return &config, nil

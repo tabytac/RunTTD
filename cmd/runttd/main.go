@@ -232,6 +232,17 @@ func buildDefaultConfig() *domain.Config {
 	return domain.NewDefaultConfig(defaultConfigPaths())
 }
 
+// fillBlankPaths gives a loaded config that lacks its folders the defaults a fresh
+// install would show, so setup starts from them rather than from empty fields.
+func fillBlankPaths(cfg, defaults *domain.Config) {
+	if strings.TrimSpace(cfg.ParentDir) == "" {
+		cfg.ParentDir = defaults.ParentDir
+	}
+	if strings.TrimSpace(cfg.DocsBasePath) == "" {
+		cfg.DocsBasePath = defaults.DocsBasePath
+	}
+}
+
 func recoverCorruptConfig(path string) (string, error) {
 	base := path + ".broken"
 	for n, backup := 1, base; ; n, backup = n+1, fmt.Sprintf("%s.%d", base, n) {
@@ -324,6 +335,9 @@ func main() {
 	var parseErr *domain.ConfigParseError
 	switch {
 	case err == nil:
+		if config.FirstRun {
+			fillBlankPaths(config, buildDefaultConfig())
+		}
 		bootstrapFileLog = config.LogToFile
 	case opts.headless && errors.As(err, &parseErr):
 		// No one would see the reset notice, so leave the file for a windowed start to recover.
