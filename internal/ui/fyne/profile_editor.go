@@ -670,7 +670,6 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		hideEditor()
 		if runAfter {
 			// Launch through the rebuilt main view so it honours AutoOpenLog and shows the launch band.
-			um.suppressAutoCloseOnce = false // Save & run is a manual launch; clear any stale startup suppression
 			um.pendingLaunchIdx = savedIdx
 		}
 		um.setView(um.makeMainView())

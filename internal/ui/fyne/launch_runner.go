@@ -21,6 +21,9 @@ func (um *UIManager) startLaunch(idx int) bool {
 		return false
 	}
 	um.launchInProgress = true
+	// Set here, past the guard, so a refused launch cannot touch the running one's flag.
+	um.suppressAutoCloseOnce = um.suppressNextAutoClose
+	um.suppressNextAutoClose = false
 	profile := um.Config.Profiles[idx]
 	um.activeLaunchProfile = &profile
 
@@ -111,6 +114,9 @@ func (um *UIManager) refreshLaunchFeedback() {
 
 func (um *UIManager) finishLaunch(result apppkg.LaunchResult, profileName string) {
 	um.launchInProgress = false
+	if result != apppkg.LaunchStarted {
+		um.suppressAutoCloseOnce = false // no game start will consume it
+	}
 	um.activeLaunchProfile = nil
 	um.launchCancel = nil
 	um.hideLaunchCancel()

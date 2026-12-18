@@ -141,7 +141,6 @@ func (mv *mainView) handleRowTap(idx int) {
 }
 
 func (mv *mainView) runSelected() {
-	mv.um.suppressAutoCloseOnce = false
 	mv.launchIndex(mv.selectedIdx)
 }
 
@@ -565,7 +564,6 @@ func (mv *mainView) buildProfileList() {
 				if d := mv.displayPos(idx); d >= 0 {
 					mv.profileList.Select(widget.ListItemID(d))
 				}
-				mv.um.suppressAutoCloseOnce = false // a manual launch must clear a stale startup-suppression flag
 				mv.launchIndex(idx)
 			}
 			btn.onSelect = func() {
@@ -888,7 +886,6 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 		if len(event.Name) == 1 && event.Name[0] >= '0' && event.Name[0] <= '9' {
 			if idx := mv.digitLaunchIndex(event.Name[0]); idx >= 0 {
 				mv.profileList.Select(widget.ListItemID(mv.displayPos(idx)))
-				mv.um.suppressAutoCloseOnce = false
 				mv.launchIndex(idx)
 				return
 			}

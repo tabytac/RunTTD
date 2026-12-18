@@ -38,7 +38,8 @@ type UIManager struct {
 	LastListSelectID      int
 	LastListSelectAt      time.Time
 	pendingLaunchIdx      int
-	suppressAutoCloseOnce bool // skips auto-close for the startup auto-launch only
+	suppressNextAutoClose bool // armed with pendingLaunchIdx; startLaunch moves it to suppressAutoCloseOnce
+	suppressAutoCloseOnce bool // skips auto-close for the running launch; set only for the startup auto-launch
 	quit                  func()
 	CachedVersions        []string
 	upstream              *upstreamCache
@@ -215,7 +216,7 @@ func (um *UIManager) ArmLaunchProfile(name string, suppressAutoClose bool) {
 	for i, p := range um.Config.Profiles {
 		if p.Name == name {
 			um.pendingLaunchIdx = i
-			um.suppressAutoCloseOnce = suppressAutoClose
+			um.suppressNextAutoClose = suppressAutoClose
 			return
 		}
 	}
