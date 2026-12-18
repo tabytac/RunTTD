@@ -367,6 +367,7 @@
   "logs.ui_exited": "UI exited",
   "logs.ui_started": "RunTTD {{.Version}} starting",
   "logs.ui_starting": "Launching UI",
+  "logs.unsafe_remote_name": "Skipped download name {{printf \"%q\" .Name}}: it is not a plain file name",
   "logs.upstream_check_failed": "Upstream version check failed for {{.Client}} on the {{.Track}} track, so its status is unknown. RunTTD may be offline",
   "logs.using_custom_folder": "Using custom executable folder: {{.Folder}}",
   "logs.using_local_folder": "Using latest local version folder: {{.Folder}}",

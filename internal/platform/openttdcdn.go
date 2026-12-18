@@ -55,7 +55,14 @@ func ParseCDNYearFoldersFromHTML(html string) []string {
 
 // ParseNightlyBuildFoldersFromHTML returns the dated nightly build folder names in a year index page.
 func ParseNightlyBuildFoldersFromHTML(html string) []string {
-	return parseHrefFolders(html, cdnNightlyBuildRe, strings.TrimSpace)
+	return parseHrefFolders(html, cdnNightlyBuildRe, func(s string) string {
+		s = strings.TrimSpace(s)
+		// The build name ends up in archive file names, so it must be one path element.
+		if !isPlainFileName(s) {
+			return ""
+		}
+		return s
+	})
 }
 
 // ParseReleaseManifest returns the `- id:` entries of a CDN manifest. Stable and
@@ -304,6 +311,17 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 			logger.Append(line)
 		}
 	}
+	plainIDs := func(ids []string) []string {
+		out := make([]string, 0, len(ids))
+		for _, id := range ids {
+			if !isPlainFileName(id) {
+				logLine(messages.Text("logs.unsafe_remote_name", messages.Values{"Name": id}))
+				continue
+			}
+			out = append(out, id)
+		}
+		return out
+	}
 	if client == "jgrpp" {
 		return DownloadAndExtractVersionWithLogger(ctx, version, cfg, logger, callbacks)
 	}
@@ -353,7 +371,7 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 			logLine(messages.Text("logs.nightly_manifest_failed", messages.Values{"Cause": err}))
 		} else {
 			osType := resolveOSType(cfg)
-			id, aliasIdx := selectManifestAsset(manifest.FileIDs, platformAliases, preferredExtsForOS(osType))
+			id, aliasIdx := selectManifestAsset(plainIDs(manifest.FileIDs), platformAliases, preferredExtsForOS(osType))
 			if id == "" {
 				logLine(messages.Text("logs.no_nightly_build", messages.Values{"OS": osDisplayHint(osType), "Version": version}))
 				return false // the manifest is authoritative, so don't guess URLs
@@ -379,7 +397,7 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 			logLine(messages.Text("logs.release_manifest_failed", messages.Values{"Version": version, "Cause": err}))
 		} else {
 			osType := resolveOSType(cfg)
-			id, aliasIdx := selectManifestAsset(manifest.FileIDs, platformAliases, preferredExtsForOS(osType))
+			id, aliasIdx := selectManifestAsset(plainIDs(manifest.FileIDs), platformAliases, preferredExtsForOS(osType))
 			if id == "" {
 				logLine(messages.Text("logs.no_release_build", messages.Values{"OS": osDisplayHint(osType), "Version": version}))
 				return false // the manifest is authoritative, so don't guess URLs
@@ -400,6 +418,10 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 	}
 
 	for _, name := range candidates {
+		if !isPlainFileName(name) {
+			logLine(messages.Text("logs.unsafe_remote_name", messages.Values{"Name": name}))
+			continue
+		}
 		urlCandidates := []string{}
 		if nightlyYear != "" {
 			urlCandidates = append(urlCandidates, baseTrimmed+"/"+nightlyYear+"/"+version+"/"+name)

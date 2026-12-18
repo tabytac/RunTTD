@@ -138,7 +138,15 @@ func DownloadAndExtractVersionWithLogger(ctx context.Context, version string, co
 		return true
 	}
 
-	downloadURL, assetName := findReleaseAsset(releaseInfo.Assets, aliases)
+	assets := make([]domain.ReleaseAsset, 0, len(releaseInfo.Assets))
+	for _, a := range releaseInfo.Assets {
+		if !isPlainFileName(a.Name) {
+			logLine(messages.Text("logs.unsafe_remote_name", messages.Values{"Name": a.Name}))
+			continue
+		}
+		assets = append(assets, a)
+	}
+	downloadURL, assetName := findReleaseAsset(assets, aliases)
 	if downloadURL == "" {
 		logLine(messages.Text("logs.no_jgrpp_asset", messages.Values{"Tag": tagName, "OS": osType}))
 		return false
