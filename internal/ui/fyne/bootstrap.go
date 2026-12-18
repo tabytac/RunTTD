@@ -232,16 +232,21 @@ func (um *UIManager) armAutoLaunch() {
 
 // Show renders onboarding on first run, otherwise the profile view, and runs the app.
 func (um *UIManager) Show() {
-	if um.Config.FirstRun {
-		um.setView(um.makeOnboardingView())
-	} else {
-		um.armAutoLaunch()
-		um.setView(um.makeMainView())
-	}
+	um.showFirstView()
 	if um.initialFocus != nil {
 		um.Window.Canvas().Focus(um.initialFocus)
 	}
 	um.Window.ShowAndRun()
+}
+
+func (um *UIManager) showFirstView() {
+	if um.Config.FirstRun {
+		um.setView(um.makeOnboardingView())
+		return
+	}
+	um.armAutoLaunch()
+	um.setView(um.makeMainView())
+	um.runPendingLaunch()
 }
 
 // OnOpenTTDStarted quits the launcher when auto-close is on, except after the startup auto-launch.

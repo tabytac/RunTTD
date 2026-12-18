@@ -674,6 +674,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 			um.pendingLaunchIdx = savedIdx
 		}
 		um.setView(um.makeMainView())
+		um.runPendingLaunch()
 	}
 	commitSave = func() { saveProfile(false) }
 

@@ -935,13 +935,17 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 		}
 	})
 
-	// The editor's "Save & run" defers its launch to here, so it takes the normal
-	// path, with AutoOpenLog and the launch band, once this view is live.
-	if um.pendingLaunchIdx >= 0 {
-		idx := um.pendingLaunchIdx
-		um.pendingLaunchIdx = -1
-		fyne.Do(func() { mv.launchIndex(idx) })
-	}
-
 	return mainContent
+}
+
+// runPendingLaunch starts the launch armed by the startup setting, --profile or
+// Save & run, through the normal path with AutoOpenLog and the launch band. Call
+// it once the profile view is on screen, since AutoOpenLog then replaces that view.
+func (um *UIManager) runPendingLaunch() {
+	if um.pendingLaunchIdx < 0 || um.mainView == nil {
+		return
+	}
+	idx := um.pendingLaunchIdx
+	um.pendingLaunchIdx = -1
+	um.mainView.launchIndex(idx)
 }
