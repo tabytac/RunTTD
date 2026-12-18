@@ -84,8 +84,9 @@ func pathWithin(dir, target string) bool {
 	return err == nil && filepath.IsLocal(rel)
 }
 
-// DeleteInstalledVersion removes path only if it sits strictly inside a managed
-// download root, never a root itself, anything outside one, or the user-data folder.
+// DeleteInstalledVersion removes path only if it is a direct child of a managed
+// download root, never a root itself, anything deeper or outside one, or the
+// user-data folder. A deeper path could pass through a junction out of the root.
 func DeleteInstalledVersion(cfg *domain.Config, path string) error {
 	abs, err := filepath.Abs(path)
 	if err != nil {
@@ -100,10 +101,7 @@ func DeleteInstalledVersion(cfg *domain.Config, path string) error {
 			continue
 		}
 		rel, err := filepath.Rel(rootAbs, abs)
-		if err != nil {
-			continue
-		}
-		if rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		if err != nil || rel == "." || !filepath.IsLocal(rel) || filepath.Base(rel) != rel {
 			continue
 		}
 		return os.RemoveAll(abs)

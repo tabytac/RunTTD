@@ -271,7 +271,7 @@
     "one": "{{.Count}} version · {{.Total}} total · {{.Unused}} unused · {{.Reclaimable}} reclaimable",
     "other": "{{.Count}} versions · {{.Total}} total · {{.Unused}} unused · {{.Reclaimable}} reclaimable"
   },
-  "library.unmanaged_path": "refusing to delete {{printf \"%q\" .Path}}: not inside a managed download directory",
+  "library.unmanaged_path": "refusing to delete {{printf \"%q\" .Path}}: not an install folder in a managed download directory",
   "library.unrecognised": "Unrecognised",
   "library.unrecognised_badge": "UNRECOGNISED",
   "library.unused": "UNUSED",
