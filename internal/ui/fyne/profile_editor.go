@@ -10,6 +10,7 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
@@ -200,6 +201,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 			updateState()
 		}
 	}, onEscape)
+	clientSelect.Container.Layout = layout.NewGridLayoutWithColumns(2)
 	versionEntry.SetOptions(defaultVersionOptions(currentClient))
 	versionEntry.SetText(displayVersion(currentClient, profile.Version))
 	updateClientFields(currentClient)
@@ -489,6 +491,14 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 
 	statusLabel := widget.NewLabel("")
 	statusLabel.Wrapping = fyne.TextWrapWord
+	showStatus := func(message string) {
+		statusLabel.SetText(message)
+		if message == "" {
+			statusLabel.Hide()
+		} else {
+			statusLabel.Show()
+		}
+	}
 	var editDialog *widget.PopUp
 
 	validate := func() (bool, string) {
@@ -541,7 +551,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 			pathCheckTimer.Stop()
 		}
 		gen := pathCheckGuard.next()
-		statusLabel.SetText(message)
+		showStatus(message)
 		if !ok {
 			return
 		}
@@ -564,8 +574,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 				if !pathCheckGuard.current(gen) {
 					return // superseded by a newer check
 				}
-				statusLabel.SetText(warn)
-				statusLabel.Refresh()
+				showStatus(warn)
 			})
 		})
 	}
@@ -575,8 +584,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 
 	saveProfile := func(runAfter bool) {
 		if ok, message := validate(); !ok {
-			statusLabel.SetText(message)
-			statusLabel.Refresh()
+			showStatus(message)
 			return
 		}
 

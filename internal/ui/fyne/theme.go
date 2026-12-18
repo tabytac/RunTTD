@@ -268,7 +268,7 @@ func (r *themedBoxRenderer) Objects() []fyne.CanvasObject {
 
 func (r *themedBoxRenderer) Destroy() {}
 
-// SegmentedRadio is a row of buttons that acts as a radio group.
+// SegmentedRadio is a set of buttons that acts as a radio group.
 type SegmentedRadio struct {
 	Container *fyne.Container
 	Selected  string
