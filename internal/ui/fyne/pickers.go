@@ -45,19 +45,20 @@ func (um *UIManager) browseSavePath(docsBase, startPath, title string, directory
 	if err != nil || selected == "" {
 		return "", err
 	}
+	return pickedSavePath(docsBase, selected), nil
+}
 
+func pickedSavePath(docsBase, selected string) string {
 	if docsBase == "" {
-		return selected, nil
+		return selected
 	}
 
-	saveBase := filepath.Join(docsBase, "save")
-	if rel, relErr := filepath.Rel(saveBase, selected); relErr == nil && !strings.HasPrefix(rel, "..") {
-		return rel, nil
+	rel, err := filepath.Rel(filepath.Join(docsBase, "save"), selected)
+	// The editor strips leading save/ segments, even for a real nested save folder.
+	if err != nil || !filepath.IsLocal(rel) || trimSavePrefix(strings.TrimSpace(rel)) != rel {
+		return selected
 	}
-	if rel, relErr := filepath.Rel(docsBase, selected); relErr == nil && !strings.HasPrefix(rel, "..") {
-		return rel, nil
-	}
-	return selected, nil
+	return rel
 }
 
 // browseConfigPath runs off the UI thread. The caller reads docsBase on the UI
