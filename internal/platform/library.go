@@ -195,7 +195,6 @@ func recoverBackup(cfg *domain.Config, root *os.Root, name string, logger *Logge
 	return nil
 }
 
-var nightlyDateRe = regexp.MustCompile(`^openttd-(?:19|20)\d{6}`)
 var versionRe = regexp.MustCompile(`(\d+\.\d+(?:\.\d+)?)`)
 
 // nightlyDateTokenRe captures the YYYYMMDD build date of a nightly folder name.
@@ -212,16 +211,16 @@ var osTagRe = regexp.MustCompile(`(?i)-(windows-(?:win64|win32|arm64)|mingw-(?:w
 // classifyClientFolder returns the client a folder belongs to, or "" if unrecognised.
 // A name without a version and an OS token, such as the Documents\OpenTTD user-data
 // folder, is never an install.
-func classifyClientFolder(name string) string {
+func classifyClientFolder(name, version string) string {
 	lname := strings.ToLower(name)
-	if parseVersionFromName(name) == "" || !installOSTokenRe.MatchString(lname) {
+	if version == "" || !installOSTokenRe.MatchString(lname) {
 		return ""
 	}
 	if strings.Contains(lname, "jgrpp") {
 		return "jgrpp"
 	}
 	if strings.Contains(lname, "openttd") {
-		if nightlyDateRe.MatchString(lname) {
+		if nightlyDateTokenRe.MatchString(name) {
 			return "vanilla-nightly"
 		}
 		return "vanilla"
@@ -241,10 +240,11 @@ func ScanInstalledVersions(cfg *domain.Config) []domain.InstalledVersion {
 			continue
 		}
 		for _, entry := range entries {
-			if !entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
+			name := entry.Name()
+			if !entry.IsDir() || strings.HasPrefix(name, ".") {
 				continue // skip .extract- and .bak- temp dirs
 			}
-			path := filepath.Join(root, entry.Name())
+			path := filepath.Join(root, name)
 			if seen[path] {
 				continue
 			}
@@ -258,11 +258,12 @@ func ScanInstalledVersions(cfg *domain.Config) []domain.InstalledVersion {
 				modTime = info.ModTime()
 			}
 			size, _ := DirSize(path)
+			version := parseVersionFromName(name)
 			out = append(out, domain.InstalledVersion{
 				Path:      path,
-				Client:    classifyClientFolder(entry.Name()),
-				Version:   parseVersionFromName(entry.Name()),
-				OSTag:     parseOSTag(entry.Name()),
+				Client:    classifyClientFolder(name, version),
+				Version:   version,
+				OSTag:     parseOSTag(name),
 				SizeBytes: size,
 				ModTime:   modTime,
 			})
