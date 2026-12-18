@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/url"
 	"os"
@@ -90,6 +91,9 @@ func LoadConfig(filename string) (*Config, error) {
 	if err != nil {
 		return nil, messages.Wrap("config.read_failed", err, nil)
 	}
+
+	// Windows PowerShell 5.1 and some editors save UTF-8 with a byte order mark.
+	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
 
 	var config Config
 	if err := json.Unmarshal(data, &config); err != nil {
