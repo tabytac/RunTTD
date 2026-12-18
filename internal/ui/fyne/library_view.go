@@ -218,11 +218,11 @@ func (um *UIManager) showLibraryView() {
 			hasUnused = true
 			summary.SetText(messages.Plural("library.summary_unused", len(entries), messages.Values{"Count": len(entries), "Total": humanSize(total), "Unused": unusedCount, "Reclaimable": humanSize(unusedBytes)}))
 			cleanupBtn.SetText(messages.Plural("library.cleanup_action", unusedCount, messages.Values{"Count": unusedCount, "Size": humanSize(unusedBytes)}))
-			if busyCount == 0 {
-				cleanupBtn.Enable()
-			}
 			cleanupBtn.OnTapped = func() {
 				um.confirmCleanup(orphans, busy, rescan)
+			}
+			if busyCount == 0 {
+				cleanupBtn.Enable()
 			}
 		} else {
 			summary.SetText(messages.Plural("library.summary_all_used", len(entries), messages.Values{"Count": len(entries), "Total": humanSize(total)}))
@@ -236,7 +236,9 @@ func (um *UIManager) showLibraryView() {
 		scanGen++
 		gen := scanGen
 		hasUnused = false
+		cleanupBtn.OnTapped = nil
 		cleanupBtn.Disable()
+		cleanupBtn.SetText(messages.Text("library.clean_up_unused"))
 		summary.SetText(messages.Text("library.scanning_installed_clients"))
 		// A focused row would keep answering Enter for a folder that may be gone.
 		if f, ok := um.Window.Canvas().Focused().(fyne.CanvasObject); ok && containsObject(listBox, f) {
@@ -256,7 +258,7 @@ func (um *UIManager) showLibraryView() {
 		})
 	}
 
-	cleanupBtn = um.newLibraryButton(messages.Text("library.clean_up_unused"), func() {})
+	cleanupBtn = um.newLibraryButton(messages.Text("library.clean_up_unused"), nil)
 	cleanupBtn.Importance = widget.DangerImportance
 	cleanupBtn.Disable()
 
