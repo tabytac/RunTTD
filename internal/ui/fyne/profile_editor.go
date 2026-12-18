@@ -186,18 +186,12 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	// refreshDirty needs editDialog's title label, so it is defined later; nil checks
 	// let the radios below call it before then.
 	var refreshDirty func()
-	initializingClientSelection := true
+	currentClient := app.EffectiveClient(profile.Client, um.Config.DefaultClient)
 	clients := clientOptions()
-	clientSelect := NewSegmentedRadio(clients.labels(), "", func(s string) {
+	clientSelect := NewSegmentedRadio(clients.labels(), clients.label(currentClient), func(s string) {
 		cli, _ := clients.code(s)
 		updateClientFields(cli)
 		setCompanyPasswordVisible(app.ClientSupportsCompanyPassword(companyPasswordClientID(cli)))
-		if initializingClientSelection {
-			versionEntry.SetOptions(defaultVersionOptions(cli))
-			versionEntry.Refresh()
-			fetchVersionsForClient(cli)
-			return
-		}
 		versionEntry.SetText(displayVersion(cli, ""))
 		versionEntry.SetOptions(defaultVersionOptions(cli))
 		versionEntry.Refresh()
@@ -206,14 +200,9 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 			updateState()
 		}
 	}, onEscape)
-	currentClient := app.EffectiveClient(profile.Client, um.Config.DefaultClient)
 	versionEntry.SetOptions(defaultVersionOptions(currentClient))
 	versionEntry.SetText(displayVersion(currentClient, profile.Version))
-	if sel := clients.label(currentClient); sel != "" {
-		clientSelect.SetSelected(sel)
-	}
 	updateClientFields(currentClient)
-	initializingClientSelection = false
 	fetchVersionsForClient(currentClient)
 
 	// Infer the launch mode for legacy configs that don't store one.

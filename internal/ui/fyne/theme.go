@@ -291,6 +291,9 @@ func NewSegmentedRadio(options []string, initial string, onChanged func(string),
 	for i, opt := range options {
 		label := opt
 		btn := newDialogButton(label, func() {
+			if label == s.Selected {
+				return
+			}
 			s.SetSelected(label)
 			if s.OnChanged != nil {
 				s.OnChanged(label)
