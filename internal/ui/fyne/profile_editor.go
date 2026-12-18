@@ -269,9 +269,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	modeSelect := NewSegmentedRadio(launchModeOptions.labels(), launchModeOptions.label(profile.LaunchMode), func(s string) {
 		mode, _ := launchModeOptions.code(s)
 		updateVisibility(mode)
-		if refreshDirty != nil {
-			refreshDirty()
-		}
+		updateState()
 	}, onEscape)
 
 	ipPortEntry := newDialogEntry(onEscape, onEnter)
@@ -518,6 +516,9 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 			return false, messages.Text("editor.enter_a_version_number_or_use")
 		}
 
+		if mode, _ := launchModeOptions.code(modeSelect.Selected); mode != "multiplayer" {
+			return true, ""
+		}
 		if strings.TrimSpace(ipPortEntry.Text) != "" && !strings.Contains(ipPortEntry.Text, ":") {
 			return false, messages.Text("editor.server_ip_port_should_look_like")
 		}
@@ -535,15 +536,13 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	// pathCheckGuard drops a check that Timer.Stop could not cancel, so it can't overwrite a newer message.
 	var pathCheckTimer *time.Timer
 	var pathCheckGuard debounceGuard
-	setStatus := func() {
+	setStatus := func(ok bool, message string) {
 		if pathCheckTimer != nil {
 			pathCheckTimer.Stop()
 		}
-		ok, message := validate()
+		gen := pathCheckGuard.next()
+		statusLabel.SetText(message)
 		if !ok {
-			pathCheckGuard.next() // drop any running check so this message stays
-			statusLabel.SetText(message)
-			statusLabel.Refresh()
 			return
 		}
 
@@ -556,7 +555,6 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		rawSave := trimSavePrefix(strings.TrimSpace(savePathEntry.Text))
 		saveBase := filepath.Join(docsBase, "save")
 
-		gen := pathCheckGuard.next()
 		pathCheckTimer = um.startDebounce(300*time.Millisecond, func() {
 			warn := pathExistsWarning("editor.config_missing", configPath, docsBase)
 			if warn == "" && checkSave {
@@ -765,7 +763,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	cancelBtn := newDialogButton(messages.Text("action.cancel"), cancelOrConfirm, onEscape)
 
 	updateState = func() {
-		ok, _ := validate()
+		ok, message := validate()
 		if ok {
 			saveBtn.Enable()
 			saveAndRunBtn.Enable()
@@ -773,7 +771,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 			saveBtn.Disable()
 			saveAndRunBtn.Disable()
 		}
-		setStatus()
+		setStatus(ok, message)
 		if refreshDirty != nil {
 			refreshDirty()
 		}
