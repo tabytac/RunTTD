@@ -1,8 +1,10 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -236,33 +238,63 @@ func osSortRank(osTag, currentOS string) int {
 	}
 }
 
-// compareVersions compares dotted numeric versions, treating missing parts as 0 so
-// "1.0" equals "1.0.0". A non-numeric part falls back to a whole-string compare.
+// releaseVersionRe splits a release version into its dotted core and an optional
+// beta or RC suffix with its number.
+var releaseVersionRe = regexp.MustCompile(`(?i)^(\d+(?:\.\d+)*)(?:-(beta|rc)(\d*))?$`)
+
+// Stages of a release, ordered so a final release outranks its prereleases.
+const (
+	stageBeta = iota
+	stageRC
+	stageFinal
+)
+
+// parseReleaseVersion returns the numeric core, stage and stage number of a
+// version such as 16.0-RC3, or ok false when it has another shape.
+func parseReleaseVersion(v string) (core []int, stage, n int, ok bool) {
+	m := releaseVersionRe.FindStringSubmatch(v)
+	if m == nil {
+		return nil, 0, 0, false
+	}
+	for _, part := range strings.Split(m[1], ".") {
+		num, _ := strconv.Atoi(part) // digits only, so only overflow can fail
+		core = append(core, num)
+	}
+	switch strings.ToLower(m[2]) {
+	case "beta":
+		stage = stageBeta
+	case "rc":
+		stage = stageRC
+	default:
+		stage = stageFinal
+	}
+	n, _ = strconv.Atoi(m[3]) // empty for a final release or an unnumbered stage
+	return core, stage, n, true
+}
+
+// compareVersions compares the dotted numeric core, treating missing parts as 0 so
+// "1.0" equals "1.0.0", then ranks a final release above RC n above beta n. Any
+// other shape, such as a nightly date, falls back to a whole-string compare.
 func compareVersions(a, b string) int {
-	pa := strings.Split(a, ".")
-	pb := strings.Split(b, ".")
-	n := len(pa)
-	if len(pb) > n {
-		n = len(pb)
+	coreA, stageA, nA, okA := parseReleaseVersion(a)
+	coreB, stageB, nB, okB := parseReleaseVersion(b)
+	if !okA || !okB {
+		return strings.Compare(a, b)
 	}
-	for i := 0; i < n; i++ {
-		var ai, bi int
-		var ae, be error
-		if i < len(pa) {
-			ai, ae = strconv.Atoi(pa[i])
+	for i := 0; i < max(len(coreA), len(coreB)); i++ {
+		var x, y int
+		if i < len(coreA) {
+			x = coreA[i]
 		}
-		if i < len(pb) {
-			bi, be = strconv.Atoi(pb[i])
+		if i < len(coreB) {
+			y = coreB[i]
 		}
-		if ae != nil || be != nil {
-			return strings.Compare(a, b)
-		}
-		if ai != bi {
-			if ai < bi {
-				return -1
-			}
-			return 1
+		if c := cmp.Compare(x, y); c != 0 {
+			return c
 		}
 	}
-	return 0
+	if c := cmp.Compare(stageA, stageB); c != 0 {
+		return c
+	}
+	return cmp.Compare(nA, nB)
 }
