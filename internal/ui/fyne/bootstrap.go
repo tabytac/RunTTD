@@ -3,6 +3,7 @@ package fyne
 import (
 	_ "embed"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -48,6 +49,7 @@ type UIManager struct {
 	versionLists          versionListCache
 	runAsync              func(func())                            // spawns async cache fills and scans; nil means a fresh goroutine
 	runAfter              func(time.Duration, func()) *time.Timer // delays the dialog debounces; nil means time.AfterFunc
+	runPoll               func(time.Duration, func()) func()      // repeats the log view's poll until the returned stop; nil means a ticker goroutine
 	profileListRefresh    func()                                  // set by the main view; safe from any goroutine, it goes through fyne.Do
 	detailsRefresh        func()                                  // set by the main view; safe from any goroutine, it goes through fyne.Do
 	settingsOverlay       *widget.PopUp                           // the open settings dialog, for the scoped Escape handler; nil when closed
@@ -202,6 +204,29 @@ func (um *UIManager) startAsync(fn func()) {
 		return
 	}
 	go fn()
+}
+
+// startPoll calls tick every d until stop is called, through runPoll when set.
+// Tests substitute it for the same reason as runAsync.
+func (um *UIManager) startPoll(d time.Duration, tick func()) (stop func()) {
+	if um.runPoll != nil {
+		return um.runPoll(d, tick)
+	}
+	done := make(chan struct{})
+	go func() {
+		ticker := time.NewTicker(d)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ticker.C:
+				tick()
+			case <-done:
+				return
+			}
+		}
+	}()
+	var once sync.Once
+	return func() { once.Do(func() { close(done) }) }
 }
 
 // LogVerbose appends msg only when verbose logging is on.

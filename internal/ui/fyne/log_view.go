@@ -68,28 +68,11 @@ func (um *UIManager) showLogView(profileIdx int) {
 		fyne.Do(func() { logBox.setLines(logs) })
 	}
 	updateLogDisplay()
-
-	done := make(chan struct{})
-	go func() {
-		ticker := time.NewTicker(500 * time.Millisecond)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ticker.C:
-				updateLogDisplay()
-			case <-done:
-				return
-			}
-		}
-	}()
+	stopPoll := um.startPoll(500*time.Millisecond, updateLogDisplay)
 
 	// Leaving mid-launch is allowed: the launch goroutine outlives this view.
 	back := func() {
-		select {
-		case <-done:
-		default:
-			close(done)
-		}
+		stopPoll()
 		um.hideLaunchCancel()
 		um.launchLogStatus = nil
 		um.viewEscape = nil
