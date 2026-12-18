@@ -544,6 +544,7 @@
   "startup.config_reset_console": "Configuration at {{.Path}} was unreadable. RunTTD backed it up to {{.Backup}} and reset to defaults.",
   "startup.config_reset_detail": "Your RunTTD configuration file could not be read, so it has been reset to defaults and setup will run again.\n\nThe unreadable file was saved as:\n{{.Backup}}\n\nYou can copy your old settings out of it by hand if you want them back.",
   "startup.config_reset_title": "RunTTD configuration reset",
+  "startup.config_unreadable_headless": "Configuration at {{.Path}} is unreadable: {{.Cause}}\nRunTTD left it unchanged. Open RunTTD without --headless to back it up and run setup again.",
   "startup.crash_detail": "RunTTD ran into an unexpected error and must close.\n\n{{.Error}}",
   "startup.crash_logged": "RunTTD ran into an unexpected error and must close.\n\n{{.Error}}\n\nDetails were written to {{.Log}}",
   "startup.crashed_title": "RunTTD crashed",

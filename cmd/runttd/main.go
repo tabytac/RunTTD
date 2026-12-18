@@ -325,6 +325,9 @@ func main() {
 	switch {
 	case err == nil:
 		bootstrapFileLog = config.LogToFile
+	case opts.headless && errors.As(err, &parseErr):
+		// No one would see the reset notice, so leave the file for a windowed start to recover.
+		fatalStartup(messages.Text("startup.config_unreadable_headless", messages.Values{"Path": configPath, "Cause": parseErr}))
 	case errors.Is(err, os.ErrNotExist), errors.As(err, &parseErr):
 		// Start from defaults. A corrupt file moves to a backup first so it can't keep failing.
 		if errors.As(err, &parseErr) {
