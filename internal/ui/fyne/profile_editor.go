@@ -756,16 +756,20 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		um.editorOnEscape = nil
 		editDialog.Hide()
 	}
+	cancelEdit := func() {
+		hideEditor()
+		um.unseenLaunch = nil // cancelling reveals the settled band without rebuilding the view
+	}
 	cancelOrConfirm = func() {
 		if !isDirty() {
-			hideEditor()
+			cancelEdit()
 			return
 		}
 		um.newConfirmDialog(messages.Text("dialog.discard.title"), messages.Text("action.discard"), messages.Text("action.keep_editing"),
 			messages.Text("editor.you_have_unsaved_changes_to_this"),
 			func(discard bool) {
 				if discard {
-					hideEditor()
+					cancelEdit()
 				}
 			}).Show()
 	}

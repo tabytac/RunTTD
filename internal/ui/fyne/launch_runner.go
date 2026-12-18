@@ -21,6 +21,7 @@ func (um *UIManager) startLaunch(idx int) bool {
 		return false
 	}
 	um.launchInProgress = true
+	um.unseenLaunch = nil
 	// Set here, past the guard, so a refused launch cannot touch the running one's flag.
 	um.suppressAutoCloseOnce = um.suppressNextAutoClose
 	um.suppressNextAutoClose = false
@@ -112,10 +113,22 @@ func (um *UIManager) refreshLaunchFeedback() {
 	}
 }
 
+type launchOutcome struct {
+	result apppkg.LaunchResult
+	status string
+}
+
 func (um *UIManager) finishLaunch(result apppkg.LaunchResult, profileName string) {
 	um.launchInProgress = false
-	if result != apppkg.LaunchStarted {
+	outcome := launchOutcome{result: result, status: um.launchStatus}
+	if result == apppkg.LaunchStarted {
+		outcome.status = messages.Text("launch.launched_profile", messages.Values{"Name": profileName})
+	} else {
 		um.suppressAutoCloseOnce = false // no game start will consume it
+		// Saving in the editor replaces the covered view before the user sees it.
+		if um.mainView == nil || um.shownView() != um.mainView.content || um.editorOverlay != nil {
+			um.unseenLaunch = &outcome
+		}
 	}
 	um.activeLaunchProfile = nil
 	um.launchCancel = nil
@@ -123,7 +136,7 @@ func (um *UIManager) finishLaunch(result apppkg.LaunchResult, profileName string
 	um.launchLogStatus = nil
 	um.launchStatus = ""
 	if um.mainView != nil {
-		um.mainView.finishLaunch(result, profileName)
+		um.mainView.finishLaunch(outcome)
 	}
 }
 
@@ -142,18 +155,18 @@ func (mv *mainView) launchIndex(idx int) {
 	um.startLaunch(idx)
 }
 
-// finishLaunch settles the band and buttons once a launch ends. It runs on the
-// current view, which may not be the one that started the launch.
-func (mv *mainView) finishLaunch(result apppkg.LaunchResult, profileName string) {
+func (mv *mainView) finishLaunch(outcome launchOutcome) {
 	um := mv.um
 	mv.launchInProgress = false
+	mv.launchBand.Show()
+	mv.launchPhase.SetText(outcome.status)
 	mv.cancelBtn.Hide()
 	mv.launchSpin.Hide()
 	mv.launchBar.Hide()
-	mv.runBtn.Enable()
+	mv.launchLogsBtn.Hide()
 	mv.updateButtonStates()
-	if result != apppkg.LaunchStarted {
-		if result != apppkg.LaunchCancelled {
+	if outcome.result != apppkg.LaunchStarted {
+		if outcome.result != apppkg.LaunchCancelled {
 			mv.launchPhase.Importance = widget.DangerImportance
 			mv.launchLogsBtn.Show()
 		}
@@ -162,7 +175,6 @@ func (mv *mainView) finishLaunch(result apppkg.LaunchResult, profileName string)
 	}
 	mv.launchPhase.Importance = widget.MediumImportance
 	mv.launchPhase.TextStyle = fyne.TextStyle{Bold: true}
-	mv.launchPhase.SetText(messages.Text("launch.launched_profile", messages.Values{"Name": profileName}))
 	mv.launchPhase.Refresh()
 	if um.profileListRefresh != nil {
 		um.profileListRefresh() // launchProfile already invalidated the disk cache on a fresh download

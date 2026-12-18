@@ -20,7 +20,8 @@ import (
 
 // mainView holds one profile view's state and widgets.
 type mainView struct {
-	um *UIManager
+	um      *UIManager
+	content fyne.CanvasObject
 
 	// selectedIdx is the real Config.Profiles index of the selection, or -1.
 	selectedIdx int
@@ -784,6 +785,9 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 	um.viewScroll = nil
 	if um.launchInProgress {
 		mv.adoptLaunch()
+	} else if outcome := um.unseenLaunch; outcome != nil {
+		um.unseenLaunch = nil
+		mv.finishLaunch(*outcome)
 	}
 	mv.updateButtonStates()
 	mv.refreshDetails()
@@ -819,6 +823,7 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 	um.startUpdateCheck(headerRight)
 
 	mainContent := container.NewBorder(header, nil, nil, nil, split)
+	mv.content = mainContent
 	handleKey := func(event *fyne.KeyEvent) {
 		if event.Name == fyne.KeyEscape {
 			if action := um.escapeAction(); action != nil {

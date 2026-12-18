@@ -72,6 +72,7 @@ type UIManager struct {
 	launchPhase           apppkg.LaunchPhase
 	launchPercent         int // -1 until transfer size is known
 	launchStatus          string
+	unseenLaunch          *launchOutcome
 	launchCancelBtn       *dialogButton
 	launchLogStatus       *widget.Label
 	activeLaunchProfile   *domain.Profile
