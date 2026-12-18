@@ -4,6 +4,7 @@ import (
 	"context"
 	"image/color"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"fyne.io/fyne/v2"
@@ -109,9 +110,7 @@ var (
 	libChipGrey = color.NRGBA{R: 154, G: 159, B: 164, A: 255} // #9A9FA4, the "unrecognised" pill
 )
 
-// inUseNames lists up to two profile names for an IN USE chip, then a count. The
-// chip is canvas text in the row's HBox, so its full width sets the window's
-// minimum, and every "latest" profile shares the newest install.
+// inUseNames lists up to two profile names for an IN USE chip, then a count.
 func inUseNames(names []string) string {
 	const maxNames, maxRunes = 2, 24
 	shown := make([]string, 0, maxNames)
@@ -134,7 +133,44 @@ func statusChip(text string, fill, fg color.Color) fyne.CanvasObject {
 	label.TextSize = theme.CaptionTextSize()
 	bg := canvas.NewRectangle(fill)
 	bg.CornerRadius = 8
-	return container.NewStack(bg, container.NewPadded(label))
+	return container.New(statusChipLayout{text: text}, bg, label)
+}
+
+type statusChipLayout struct {
+	text string
+}
+
+func (l statusChipLayout) MinSize(objects []fyne.CanvasObject) fyne.Size {
+	return fyne.NewSize(0, objects[1].MinSize().Height+2*theme.Padding())
+}
+
+func (l statusChipLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {
+	bg, label := objects[0], objects[1].(*canvas.Text)
+	pad := theme.Padding()
+	available := max(0, size.Width-2*pad)
+	widthOf := func(text string) float32 {
+		return fyne.MeasureText(text, label.TextSize, label.TextStyle).Width
+	}
+	text := l.text
+	if widthOf(text) > available {
+		const ellipsis = "…"
+		if widthOf(ellipsis) > available {
+			text = ""
+		} else {
+			runes := []rune(text)
+			firstTooWide := sort.Search(len(runes), func(i int) bool {
+				return widthOf(string(runes[:i+1])+ellipsis) > available
+			})
+			text = string(runes[:firstTooWide]) + ellipsis
+		}
+	}
+	if label.Text != text {
+		label.Text = text
+		label.Refresh()
+	}
+	label.Move(fyne.NewPos(pad, pad))
+	label.Resize(label.MinSize())
+	bg.Resize(fyne.NewSize(min(size.Width, label.Size().Width+2*pad), size.Height))
 }
 
 // newLibraryButton returns a button that answers F5 and Escape. Buttons are the
@@ -350,7 +386,6 @@ func (um *UIManager) libraryRow(e domain.LibraryEntry, launch func(domain.Librar
 		osLabel.TextStyle = fyne.TextStyle{Italic: true}
 		titleObjects = append(titleObjects, osLabel)
 	}
-	titleObjects = append(titleObjects, chip)
 
 	meta := widget.NewLabel(messages.Text("library.entry_metadata", messages.Values{"Size": humanSize(e.SizeBytes), "Date": e.ModTime.Format("2006-01-02")}))
 
@@ -378,7 +413,8 @@ func (um *UIManager) libraryRow(e domain.LibraryEntry, launch func(domain.Librar
 	bar := canvas.NewRectangle(barColor)
 	bar.SetMinSize(fyne.NewSize(4, 1))
 
-	rowInner := container.NewBorder(nil, nil, bar, actions, container.NewPadded(left))
+	details := container.NewBorder(nil, nil, nil, actions, left)
+	rowInner := container.NewBorder(nil, nil, bar, nil, container.NewPadded(container.NewVBox(details, chip)))
 	return container.NewPadded(rowInner)
 }
 
