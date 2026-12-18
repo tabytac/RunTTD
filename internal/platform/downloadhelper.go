@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"runttd/internal/domain"
 	"runttd/internal/messages"
 )
 
@@ -57,12 +58,53 @@ func (p *progressReader) Read(b []byte) (int, error) {
 	return n, err
 }
 
+// Hold the root lock through the swap for each candidate. A scan
+// can run during extraction and has neither ownership nor the download logger.
+func beginDownload(ctx context.Context, cfg *domain.Config, dir string, logger *Logger) (string, func(), error) {
+	for {
+		if err := ctx.Err(); err != nil {
+			return "", nil, err
+		}
+		lock, err := tryDownloadLock(dir)
+		if err != nil {
+			return "", nil, err
+		}
+		if lock == nil {
+			if err := sleepCtx(ctx, 100*time.Millisecond); err != nil {
+				return "", nil, err
+			}
+			continue
+		}
+		sweepDownloads(cfg, dir, logger)
+		// Keep the original basename for flat archives and disk images.
+		work, err := os.MkdirTemp(dir, ".download-")
+		if err != nil {
+			lock.Close()
+			return "", nil, err
+		}
+		return work, func() {
+			os.RemoveAll(work)
+			lock.Close()
+		}, nil
+	}
+}
+
 // downloadAndExtractTo removes the partial archive before callers try the next candidate.
-func downloadAndExtractTo(ctx context.Context, client *http.Client, url, archivePath, downloadDir, osTag string, logger *Logger, callbacks *DownloadCallbacks) error {
+func downloadAndExtractTo(ctx context.Context, client *http.Client, url, archivePath string, cfg *domain.Config, osTag string, logger *Logger, callbacks *DownloadCallbacks) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	callbacks.phase(Downloading)
+	if _, err := managedChildPath(cfg, archivePath); err != nil {
+		return err
+	}
+	downloadDir := filepath.Dir(archivePath)
+	work, finish, err := beginDownload(ctx, cfg, downloadDir, logger)
+	if err != nil {
+		return err
+	}
+	defer finish()
+	archivePath = filepath.Join(work, filepath.Base(archivePath))
 	dlCtx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 
@@ -79,7 +121,6 @@ func downloadAndExtractTo(ctx context.Context, client *http.Client, url, archive
 	if err != nil {
 		return err
 	}
-	defer os.Remove(archivePath)
 	idle := time.AfterFunc(downloadIdleTimeout, func() { cancel(context.DeadlineExceeded) })
 	src := &progressReader{r: resp.Body, total: resp.ContentLength, idle: idle}
 	if callbacks != nil {

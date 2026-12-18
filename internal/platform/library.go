@@ -88,12 +88,20 @@ func pathWithin(dir, target string) bool {
 // download root, never a root itself, anything deeper or outside one, or the
 // user-data folder. A deeper path could pass through a junction out of the root.
 func DeleteInstalledVersion(cfg *domain.Config, path string) error {
+	abs, err := managedChildPath(cfg, path)
+	if err != nil {
+		return err
+	}
+	return os.RemoveAll(abs)
+}
+
+func managedChildPath(cfg *domain.Config, path string) (string, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
-		return messages.Wrap("library.invalid_path", err, nil)
+		return "", messages.Wrap("library.invalid_path", err, nil)
 	}
 	if holdsDocsBase(cfg, abs) {
-		return errors.New(messages.Text("library.user_data_path", messages.Values{"Path": abs}))
+		return "", errors.New(messages.Text("library.user_data_path", messages.Values{"Path": abs}))
 	}
 	for _, root := range managedRoots(cfg) {
 		rootAbs, err := filepath.Abs(root)
@@ -104,9 +112,87 @@ func DeleteInstalledVersion(cfg *domain.Config, path string) error {
 		if err != nil || rel == "." || !filepath.IsLocal(rel) || filepath.Base(rel) != rel {
 			continue
 		}
-		return os.RemoveAll(abs)
+		return abs, nil
 	}
-	return errors.New(messages.Text("library.unmanaged_path", messages.Values{"Path": abs}))
+	return "", errors.New(messages.Text("library.unmanaged_path", messages.Values{"Path": abs}))
+}
+
+// Only MkdirTemp's numeric suffix belongs to RunTTD.
+var downloadTempName = regexp.MustCompile(`^\.(download|extract|bak)-[0-9]{1,10}$`)
+
+func sweepDownloads(cfg *domain.Config, dir string, logger *Logger) {
+	logFailure := func(path string, err error) {
+		if logger != nil {
+			logger.Append(messages.Text("logs.download_recovery_failed", messages.Values{"Path": path, "Cause": err}))
+		}
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		logFailure(dir, err)
+		return
+	}
+	defer root.Close()
+	entries, err := fs.ReadDir(root.FS(), ".")
+	if err != nil {
+		logFailure(dir, err)
+		return
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if !entry.IsDir() || !downloadTempName.MatchString(name) {
+			continue
+		}
+		path := filepath.Join(dir, name)
+		if _, err := managedChildPath(cfg, path); err != nil {
+			logFailure(path, err)
+			continue
+		}
+		if strings.HasPrefix(name, ".bak-") {
+			if err := recoverBackup(cfg, root, name, logger); err != nil {
+				logFailure(path, err)
+				continue
+			}
+		}
+		if err := root.RemoveAll(name); err != nil {
+			logFailure(path, err)
+		} else if logger != nil {
+			logger.Append(messages.Text("logs.download_removed", messages.Values{"Path": path}))
+		}
+	}
+}
+
+// A failed rollback can leave the only copy here. Keep ambiguous layouts
+// and never count a file or a junction as a replacement install.
+func recoverBackup(cfg *domain.Config, root *os.Root, name string, logger *Logger) error {
+	entries, err := fs.ReadDir(root.FS(), name)
+	if err != nil || len(entries) == 0 {
+		return err
+	}
+	dst := entries[0].Name()
+	if len(entries) != 1 || !entries[0].IsDir() || strings.HasPrefix(dst, ".") || !isPlainFileName(dst) || !installOSTokenRe.MatchString(dst) {
+		return fs.ErrInvalid
+	}
+	path, err := managedChildPath(cfg, filepath.Join(root.Name(), dst))
+	if err != nil {
+		return err
+	}
+	info, err := root.Lstat(dst)
+	if err == nil {
+		if !info.IsDir() {
+			return fs.ErrExist
+		}
+		return nil
+	}
+	if !os.IsNotExist(err) {
+		return err
+	}
+	if err := root.Rename(filepath.Join(name, dst), dst); err != nil {
+		return err
+	}
+	if logger != nil {
+		logger.Append(messages.Text("logs.download_restored", messages.Values{"Install": path, "Path": filepath.Join(root.Name(), name)}))
+	}
+	return nil
 }
 
 var nightlyDateRe = regexp.MustCompile(`^openttd-(?:19|20)\d{6}`)

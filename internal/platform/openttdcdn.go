@@ -382,7 +382,7 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 			url := fmt.Sprintf("%s/%s/%s/%s", baseTrimmed, nightlyYear, version, id)
 			logLine(messages.Text("logs.selected_nightly_asset", messages.Values{"URL": url}))
 			archivePath := filepath.Join(downloadDir, id)
-			if err := downloadAndExtractTo(ctx, downloadClient, url, archivePath, downloadDir, matchedTag, logger, callbacks); err != nil {
+			if err := downloadAndExtractTo(ctx, downloadClient, url, archivePath, cfg, matchedTag, logger, callbacks); err != nil {
 				logLine(messages.Text("logs.nightly_asset_failed", messages.Values{"URL": url, "Cause": err}))
 				return false
 			}
@@ -408,7 +408,7 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 			url := baseTrimmed + "/" + version + "/" + id
 			logLine(messages.Text("logs.selected_asset", messages.Values{"URL": url}))
 			archivePath := filepath.Join(downloadDir, id)
-			if err := downloadAndExtractTo(ctx, downloadClient, url, archivePath, downloadDir, matchedTag, logger, callbacks); err != nil {
+			if err := downloadAndExtractTo(ctx, downloadClient, url, archivePath, cfg, matchedTag, logger, callbacks); err != nil {
 				logLine(messages.Text("logs.asset_download_failed", messages.Values{"URL": url, "Cause": err}))
 				return false
 			}
@@ -429,7 +429,7 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 		urlCandidates = append(urlCandidates, baseTrimmed+"/"+version+"/"+name, baseTrimmed+"/"+name)
 		for _, url := range urlCandidates {
 			archivePath := filepath.Join(downloadDir, name)
-			if err := downloadAndExtractTo(ctx, downloadClient, url, archivePath, downloadDir, c.osTag, logger, callbacks); err != nil {
+			if err := downloadAndExtractTo(ctx, downloadClient, url, archivePath, cfg, c.osTag, logger, callbacks); err != nil {
 				if ctx.Err() != nil {
 					return false
 				}

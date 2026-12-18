@@ -156,7 +156,7 @@ func DownloadAndExtractVersionWithLogger(ctx context.Context, version string, co
 		return false
 	}
 
-	if err := downloadAndExtractTo(ctx, downloadClient, downloadURL, archivePath, downloadDir, osType, logger, callbacks); err != nil {
+	if err := downloadAndExtractTo(ctx, downloadClient, downloadURL, archivePath, config, osType, logger, callbacks); err != nil {
 		logLine(messages.Text("logs.install_failed", messages.Values{"Asset": assetName, "Cause": err}))
 		return false
 	}
