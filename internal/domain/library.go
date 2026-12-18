@@ -6,7 +6,7 @@ import "time"
 type InstalledVersion struct {
 	Path      string
 	Client    string // "jgrpp" | "vanilla" | "vanilla-nightly" | "" if unclassifiable
-	Version   string // best guess, for display only
+	Version   string // inferred from the folder name for display and offline selection
 	OSTag     string // raw OS and arch tag, such as "windows-win64"
 	SizeBytes int64
 	ModTime   time.Time
