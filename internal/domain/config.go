@@ -132,7 +132,7 @@ func IsValidHTTPSURL(s string) bool {
 
 func httpsOrDefault(raw, fallback string) string {
 	if IsValidHTTPSURL(raw) {
-		return raw // returned untrimmed
+		return strings.TrimSpace(raw)
 	}
 	return fallback
 }

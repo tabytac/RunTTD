@@ -113,7 +113,7 @@ type mirrorField struct{ name, preSave, stored string }
 func mirrorResetDiff(fields []mirrorField) []string {
 	var reset []string
 	for _, f := range fields {
-		if strings.TrimSpace(f.preSave) != "" && f.preSave != f.stored {
+		if preSave := strings.TrimSpace(f.preSave); preSave != "" && preSave != f.stored {
 			reset = append(reset, f.name)
 		}
 	}
