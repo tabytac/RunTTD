@@ -164,7 +164,9 @@ func (mv *mainView) launchIndex(idx int) {
 		um.showLogView(idx)
 		return
 	}
-	um.startLaunch(idx)
+	if !um.startLaunch(idx) {
+		um.showToast(messages.Text("launch.already_running"))
+	}
 }
 
 func (mv *mainView) finishLaunch(outcome launchOutcome) {
