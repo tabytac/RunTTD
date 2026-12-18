@@ -140,7 +140,7 @@ func (um *UIManager) showLogView(profileIdx int) {
 		case fyne.KeyHome:
 			logBox.ScrollToTop()
 		case fyne.KeyEnd:
-			logBox.pinBottom()
+			logBox.ScrollToBottom()
 		default:
 			return false
 		}

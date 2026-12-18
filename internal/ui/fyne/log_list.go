@@ -13,16 +13,16 @@ import (
 // updates arrive twice a second during a download.
 type logList struct {
 	widget.List
-	lines   []string
-	heights []float32          // the height each row was last given
-	byText  map[string]float32 // measured wrap heights at the current width; log lines repeat a lot
-	width   float32
-	onKey   func(*fyne.KeyEvent)
-	bottom  float32 // scroll offset after the last auto-scroll, or -1
+	lines         []string
+	heights       []float32          // the height each row was last given
+	byText        map[string]float32 // measured wrap heights at the current width; log lines repeat a lot
+	width         float32
+	onKey         func(*fyne.KeyEvent)
+	contentHeight float32
 }
 
 func newLogList(onKey func(*fyne.KeyEvent)) *logList {
-	l := &logList{onKey: onKey, bottom: -1}
+	l := &logList{onKey: onKey}
 	l.Length = func() int { return len(l.lines) }
 	l.CreateItem = func() fyne.CanvasObject { return newLogRow() }
 	l.UpdateItem = func(id widget.ListItemID, o fyne.CanvasObject) {
@@ -65,30 +65,24 @@ func (l *logList) Resize(s fyne.Size) {
 	}
 	l.List.Resize(s)
 	if follow {
-		l.pinBottom()
+		l.ScrollToBottom()
 	}
 }
 
 // setLines replaces the shown lines, keeping the view pinned to the newest line
-// unless the user has scrolled up to read. An emptied list re-pins, since the old
-// pin offset would be out of reach of the lines that follow.
+// unless the user has scrolled up to read. Clear resumes following.
 func (l *logList) setLines(lines []string) {
 	follow := l.atBottom() || len(lines) == 0
 	l.lines = lines
 	l.measure()
 	l.Refresh()
 	if follow {
-		l.pinBottom()
+		l.ScrollToBottom()
 	}
 }
 
 func (l *logList) atBottom() bool {
-	return l.bottom < 0 || l.GetScrollOffset() >= l.bottom-1
-}
-
-func (l *logList) pinBottom() {
-	l.ScrollToBottom()
-	l.bottom = l.GetScrollOffset()
+	return l.GetScrollOffset() >= l.contentHeight-l.Size().Height-1
 }
 
 // measure gives each row its wrapped height. Only rows wider than the list need
@@ -105,6 +99,7 @@ func (l *logList) measure() {
 	single := scratch.MinSize().Height
 	avail := l.width - 2*theme.InnerPadding()
 	heights := make([]float32, len(l.lines))
+	var contentHeight float32
 	for i, line := range l.lines {
 		h, ok := l.byText[line]
 		if !ok {
@@ -118,11 +113,14 @@ func (l *logList) measure() {
 			l.byText[line] = h
 		}
 		heights[i] = h
+		contentHeight += h
 		if i >= len(l.heights) || l.heights[i] != h {
 			l.SetItemHeight(i, h)
 		}
 	}
 	l.heights = heights
+	// Fyne hides the dividers' paint but retains the space between rows.
+	l.contentHeight = contentHeight + float32(max(0, len(l.lines)-1))*l.Theme().Size(theme.SizeNamePadding)
 }
 
 // scrollBy moves the view by delta pixels, for the log view's paging keys.
