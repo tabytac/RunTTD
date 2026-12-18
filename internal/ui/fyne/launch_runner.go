@@ -168,14 +168,13 @@ func (mv *mainView) finishLaunch(result apppkg.LaunchResult, profileName string)
 		um.profileListRefresh() // launchProfile already invalidated the disk cache on a fresh download
 	}
 	gen := mv.launchGen
-	go func() {
-		time.Sleep(6000 * time.Millisecond)
+	um.startDebounce(6*time.Second, func() {
 		fyne.Do(func() {
 			if mv.shouldAutoHide(gen) {
 				mv.launchBand.Hide()
 			}
 		})
-	}()
+	})
 }
 
 func (mv *mainView) adoptLaunch() {
