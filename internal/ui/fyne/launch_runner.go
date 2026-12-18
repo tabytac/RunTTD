@@ -2,6 +2,7 @@ package fyne
 
 import (
 	"context"
+	"runtime/debug"
 	"time"
 
 	"fyne.io/fyne/v2"
@@ -43,7 +44,18 @@ func (um *UIManager) startLaunch(idx int) bool {
 	cfg := um.snapshotConfig()
 	um.startAsync(func() {
 		result := apppkg.LaunchStartError
-		defer fyne.Do(func() { um.finishLaunch(result, profile.Name) })
+		defer func() {
+			r := recover()
+			if r != nil {
+				um.Logger.Append(messages.Text("logs.panic", messages.Values{"Error": r, "Stack": string(debug.Stack())}))
+			}
+			fyne.Do(func() {
+				if r != nil {
+					um.publishLaunchStatus(messages.Text("launch.start_failed"))
+				}
+				um.finishLaunch(result, profile.Name)
+			})
+		}()
 		defer cancel()
 		lastPct := -1
 		result = pipeline(ctx, cfg, profile,
