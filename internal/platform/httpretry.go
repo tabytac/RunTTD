@@ -60,6 +60,10 @@ func refuseInsecureRedirect(req *http.Request, via []*http.Request) error {
 
 var retryBackoffs = []time.Duration{1 * time.Second, 2 * time.Second}
 
+// maxRetryAfter caps a server's Retry-After. A headless run has no Cancel, so an
+// hour-long request must not park a launch; two capped waits add at most 30 s.
+var maxRetryAfter = 15 * time.Second
+
 func isRetryableStatus(code int) bool {
 	return code == http.StatusTooManyRequests || code >= 500
 }
@@ -77,11 +81,15 @@ func retryAfterDelay(resp *http.Response) time.Duration {
 		if secs < 0 {
 			return 0
 		}
+		// Compare in seconds first so a huge value cannot overflow the Duration.
+		if secs >= int(maxRetryAfter/time.Second) {
+			return maxRetryAfter
+		}
 		return time.Duration(secs) * time.Second
 	}
 	if t, err := http.ParseTime(v); err == nil {
 		if d := time.Until(t); d > 0 {
-			return d
+			return min(d, maxRetryAfter)
 		}
 	}
 	return 0
