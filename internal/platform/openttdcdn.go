@@ -337,19 +337,24 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 		base = domain.DefaultVanillaMirror
 	}
 
+	// Each guessed name keeps the OS tag of the alias it was built from, so a win32
+	// fallback is not filed under the configured architecture.
+	type candidate struct{ name, osTag string }
 	platformAliases := NightlyPlatformAliases(cfg)
-	candidates := []string{}
+	candidates := []candidate{}
 	for _, plat := range platformAliases {
+		tag := canonicalOSTag(plat)
 		candidates = append(candidates,
-			fmt.Sprintf("openttd-%s-%s.zip", version, plat),
-			fmt.Sprintf("openttd-%s-%s.tar.xz", version, plat),
-			fmt.Sprintf("openttd-%s-%s.dmg", version, plat),
+			candidate{fmt.Sprintf("openttd-%s-%s.zip", version, plat), tag},
+			candidate{fmt.Sprintf("openttd-%s-%s.tar.xz", version, plat), tag},
+			candidate{fmt.Sprintf("openttd-%s-%s.dmg", version, plat), tag},
 		)
 	}
+	configuredTag := resolveOSType(cfg)
 	candidates = append(candidates,
-		fmt.Sprintf("openttd-%s.zip", version),
-		fmt.Sprintf("openttd-%s.tar.xz", version),
-		fmt.Sprintf("openttd-%s.dmg", version),
+		candidate{fmt.Sprintf("openttd-%s.zip", version), configuredTag},
+		candidate{fmt.Sprintf("openttd-%s.tar.xz", version), configuredTag},
+		candidate{fmt.Sprintf("openttd-%s.dmg", version), configuredTag},
 	)
 
 	downloadDir := ClientDownloadDir(cfg, client)
@@ -417,7 +422,8 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 		}
 	}
 
-	for _, name := range candidates {
+	for _, c := range candidates {
+		name := c.name
 		if !isPlainFileName(name) {
 			logLine(messages.Text("logs.unsafe_remote_name", messages.Values{"Name": name}))
 			continue
@@ -429,7 +435,7 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 		urlCandidates = append(urlCandidates, baseTrimmed+"/"+version+"/"+name, baseTrimmed+"/"+name)
 		for _, url := range urlCandidates {
 			archivePath := filepath.Join(downloadDir, name)
-			if err := downloadAndExtractTo(ctx, downloadClient, url, archivePath, downloadDir, resolveOSType(cfg), logger, callbacks); err != nil {
+			if err := downloadAndExtractTo(ctx, downloadClient, url, archivePath, downloadDir, c.osTag, logger, callbacks); err != nil {
 				if ctx.Err() != nil {
 					return false
 				}
