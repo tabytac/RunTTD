@@ -47,6 +47,13 @@ jobs:
       - name: Vet, including the screenshot generator
         run: go vet -tags screenshots ./...
 
+      - name: Vet Windows and macOS packages
+        env:
+          CGO_ENABLED: 0
+        run: |
+          GOOS=windows go vet ./internal/platform ./internal/messages ./internal/domain ./internal/app
+          GOOS=darwin go vet ./internal/platform ./internal/messages ./internal/domain ./internal/app
+
       - name: Build
         run: go build ./...
 
