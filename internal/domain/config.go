@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"runttd/internal/messages"
@@ -132,7 +133,8 @@ func httpsOrDefault(raw, fallback string) string {
 	return fallback
 }
 
-// SaveConfig writes the config atomically, through a temp file and a rename.
+// SaveConfig writes the config atomically: a synced temp file in the same folder,
+// renamed over the original. A failed save leaves the original and no temp file.
 func SaveConfig(filename string, config *Config) error {
 	config.sanitizeURLs()
 	data, err := json.MarshalIndent(config, "", "  ")
@@ -140,15 +142,37 @@ func SaveConfig(filename string, config *Config) error {
 		return messages.Wrap("config.marshal_failed", err, nil)
 	}
 
-	tmpFile := filename + ".tmp"
-	if err := os.WriteFile(tmpFile, data, 0644); err != nil {
+	tmpFile, err := writeTempConfig(filename, data)
+	if err != nil {
 		return messages.Wrap("config.write_failed", err, nil)
 	}
 
-	if err := os.Rename(tmpFile, filename); err != nil {
+	if err := renameConfig(tmpFile, filename); err != nil {
 		os.Remove(tmpFile)
 		return messages.Wrap("config.rename_failed", err, nil)
 	}
 
 	return nil
+}
+
+// writeTempConfig writes data to a new temp file next to filename and returns its
+// path. A unique name keeps two instances saving at once from sharing one temp
+// file, and CreateTemp's 0600 mode keeps the stored passwords private.
+func writeTempConfig(filename string, data []byte) (string, error) {
+	f, err := os.CreateTemp(filepath.Dir(filename), filepath.Base(filename)+".*.tmp")
+	if err != nil {
+		return "", err
+	}
+	_, err = f.Write(data)
+	if err == nil {
+		err = f.Sync()
+	}
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		os.Remove(f.Name())
+		return "", err
+	}
+	return f.Name(), nil
 }
