@@ -13,16 +13,16 @@ import (
 // updates arrive twice a second during a download.
 type logList struct {
 	widget.List
-	lines         []string
-	heights       []float32          // the height each row was last given
-	byText        map[string]float32 // measured wrap heights at the current width; log lines repeat a lot
-	width         float32
-	onKey         func(*fyne.KeyEvent)
-	contentHeight float32
+	lines           []string
+	overrideHeights map[widget.ListItemID]float32 // Fyne keeps these even when indices disappear
+	byText          map[string]float32            // measured wrap heights at the current width; log lines repeat a lot
+	width           float32
+	onKey           func(*fyne.KeyEvent)
+	contentHeight   float32
 }
 
 func newLogList(onKey func(*fyne.KeyEvent)) *logList {
-	l := &logList{onKey: onKey}
+	l := &logList{onKey: onKey, overrideHeights: make(map[widget.ListItemID]float32)}
 	l.Length = func() int { return len(l.lines) }
 	l.CreateItem = func() fyne.CanvasObject { return newLogRow() }
 	l.UpdateItem = func(id widget.ListItemID, o fyne.CanvasObject) {
@@ -60,7 +60,7 @@ func (l *logList) Resize(s fyne.Size) {
 	follow := l.atBottom()
 	if s.Width != l.width {
 		l.width = s.Width
-		l.heights, l.byText = nil, nil // every wrapped row's height depends on the width
+		l.byText = nil // every wrapped row's height depends on the width
 		l.measure()
 	}
 	l.List.Resize(s)
@@ -98,7 +98,6 @@ func (l *logList) measure() {
 	label := scratch.Objects[0].(*widget.Label)
 	single := scratch.MinSize().Height
 	avail := l.width - 2*theme.InnerPadding()
-	heights := make([]float32, len(l.lines))
 	var contentHeight float32
 	for i, line := range l.lines {
 		h, ok := l.byText[line]
@@ -112,13 +111,16 @@ func (l *logList) measure() {
 			}
 			l.byText[line] = h
 		}
-		heights[i] = h
 		contentHeight += h
-		if i >= len(l.heights) || l.heights[i] != h {
+		previous, overridden := l.overrideHeights[i]
+		if !overridden {
+			previous = single
+		}
+		if previous != h {
 			l.SetItemHeight(i, h)
+			l.overrideHeights[i] = h
 		}
 	}
-	l.heights = heights
 	// Fyne hides the dividers' paint but retains the space between rows.
 	l.contentHeight = contentHeight + float32(max(0, len(l.lines)-1))*l.Theme().Size(theme.SizeNamePadding)
 }
