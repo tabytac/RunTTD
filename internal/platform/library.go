@@ -67,7 +67,7 @@ func holdsDocsBase(cfg *domain.Config, path string) bool {
 	if err != nil {
 		return false
 	}
-	if pathWithin(path, docs) {
+	if PathWithin(path, docs) {
 		return true
 	}
 	resolvedDocs, err := ResolveExistingPath(docs)
@@ -75,11 +75,11 @@ func holdsDocsBase(cfg *domain.Config, path string) bool {
 		return false
 	}
 	resolved, err := ResolveExistingPath(path)
-	return err == nil && pathWithin(resolved, resolvedDocs)
+	return err == nil && PathWithin(resolved, resolvedDocs)
 }
 
-// pathWithin reports whether target is dir or lies inside it.
-func pathWithin(dir, target string) bool {
+// PathWithin reports lexical containment of target in dir, including equality.
+func PathWithin(dir, target string) bool {
 	rel, err := filepath.Rel(dir, target)
 	return err == nil && filepath.IsLocal(rel)
 }

@@ -173,24 +173,19 @@ func addCustomInstallReferences(refs map[string][]string, resolvedInstalls map[s
 		if err != nil {
 			continue
 		}
-		inside := containsInstalledPath(install, folder)
+		inside := platform.PathWithin(install, folder)
 		if !inside && resolvedFolder != "" {
 			resolvedInstall, cached := resolvedInstalls[install]
 			if !cached {
 				resolvedInstall, _ = platform.ResolveExistingPath(install)
 				resolvedInstalls[install] = resolvedInstall
 			}
-			inside = resolvedInstall != "" && containsInstalledPath(resolvedInstall, resolvedFolder)
+			inside = resolvedInstall != "" && platform.PathWithin(resolvedInstall, resolvedFolder)
 		}
 		if inside {
 			refs[v.Path] = append(refs[v.Path], profile.Name)
 		}
 	}
-}
-
-func containsInstalledPath(install, folder string) bool {
-	rel, err := filepath.Rel(install, folder)
-	return err == nil && filepath.IsLocal(rel)
 }
 
 // LibraryGroup holds one client's entries, sorted by version descending.
