@@ -155,7 +155,8 @@ func (um *UIManager) showLibraryView() {
 	listBox := container.NewVBox()
 
 	scanGen := 0
-	deleting := false
+	busyCount := 0
+	hasUnused := false
 
 	back := func() {
 		scanGen++ // invalidate any in-flight scan render
@@ -214,9 +215,12 @@ func (um *UIManager) showLibraryView() {
 		}
 
 		if unusedCount > 0 {
+			hasUnused = true
 			summary.SetText(messages.Plural("library.summary_unused", len(entries), messages.Values{"Count": len(entries), "Total": humanSize(total), "Unused": unusedCount, "Reclaimable": humanSize(unusedBytes)}))
 			cleanupBtn.SetText(messages.Plural("library.cleanup_action", unusedCount, messages.Values{"Count": unusedCount, "Size": humanSize(unusedBytes)}))
-			cleanupBtn.Enable()
+			if busyCount == 0 {
+				cleanupBtn.Enable()
+			}
 			cleanupBtn.OnTapped = func() {
 				um.confirmCleanup(orphans, busy, rescan)
 			}
@@ -231,6 +235,8 @@ func (um *UIManager) showLibraryView() {
 	rescan = func() {
 		scanGen++
 		gen := scanGen
+		hasUnused = false
+		cleanupBtn.Disable()
 		summary.SetText(messages.Text("library.scanning_installed_clients"))
 		// A focused row would keep answering Enter for a folder that may be gone.
 		if f, ok := um.Window.Canvas().Focused().(fyne.CanvasObject); ok && containsObject(listBox, f) {
@@ -257,18 +263,23 @@ func (um *UIManager) showLibraryView() {
 	refreshBtn := um.newLibraryButton(messages.Text("library.refresh"), func() { rescan() })
 	refreshBtn.Icon = theme.ViewRefreshIcon()
 
-	// Deletes run off the UI thread, and rescan, not busy(false), restores cleanupBtn.
-	// Row delete buttons stay enabled; concurrent deletes hit different paths and the last rescan wins.
+	// Row actions can overlap. Only the last one to finish can restore the controls.
 	busyControls = func(active bool) {
-		deleting = active
 		if active {
+			busyCount++
 			um.viewEscape = nil // Escape also leaves the view, so it is disabled with Back
 			backBtn.Disable()
 			cleanupBtn.Disable()
 			refreshBtn.Disable()
 			return
 		}
-		// A slower concurrent delete can finish after Back; do not restore a closed view's hook.
+		busyCount--
+		if busyCount != 0 {
+			return
+		}
+		if hasUnused {
+			cleanupBtn.Enable()
+		}
 		if um.libraryRescan != nil {
 			um.viewEscape = back
 		}
@@ -279,6 +290,7 @@ func (um *UIManager) showLibraryView() {
 		if active {
 			summary.SetText(messages.Text("library.removing"))
 		}
+		hasUnused = false // a delete needs a fresh scan, a launch leaves the list intact
 		busyControls(active)
 	}
 
@@ -291,9 +303,8 @@ func (um *UIManager) showLibraryView() {
 		nil, nil,
 		container.NewVScroll(container.NewPadded(listBox)),
 	)
-	// A rescan during a delete would re-enable the controls busy() disabled.
 	um.libraryRescan = func() {
-		if !deleting {
+		if busyCount == 0 {
 			rescan()
 		}
 	}
