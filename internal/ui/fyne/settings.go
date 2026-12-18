@@ -511,6 +511,10 @@ func (um *UIManager) showSettingsView() {
 		if settingsDialog != nil {
 			hideSettings()
 		}
+		if um.detailsRefresh != nil && (um.Config.AutoLaunchProfile != prevConfig.AutoLaunchProfile ||
+			um.Config.DefaultClient != prevConfig.DefaultClient) {
+			um.detailsRefresh()
+		}
 
 		if um.Config.SubfolderPerClient != prevSubfolderPerClient {
 			um.showInfo(
