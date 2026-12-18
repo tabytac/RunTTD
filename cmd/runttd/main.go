@@ -216,7 +216,7 @@ func setupGuiOutput() {
 
 // defaultConfigPaths resolves the platform-specific default paths. Its GOOS branch
 // is the sanctioned exception to build-tagged files, so domain stays platform-free.
-func defaultConfigPaths() (parentDir, docsBasePath, osDefault string) {
+func defaultConfigPaths() (parentDir, docsBasePath string) {
 	docsBase := platform.GetDocumentsDir()
 	ottdDirName := "OpenTTD"
 	clientsSuffix := "-Clients"
@@ -224,7 +224,7 @@ func defaultConfigPaths() (parentDir, docsBasePath, osDefault string) {
 		ottdDirName = "openttd"
 		clientsSuffix = "-clients"
 	}
-	return filepath.Join(docsBase, ottdDirName+clientsSuffix), filepath.Join(docsBase, ottdDirName), platform.DefaultOSType()
+	return filepath.Join(docsBase, ottdDirName+clientsSuffix), filepath.Join(docsBase, ottdDirName)
 }
 
 // buildDefaultConfig returns a fresh FirstRun config with platform-appropriate paths.

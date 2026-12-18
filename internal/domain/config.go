@@ -51,14 +51,14 @@ type Config struct {
 }
 
 // NewDefaultConfig builds a FirstRun config from platform-specific paths.
-// cmd/runttd resolves those paths so domain stays platform-free.
-func NewDefaultConfig(parentDir, docsBasePath, osDefault string) *Config {
+// cmd/runttd resolves those paths so domain stays platform-free. OSType stays
+// blank, meaning auto-detect on each machine, so a shared config works anywhere.
+func NewDefaultConfig(parentDir, docsBasePath string) *Config {
 	return &Config{
 		FirstRun:           true,
 		ParentDir:          parentDir,
 		DocsBasePath:       docsBasePath,
 		JgrppApiUrl:        DefaultJgrppApiUrl,
-		OSType:             osDefault,
 		SubfolderPerClient: true,
 		VanillaMirror:      DefaultVanillaMirror,
 		NightlyMirror:      DefaultNightlyMirror,
