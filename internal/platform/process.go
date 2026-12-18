@@ -4,11 +4,13 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 
 	"runttd/internal/domain"
 	"runttd/internal/messages"
@@ -97,21 +99,18 @@ func StartOpenTTD(
 	obs.LogImportant(messages.Text("logs.game_started"))
 	obs.OnStarted()
 
-	go func() {
-		scanner := bufio.NewScanner(stdout)
-		for scanner.Scan() {
-			obs.LogVerbose(scanner.Text())
-		}
-	}()
-	go func() {
-		scanner := bufio.NewScanner(stderr)
-		for scanner.Scan() {
-			obs.LogVerbose(messages.Text("logs.game_stderr", messages.Values{"Line": scanner.Text()}))
-		}
-	}()
+	var readers sync.WaitGroup
+	readers.Go(func() { readGameOutput(stdout, obs.LogVerbose) })
+	readers.Go(func() {
+		readGameOutput(stderr, func(line string) {
+			obs.LogVerbose(messages.Text("logs.game_stderr", messages.Values{"Line": line}))
+		})
+	})
 	exited := make(chan struct{})
 	exitCode := -1
 	go func() {
+		// Wait closes both pipes, so drain the game's final lines first.
+		readers.Wait()
 		if err := cmd.Wait(); err != nil {
 			obs.LogImportant(messages.Text("logs.game_exit_error", messages.Values{"Cause": err}))
 		} else {
@@ -125,6 +124,20 @@ func StartOpenTTD(
 	return true, func() int {
 		<-exited
 		return exitCode
+	}
+}
+
+func readGameOutput(stream io.Reader, logLine func(string)) {
+	reader := bufio.NewReader(stream)
+	for {
+		line, err := reader.ReadString('\n')
+		if len(line) > 0 {
+			line = strings.TrimSuffix(line, "\n")
+			logLine(strings.TrimSuffix(line, "\r"))
+		}
+		if err != nil {
+			return
+		}
 	}
 }
 
