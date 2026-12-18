@@ -91,10 +91,9 @@ func (d LaunchDeps) confirm(message string) bool {
 	return d.Confirm != nil && d.Confirm(message)
 }
 
-// execute starts the game from versionFolder and reports the outcome. ctx must
-// not be cancellable, since exec.CommandContext kills the game on cancel.
-func (d LaunchDeps) execute(ctx context.Context, versionFolder string, profile domain.Profile, client string) LaunchResult {
-	started, wait := platform.StartOpenTTD(ctx, versionFolder, profile, d.Config.DocsBasePath, ClientSupportsCompanyPassword(client), d.Observer)
+func (d LaunchDeps) execute(versionFolder string, profile domain.Profile, client string) LaunchResult {
+	// Cancelling the download must never kill a running game.
+	started, wait := platform.StartOpenTTD(context.Background(), versionFolder, profile, d.Config.DocsBasePath, ClientSupportsCompanyPassword(client), d.Observer)
 	if !started {
 		d.status(messages.Text("launch.start_failed"))
 		d.failed()
@@ -115,12 +114,11 @@ func (d LaunchDeps) startProfile(ctx context.Context, folder string, profile dom
 		d.failed()
 		return LaunchCancelled
 	}
-	return d.execute(context.Background(), folder, profile, client)
+	return d.execute(folder, profile, client)
 }
 
 // LaunchProfile runs the resolve, ensure-installed and start pipeline for one
-// profile. ctx covers only the version check and the download, and the Cancel
-// button cancels it. The game starts on its own context, as execute requires.
+// profile. Cancelling ctx can stop the launch up to the final check before start.
 func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps) LaunchResult {
 	deps.status(messages.Text("launch.resolving_profile"))
 	deps.Observer.LogImportant(messages.Text("logs.launching_profile", messages.Values{"Profile": profile.Name}))
@@ -191,7 +189,7 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 		deps.Observer.LogImportant(messages.Text("logs.downloading_version", messages.Values{"Version": version, "Client": client}))
 		// Pre-1.2.0 vanilla builds have no bundled graphics.
 		if (client == "vanilla" || client == "vanilla-nightly") && platform.VanillaNeedsBaseSetWarning(version) {
-			if !deps.confirm(veryOldVersionWarning(version)) {
+			if !deps.confirm(messages.Text("launch.legacy_warning", messages.Values{"Version": version})) {
 				deps.Observer.LogImportant(messages.Text("logs.manual_setup_cancelled", messages.Values{"Version": version}))
 				deps.status(messages.Text("launch.manual_setup_cancelled"))
 				deps.failed()
@@ -249,11 +247,5 @@ func LaunchInstalledFolder(folder, client string, deps LaunchDeps) LaunchResult 
 	}
 	deps.Observer.LogImportant(messages.Text("logs.launch_installed", messages.Values{"Folder": folder}))
 	deps.status(messages.Text("launch.starting_game"))
-	return deps.execute(context.Background(), folder, domain.Profile{}, client)
-}
-
-// veryOldVersionWarning is the Confirm text for a pre-1.2.0 download, shared by
-// the GUI dialog and the headless refusal.
-func veryOldVersionWarning(version string) string {
-	return messages.Text("launch.legacy_warning", messages.Values{"Version": version})
+	return deps.execute(folder, domain.Profile{}, client)
 }
