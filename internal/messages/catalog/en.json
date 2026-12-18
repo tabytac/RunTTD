@@ -75,6 +75,7 @@
   "download.http_status": "HTTP {{.Status}}",
   "download.insecure_url": "refused to download {{.URL}} because it is not https",
   "download.request_http_status": "GET {{.URL}}: HTTP {{.Status}}",
+  "download.response_too_large": "the response is larger than {{.Bytes}} bytes",
   "download.restore_failed": "install update failed ({{.Cause}}) and the previous version could not be restored ({{.RestoreError}}); it is preserved at {{.Path}}",
   "download.retries_exhausted": "GET {{.URL}}: exhausted retries",
   "download.too_many_redirects": "stopped after {{.Count}} redirects",

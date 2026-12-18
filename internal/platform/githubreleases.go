@@ -2,7 +2,6 @@ package platform
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -54,7 +53,7 @@ func FetchAvailableVersions(ctx context.Context, config *domain.Config) ([]strin
 	}
 
 	var releases []domain.ReleaseInfo
-	if err := json.NewDecoder(resp.Body).Decode(&releases); err != nil {
+	if err := decodeMetadataJSON(resp.Body, &releases); err != nil {
 		return nil, messages.Wrap("jgrpp.parse_failed", err, nil)
 	}
 
@@ -88,7 +87,7 @@ func CheckForNewVersion(ctx context.Context, config *domain.Config, logger *Logg
 	}
 
 	var releaseInfo domain.ReleaseInfo
-	if err := json.NewDecoder(resp.Body).Decode(&releaseInfo); err != nil {
+	if err := decodeMetadataJSON(resp.Body, &releaseInfo); err != nil {
 		logLine(messages.Text("logs.latest_jgrpp_parse_failed", messages.Values{"Cause": err}))
 		return ""
 	}
@@ -124,7 +123,7 @@ func DownloadAndExtractVersionWithLogger(ctx context.Context, version string, co
 	}
 
 	var releaseInfo domain.ReleaseInfo
-	decodeErr := json.NewDecoder(resp.Body).Decode(&releaseInfo)
+	decodeErr := decodeMetadataJSON(resp.Body, &releaseInfo)
 	resp.Body.Close()
 	if decodeErr != nil {
 		logLine(messages.Text("logs.jgrpp_parse_failed", messages.Values{"Cause": decodeErr}))

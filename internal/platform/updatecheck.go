@@ -2,7 +2,6 @@ package platform
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -37,7 +36,7 @@ func latestReleaseFrom(ctx context.Context, url string) (string, string, error) 
 		return "", "", errors.New(messages.Text("updates.http_error", messages.Values{"Status": resp.StatusCode}))
 	}
 	var info domain.ReleaseInfo
-	if err := json.NewDecoder(resp.Body).Decode(&info); err != nil {
+	if err := decodeMetadataJSON(resp.Body, &info); err != nil {
 		return "", "", messages.Wrap("updates.parse_failed", err, nil)
 	}
 	return info.TagName, info.HTMLURL, nil

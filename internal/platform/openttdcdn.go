@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -144,7 +143,7 @@ func FetchNightlyManifest(ctx context.Context, base, year, version string) (doma
 	if resp.StatusCode != 200 {
 		return domain.NightlyManifestData{}, errors.New(messages.Text("cdn.nightly_manifest_http_error", messages.Values{"Status": resp.StatusCode}))
 	}
-	body, err := io.ReadAll(resp.Body)
+	body, err := readMetadataBody(resp.Body)
 	if err != nil {
 		return domain.NightlyManifestData{}, messages.Wrap("cdn.nightly_manifest_read_failed", err, nil)
 	}
@@ -163,7 +162,7 @@ func FetchReleaseManifest(ctx context.Context, base, version string) (domain.Nig
 	if resp.StatusCode != 200 {
 		return domain.NightlyManifestData{}, errors.New(messages.Text("cdn.release_manifest_http_error", messages.Values{"Status": resp.StatusCode}))
 	}
-	body, err := io.ReadAll(resp.Body)
+	body, err := readMetadataBody(resp.Body)
 	if err != nil {
 		return domain.NightlyManifestData{}, messages.Wrap("cdn.release_manifest_read_failed", err, nil)
 	}
@@ -186,7 +185,7 @@ func FetchRecentNightlyVersions(ctx context.Context, base string, limit int) ([]
 	if resp.StatusCode != 200 {
 		return nil, errors.New(messages.Text("cdn.nightly_index_http_error", messages.Values{"Status": resp.StatusCode}))
 	}
-	body, err := io.ReadAll(resp.Body)
+	body, err := readMetadataBody(resp.Body)
 	if err != nil {
 		return nil, messages.Wrap("cdn.nightly_index_read_failed", err, nil)
 	}
@@ -209,7 +208,7 @@ func FetchRecentNightlyVersions(ctx context.Context, base string, limit int) ([]
 			yResp.Body.Close()
 			continue
 		}
-		yBody, err := io.ReadAll(yResp.Body)
+		yBody, err := readMetadataBody(yResp.Body)
 		yResp.Body.Close()
 		if err != nil {
 			continue
@@ -260,7 +259,7 @@ func FetchAvailableVersionsForClient(ctx context.Context, client string, cfg *do
 		if resp.StatusCode != 200 {
 			return nil, errors.New(messages.Text("cdn.vanilla_index_http_error", messages.Values{"Status": resp.StatusCode}))
 		}
-		body, err := io.ReadAll(resp.Body)
+		body, err := readMetadataBody(resp.Body)
 		if err != nil {
 			return nil, messages.Wrap("cdn.vanilla_index_read_failed", err, nil)
 		}
