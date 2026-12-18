@@ -13,8 +13,8 @@ import (
 	"runttd/internal/messages"
 )
 
-// downloadClient has no total timeout, so a slow archive transfer is never cut off.
-// Transport timeouts and the caller's context deadline bound it instead.
+// Transport timeouts bound connection setup and headers. The downloader times
+// out only an idle body so a slow transfer can finish.
 var downloadClient = &http.Client{
 	Transport: &http.Transport{
 		DialContext: (&net.Dialer{

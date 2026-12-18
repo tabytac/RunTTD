@@ -34,9 +34,12 @@ func (c *DownloadCallbacks) phase(phase DownloadPhase) {
 	}
 }
 
-// progressReader forwards byte counts to a ProgressFunc as the body is read.
+// A minute allows transient network pauses but bounds a stall even in headless mode.
+var downloadIdleTimeout = time.Minute
+
 type progressReader struct {
 	r     io.Reader
+	idle  *time.Timer
 	total int64
 	done  int64
 	cb    ProgressFunc
@@ -45,22 +48,23 @@ type progressReader struct {
 func (p *progressReader) Read(b []byte) (int, error) {
 	n, err := p.r.Read(b)
 	if n > 0 {
-		p.done += int64(n)
-		p.cb(p.done, p.total)
+		p.idle.Reset(downloadIdleTimeout)
+		if p.cb != nil {
+			p.done += int64(n)
+			p.cb(p.done, p.total)
+		}
 	}
 	return n, err
 }
 
-// downloadAndExtractTo fetches url into archivePath, extracts it into downloadDir and
-// removes the archive. It applies a per-attempt timeout and deletes the partial archive
-// on failure, so callers can try the next candidate URL on error.
+// downloadAndExtractTo removes the partial archive before callers try the next candidate.
 func downloadAndExtractTo(ctx context.Context, client *http.Client, url, archivePath, downloadDir, osTag string, logger *Logger, callbacks *DownloadCallbacks) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	callbacks.phase(Downloading)
-	dlCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
-	defer cancel()
+	dlCtx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
 
 	resp, err := doGETWithRetry(dlCtx, client, url)
 	if err != nil {
@@ -76,13 +80,18 @@ func downloadAndExtractTo(ctx context.Context, client *http.Client, url, archive
 		return err
 	}
 	defer os.Remove(archivePath)
-	var src io.Reader = resp.Body
-	if callbacks != nil && callbacks.Progress != nil {
-		src = &progressReader{r: resp.Body, total: resp.ContentLength, cb: callbacks.Progress}
+	idle := time.AfterFunc(downloadIdleTimeout, func() { cancel(context.DeadlineExceeded) })
+	src := &progressReader{r: resp.Body, total: resp.ContentLength, idle: idle}
+	if callbacks != nil {
+		src.cb = callbacks.Progress
 	}
 	_, copyErr := io.Copy(file, src)
+	idle.Stop()
 	closeErr := file.Close()
 	if copyErr != nil {
+		if cause := context.Cause(dlCtx); cause != nil {
+			return cause
+		}
 		return copyErr
 	}
 	if closeErr != nil {
