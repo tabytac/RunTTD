@@ -2,7 +2,6 @@ package platform
 
 import (
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -186,14 +185,12 @@ func ExtractArchive(archivePath, destDir string, logger *Logger) error {
 	}
 	// .zip
 	if runtime.GOOS == "windows" {
-		// Expand-Archive can't bind $args[N], so the paths are embedded with '' escaping to stay injection-safe.
+		// Paths go in through the environment, never the script text: PowerShell also reads
+		// U+2018 to U+201B as quotes, so a path quoted in the script can break out of it.
 		// Silencing $ProgressPreference keeps the progress bar out of the captured output.
-		script := fmt.Sprintf(
-			"$ProgressPreference='SilentlyContinue'; Expand-Archive -LiteralPath '%s' -DestinationPath '%s' -Force",
-			strings.ReplaceAll(archivePath, "'", "''"),
-			strings.ReplaceAll(destDir, "'", "''"),
-		)
+		script := "$ProgressPreference='SilentlyContinue'; Expand-Archive -LiteralPath $env:RUNTTD_ARCHIVE -DestinationPath $env:RUNTTD_DEST -Force"
 		cmd := exec.Command("powershell", "-NoProfile", "-Command", script)
+		cmd.Env = append(os.Environ(), "RUNTTD_ARCHIVE="+archivePath, "RUNTTD_DEST="+destDir)
 		cmd.SysProcAttr = GetNoWindowSysProcAttr()
 		out, err := cmd.CombinedOutput()
 		logExtractOutput(logger, out)
