@@ -475,7 +475,7 @@ func newSetupWarning() fyne.CanvasObject {
 // buildProfileList creates the profile list and wires its row and drag callbacks.
 func (mv *mainView) buildProfileList() {
 	um := mv.um
-	mv.profileList = &profileList{onKey: um.routeViewKey, onActivate: func() {
+	mv.profileList = &profileList{onKey: um.routeViewKey, onStep: mv.stepSelection, onActivate: func() {
 		if mv.selectedIdx >= 0 {
 			mv.runSelected()
 		}
@@ -483,7 +483,13 @@ func (mv *mainView) buildProfileList() {
 	mv.profileList.Length = func() int { return len(mv.visibleIdx) }
 	mv.profileList.CreateItem = func() fyne.CanvasObject {
 		btn := newRightClickButton(nil, nil)
-		btn.onKey = um.routeViewKey
+		btn.onKey = func(ev *fyne.KeyEvent) {
+			um.routeViewKey(ev)
+			if ev.Name == fyne.KeyUp || ev.Name == fyne.KeyDown {
+				// The list's highlight follows the selection; this button's would not.
+				um.Window.Canvas().Focus(mv.profileList)
+			}
+		}
 
 		badge := widget.NewLabel("")
 		badge.TextStyle = fyne.TextStyle{Monospace: true}
@@ -577,6 +583,7 @@ func (mv *mainView) buildProfileList() {
 		if int(id) >= len(mv.visibleIdx) {
 			return
 		}
+		mv.profileList.moveFocusRow(id)
 		// A search re-selects a surviving row on every keystroke; skip the rebuild
 		// when the pane already shows it.
 		if real := mv.visibleIdx[id]; real != mv.selectedIdx || mv.detailsFor != real {

@@ -33,6 +33,7 @@ func (b *rightClickButton) TappedSecondary(_ *fyne.PointEvent) {
 
 // TypedKey makes Enter launch and Space select. Space skips OnTapped, whose
 // 450ms double-tap detection is for the mouse, so two quick Spaces can't launch.
+// The arrows and Delete select this row first, so they act on the focused row.
 func (b *rightClickButton) TypedKey(ev *fyne.KeyEvent) {
 	switch ev.Name {
 	case fyne.KeyReturn, fyne.KeyEnter:
@@ -43,6 +44,11 @@ func (b *rightClickButton) TypedKey(ev *fyne.KeyEvent) {
 		if b.onSelect != nil {
 			b.onSelect()
 		}
+	case fyne.KeyUp, fyne.KeyDown, fyne.KeyDelete:
+		if b.onSelect != nil {
+			b.onSelect()
+		}
+		fallthrough
 	default:
 		if b.onKey != nil {
 			b.onKey(ev)
@@ -52,10 +58,17 @@ func (b *rightClickButton) TypedKey(ev *fyne.KeyEvent) {
 
 // profileList is the profile view's list. The stock list uses Space and the
 // arrows and drops every other key, so it would block the view's accelerators.
+// Its arrows move a focus row apart from the selection, so here they step the
+// selection instead, and focusRow keeps the stock highlight on the selected row.
 type profileList struct {
 	fyneadvancedlist.List
 	onKey      func(*fyne.KeyEvent)
+	onStep     func(delta int)
 	onActivate func()
+
+	// focusRow mirrors the stock list's private focus index. Only its own arrow
+	// keys move that index here, since the row buttons take every tap.
+	focusRow widget.ListItemID
 }
 
 func (l *profileList) TypedKey(ev *fyne.KeyEvent) {
@@ -65,15 +78,37 @@ func (l *profileList) TypedKey(ev *fyne.KeyEvent) {
 			l.onKey(ev) // Alt+arrow reorders, which the view owns
 			return
 		}
-		l.List.TypedKey(ev)
+		if ev.Name == fyne.KeyUp {
+			l.onStep(-1)
+		} else {
+			l.onStep(1)
+		}
 	case fyne.KeySpace:
-		l.List.TypedKey(ev)
+		l.List.TypedKey(ev) // selects the focus row, which is the selection whenever there is one
 	case fyne.KeyReturn, fyne.KeyEnter:
-		l.List.TypedKey(&fyne.KeyEvent{Name: fyne.KeySpace}) // select the focused row first
 		l.onActivate()
 	default:
 		l.onKey(ev)
 	}
+}
+
+// moveFocusRow walks the stock focus index to row with the stock arrow keys,
+// which stop at the same ends this loop does. Each step also scrolls to its row,
+// so the offset the selection already settled is put back afterwards.
+func (l *profileList) moveFocusRow(row widget.ListItemID) {
+	if l.focusRow == row {
+		return
+	}
+	offset := l.GetScrollOffset()
+	for l.focusRow < row && l.focusRow < l.Length()-1 {
+		l.List.TypedKey(&fyne.KeyEvent{Name: fyne.KeyDown})
+		l.focusRow++
+	}
+	for l.focusRow > row && l.focusRow > 0 {
+		l.List.TypedKey(&fyne.KeyEvent{Name: fyne.KeyUp})
+		l.focusRow--
+	}
+	l.ScrollToOffset(offset)
 }
 
 // viewButton is a profile view Button that hands back the keys it does not use.
