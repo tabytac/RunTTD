@@ -65,7 +65,8 @@ type UIManager struct {
 	viewEscape            func()                                  // Escape target for the view on screen; Back in the library and log views, clear search in the profile view
 	undoProfile           *domain.Profile
 	undoIdx               int
-	undoGen               int // a later deletion supersedes the previous offer and its timer
+	undoStartup           bool // the deleted profile was the startup profile
+	undoGen               int  // a later deletion supersedes the previous offer and its timer
 	undoDeadline          time.Time
 	launchInProgress      bool // the cross-path launch guard; mainView.launchInProgress is a per-view mirror
 	launchCancel          func()

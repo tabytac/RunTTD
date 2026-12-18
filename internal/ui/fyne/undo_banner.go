@@ -39,13 +39,18 @@ func (mv *mainView) deleteSelected() {
 
 // performDelete removes the selected profile, selects a neighbour, and arms the
 // undo offer. A delete that can't be saved is rolled back, so memory matches disk.
+// Deleting the startup profile turns startup off, or a later namesake would inherit it.
 func (mv *mainView) performDelete() {
 	um := mv.um
 	deleted, deletedIdx := um.Config.Profiles[mv.selectedIdx], mv.selectedIdx
-	before := um.Config.Profiles
+	before, beforeStartup := um.Config.Profiles, um.Config.AutoLaunchProfile
+	wasStartup := beforeStartup != "" && deleted.Name == beforeStartup
 	um.Config.Profiles = slices.Concat(before[:deletedIdx], before[deletedIdx+1:]) // a copy, so before stays intact
+	if wasStartup {
+		um.Config.AutoLaunchProfile = ""
+	}
 	if !um.saveConfigOrWarn() {
-		um.Config.Profiles = before
+		um.Config.Profiles, um.Config.AutoLaunchProfile = before, beforeStartup
 		return
 	}
 
@@ -65,13 +70,14 @@ func (mv *mainView) performDelete() {
 	}
 	mv.refreshDetails()
 	mv.updateEmptyState()
-	um.armUndo(deleted, deletedIdx)
+	um.armUndo(deleted, deletedIdx, wasStartup)
 	mv.refreshUndoBanner()
 }
 
-func (um *UIManager) armUndo(deleted domain.Profile, idx int) {
+func (um *UIManager) armUndo(deleted domain.Profile, idx int, wasStartup bool) {
 	um.undoProfile = &deleted
 	um.undoIdx = idx
+	um.undoStartup = wasStartup
 	um.undoGen++
 	um.undoDeadline = time.Now().Add(undoDuration)
 	gen := um.undoGen
@@ -104,7 +110,7 @@ func (mv *mainView) refreshUndoBanner() {
 
 // undoDelete puts the pending profile back at its old index and reselects it. A
 // failed save rolls the restore back, so memory matches disk while the banner
-// still offers the undo.
+// still offers the undo. It rearms startup only while no other choice replaced it.
 func (mv *mainView) undoDelete() {
 	um := mv.um
 	if !um.canUndo() {
@@ -114,8 +120,15 @@ func (mv *mainView) undoDelete() {
 	restored.Name = restoredProfileName(um.Config.Profiles, restored.Name)
 	before := um.Config.Profiles
 	um.Config.Profiles = restoreProfileAt(before, restored, um.undoIdx)
+	rearm := um.undoStartup && um.Config.AutoLaunchProfile == ""
+	if rearm {
+		um.Config.AutoLaunchProfile = restored.Name
+	}
 	if !um.saveConfigOrWarn() {
 		um.Config.Profiles = before
+		if rearm {
+			um.Config.AutoLaunchProfile = ""
+		}
 		return
 	}
 	um.undoProfile = nil
