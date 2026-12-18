@@ -130,36 +130,30 @@ func osDisplayHint(osType string) string {
 // FetchNightlyManifest fetches and parses manifest.yaml for a nightly build.
 func FetchNightlyManifest(ctx context.Context, base, year, version string) (domain.NightlyManifestData, error) {
 	url := fmt.Sprintf("%s/%s/%s/manifest.yaml", strings.TrimRight(base, "/"), year, version)
-	resp, err := doGETWithRetry(ctx, httpClient, url)
-	if err != nil {
-		return domain.NightlyManifestData{}, messages.Wrap("cdn.nightly_manifest_fetch_failed", err, nil)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		return domain.NightlyManifestData{}, errors.New(messages.Text("cdn.nightly_manifest_http_error", messages.Values{"Status": resp.StatusCode}))
-	}
-	body, err := readMetadataBody(resp.Body)
-	if err != nil {
-		return domain.NightlyManifestData{}, messages.Wrap("cdn.nightly_manifest_read_failed", err, nil)
-	}
-	return ParseReleaseManifest(string(body)), nil
+	return fetchCDNManifest(ctx, url,
+		"cdn.nightly_manifest_fetch_failed", "cdn.nightly_manifest_http_error", "cdn.nightly_manifest_read_failed")
 }
 
 // FetchReleaseManifest fetches and parses manifest.yaml for a stable release. Unlike
 // nightlies, the URL has no year segment, for example {base}/{version}/manifest.yaml.
 func FetchReleaseManifest(ctx context.Context, base, version string) (domain.NightlyManifestData, error) {
 	url := fmt.Sprintf("%s/%s/manifest.yaml", strings.TrimRight(base, "/"), version)
+	return fetchCDNManifest(ctx, url,
+		"cdn.release_manifest_fetch_failed", "cdn.release_manifest_http_error", "cdn.release_manifest_read_failed")
+}
+
+func fetchCDNManifest(ctx context.Context, url, fetchErrorID, statusErrorID, readErrorID string) (domain.NightlyManifestData, error) {
 	resp, err := doGETWithRetry(ctx, httpClient, url)
 	if err != nil {
-		return domain.NightlyManifestData{}, messages.Wrap("cdn.release_manifest_fetch_failed", err, nil)
+		return domain.NightlyManifestData{}, messages.Wrap(fetchErrorID, err, nil)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		return domain.NightlyManifestData{}, errors.New(messages.Text("cdn.release_manifest_http_error", messages.Values{"Status": resp.StatusCode}))
+		return domain.NightlyManifestData{}, errors.New(messages.Text(statusErrorID, messages.Values{"Status": resp.StatusCode}))
 	}
 	body, err := readMetadataBody(resp.Body)
 	if err != nil {
-		return domain.NightlyManifestData{}, messages.Wrap("cdn.release_manifest_read_failed", err, nil)
+		return domain.NightlyManifestData{}, messages.Wrap(readErrorID, err, nil)
 	}
 	return ParseReleaseManifest(string(body)), nil
 }
@@ -297,17 +291,6 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 			logger.Append(line)
 		}
 	}
-	plainIDs := func(ids []string) []string {
-		out := make([]string, 0, len(ids))
-		for _, id := range ids {
-			if !isPlainFileName(id) {
-				logLine(messages.Text("logs.unsafe_remote_name", messages.Values{"Name": id}))
-				continue
-			}
-			out = append(out, id)
-		}
-		return out
-	}
 	if client == "jgrpp" {
 		return DownloadAndExtractVersionWithLogger(ctx, version, cfg, logger, callbacks)
 	}
@@ -349,6 +332,35 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 		return false
 	}
 
+	installFromManifest := func(manifest domain.NightlyManifestData, buildURL, noBuildID, selectedID, downloadErrorID string) bool {
+		osType := resolveOSType(cfg)
+		plainIDs := make([]string, 0, len(manifest.FileIDs))
+		for _, id := range manifest.FileIDs {
+			if !isPlainFileName(id) {
+				logLine(messages.Text("logs.unsafe_remote_name", messages.Values{"Name": id}))
+				continue
+			}
+			plainIDs = append(plainIDs, id)
+		}
+		id, aliasIdx := selectManifestAsset(plainIDs, platformAliases, preferredExtsForOS(osType))
+		if id == "" {
+			logLine(messages.Text(noBuildID, messages.Values{"OS": osDisplayHint(osType), "Version": version}))
+			return false
+		}
+		if aliasIdx > 0 {
+			logLine(messages.Text("logs.build_emulation", messages.Values{"OS": osType, "Version": version, "Asset": platformAliases[aliasIdx]}))
+		}
+		matchedTag := canonicalOSTag(platformAliases[aliasIdx])
+		url := buildURL + "/" + id
+		logLine(messages.Text(selectedID, messages.Values{"URL": url}))
+		archivePath := filepath.Join(downloadDir, id)
+		if err := downloadAndExtractTo(ctx, downloadClient, url, archivePath, cfg, matchedTag, logger, callbacks); err != nil {
+			logLine(messages.Text(downloadErrorID, messages.Values{"URL": url, "Cause": err}))
+			return false
+		}
+		return true
+	}
+
 	baseTrimmed := strings.TrimRight(base, "/")
 	nightlyYear := ""
 	if client == "vanilla-nightly" {
@@ -356,29 +368,14 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 			nightlyYear = version[:4]
 		}
 	}
+	// A fetched manifest is authoritative.
 	if client == "vanilla-nightly" && nightlyYear != "" {
 		manifest, err := FetchNightlyManifest(ctx, baseTrimmed, nightlyYear, version)
 		if err != nil {
 			logLine(messages.Text("logs.nightly_manifest_failed", messages.Values{"Cause": err}))
 		} else {
-			osType := resolveOSType(cfg)
-			id, aliasIdx := selectManifestAsset(plainIDs(manifest.FileIDs), platformAliases, preferredExtsForOS(osType))
-			if id == "" {
-				logLine(messages.Text("logs.no_nightly_build", messages.Values{"OS": osDisplayHint(osType), "Version": version}))
-				return false // the manifest is authoritative, so don't guess URLs
-			}
-			if aliasIdx > 0 {
-				logLine(messages.Text("logs.build_emulation", messages.Values{"OS": osType, "Version": version, "Asset": platformAliases[aliasIdx]}))
-			}
-			matchedTag := canonicalOSTag(platformAliases[aliasIdx])
-			url := fmt.Sprintf("%s/%s/%s/%s", baseTrimmed, nightlyYear, version, id)
-			logLine(messages.Text("logs.selected_nightly_asset", messages.Values{"URL": url}))
-			archivePath := filepath.Join(downloadDir, id)
-			if err := downloadAndExtractTo(ctx, downloadClient, url, archivePath, cfg, matchedTag, logger, callbacks); err != nil {
-				logLine(messages.Text("logs.nightly_asset_failed", messages.Values{"URL": url, "Cause": err}))
-				return false
-			}
-			return true
+			return installFromManifest(manifest, baseTrimmed+"/"+nightlyYear+"/"+version,
+				"logs.no_nightly_build", "logs.selected_nightly_asset", "logs.nightly_asset_failed")
 		}
 	}
 
@@ -387,24 +384,8 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 		if err != nil {
 			logLine(messages.Text("logs.release_manifest_failed", messages.Values{"Version": version, "Cause": err}))
 		} else {
-			osType := resolveOSType(cfg)
-			id, aliasIdx := selectManifestAsset(plainIDs(manifest.FileIDs), platformAliases, preferredExtsForOS(osType))
-			if id == "" {
-				logLine(messages.Text("logs.no_release_build", messages.Values{"OS": osDisplayHint(osType), "Version": version}))
-				return false // the manifest is authoritative, so don't guess URLs
-			}
-			if aliasIdx > 0 {
-				logLine(messages.Text("logs.build_emulation", messages.Values{"OS": osType, "Version": version, "Asset": platformAliases[aliasIdx]}))
-			}
-			matchedTag := canonicalOSTag(platformAliases[aliasIdx])
-			url := baseTrimmed + "/" + version + "/" + id
-			logLine(messages.Text("logs.selected_asset", messages.Values{"URL": url}))
-			archivePath := filepath.Join(downloadDir, id)
-			if err := downloadAndExtractTo(ctx, downloadClient, url, archivePath, cfg, matchedTag, logger, callbacks); err != nil {
-				logLine(messages.Text("logs.asset_download_failed", messages.Values{"URL": url, "Cause": err}))
-				return false
-			}
-			return true
+			return installFromManifest(manifest, baseTrimmed+"/"+version,
+				"logs.no_release_build", "logs.selected_asset", "logs.asset_download_failed")
 		}
 	}
 
