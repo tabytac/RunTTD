@@ -113,9 +113,16 @@ func (s *section) addReveal(label, value string) {
 	s.count++
 }
 
+// revealFolder and revealFile open the file manager; tests replace them.
+var (
+	revealFolder = platform.RevealInFileManager
+	revealFile   = platform.RevealFileInFileManager
+)
+
 // addPathField adds a full-width path with a reveal button and skips an empty value.
-// With isFile the button selects the file; otherwise it opens the folder.
-func (um *UIManager) addPathField(s *section, label, value string, isFile bool) {
+// It shows and copies value but reveals target, which launch's resolvers make
+// absolute. With isFile the button selects the file; otherwise it opens the folder.
+func (um *UIManager) addPathField(s *section, label, value, target string, isFile bool) {
 	if strings.TrimSpace(value) == "" {
 		return
 	}
@@ -125,12 +132,12 @@ func (um *UIManager) addPathField(s *section, label, value string, isFile bool) 
 	btn := um.newViewIconButton("", theme.FolderOpenIcon(), func() {
 		var err error
 		if isFile {
-			err = platform.RevealFileInFileManager(value)
+			err = revealFile(target)
 		} else {
-			err = platform.RevealInFileManager(value)
+			err = revealFolder(target)
 		}
 		if err != nil {
-			um.Logger.Append(messages.Text("logs.reveal_failed", messages.Values{"Path": value, "Cause": err}))
+			um.Logger.Append(messages.Text("logs.reveal_failed", messages.Values{"Path": target, "Cause": err}))
 			um.showErrorDialog(messages.Wrap("library.open_folder_failed", err, nil))
 		}
 	})

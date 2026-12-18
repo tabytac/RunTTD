@@ -16,6 +16,7 @@ import (
 
 	apppkg "runttd/internal/app"
 	"runttd/internal/messages"
+	"runttd/internal/platform"
 )
 
 // mainView holds one profile view's state and widgets.
@@ -272,10 +273,11 @@ func (mv *mainView) refreshDetails() {
 	}
 
 	launch := um.newSection()
+	saveTarget := platform.ResolveProfileSavePath(um.Config.DocsBasePath, profile.SavePath)
 	if profile.LaunchMode == "file" {
-		um.addPathField(launch, messages.Text("profiles.save_file"), profile.SavePath, true)
+		um.addPathField(launch, messages.Text("profiles.save_file"), profile.SavePath, saveTarget, true)
 	} else if profile.LaunchMode == "folder" {
-		um.addPathField(launch, messages.Text("profiles.save_folder"), profile.SavePath, false)
+		um.addPathField(launch, messages.Text("profiles.save_folder"), profile.SavePath, saveTarget, false)
 		label, value := filterDisplay(profile.AutoLatestFilter)
 		if profile.SaveSearchSubfolders {
 			value = messages.Text("profile.filter_recursive", messages.Values{"Filter": value})
@@ -297,7 +299,8 @@ func (mv *mainView) refreshDetails() {
 	effective := apppkg.EffectiveClient(profile.Client, um.Config.DefaultClient)
 	client.addField(messages.Text("profile.client"), clientDisplayName(effective), false)
 	if effective == "custom" {
-		um.addPathField(client, messages.Text("profile.executable_folder"), strings.TrimSpace(profile.CustomExecutablePath), false)
+		folder := strings.TrimSpace(profile.CustomExecutablePath)
+		um.addPathField(client, messages.Text("profile.executable_folder"), folder, folder, false)
 	} else {
 		client.addField(messages.Text("profile.version"), displayVersion(effective, profile.Version), false)
 	}
@@ -308,7 +311,8 @@ func (mv *mainView) refreshDetails() {
 		adv.addField(messages.Text("profiles.no_config_save"), messages.Text("profiles.enabled"), false)
 	}
 	adv.addField(messages.Text("profiles.newgrf_loading"), newGRFDesc(profile.NewGRFScanMode), false)
-	um.addPathField(adv, messages.Text("profiles.config"), profile.ConfigFilePath, true)
+	configTarget := platform.ResolveProfileConfigOverride(um.Config.DocsBasePath, profile.ConfigFilePath)
+	um.addPathField(adv, messages.Text("profiles.config"), profile.ConfigFilePath, configTarget, true)
 	if profile.ExtraArgsDisabled {
 		adv.addMutedLongField(messages.Text("profiles.arguments_disabled"), profile.ExtraArgs, true)
 	} else {
