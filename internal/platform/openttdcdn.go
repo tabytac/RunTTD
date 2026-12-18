@@ -221,9 +221,6 @@ func FetchRecentNightlyVersions(ctx context.Context, base string, limit int) ([]
 		}
 	}
 
-	if len(all) > limit {
-		all = all[:limit]
-	}
 	return all, nil
 }
 
@@ -262,11 +259,6 @@ func FetchAvailableVersionsForClient(ctx context.Context, client string, cfg *do
 	default:
 		return nil, errors.New(messages.Text("cdn.unknown_client", messages.Values{"Client": client}))
 	}
-}
-
-// CheckForNewVersionForClient returns the latest stable version tag for client, or "" on failure.
-func CheckForNewVersionForClient(ctx context.Context, client string, cfg *domain.Config) string {
-	return CheckForNewVersionForClientTrack(ctx, client, cfg, "stable", nil)
 }
 
 // CheckForNewVersionForClientTrack returns the newest version tag for client on track,

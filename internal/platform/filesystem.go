@@ -65,12 +65,6 @@ func ClientPlatformAliases(cfg *domain.Config) []string {
 	return []string{osType}
 }
 
-// FolderMatchesAnyAlias reports whether name contains any alias. Aliases are lowercased
-// and name is not, so callers pass it lowercased.
-func FolderMatchesAnyAlias(name string, aliases []string) bool {
-	return FolderPlatformRank(name, aliases) >= 0
-}
-
 // FolderPlatformRank returns the first matching alias index, or -1 for an incompatible folder.
 func FolderPlatformRank(name string, aliases []string) int {
 	for rank, alias := range aliases {
