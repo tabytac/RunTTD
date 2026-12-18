@@ -141,6 +141,8 @@ go build -trimpath -ldflags "-s -w" -o dist/RunTTD ./cmd/runttd
 bash packaging/macos/package.sh dev
 ```
 
+A build looks for `runttd-config.json` next to itself, then in the folder above it, so test builds in sibling folders under `dist/` can share one config. `go run ./cmd/runttd` keeps the config in the working folder instead, since Go deletes its temporary build.
+
 ## Translations
 
 RunTTD embeds [the English catalog](internal/messages/catalog/en.json) for the window and command line.

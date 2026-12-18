@@ -334,50 +334,79 @@ func FindLatestSaveFile(gamePath string, filter string, includeSubfolders bool) 
 	return latestFile
 }
 
+const configFileName = "runttd-config.json"
+
 // ResolveConfigPath returns the Application Support config inside a macOS app bundle.
-// Elsewhere it returns the first existing runttd-config.json in the working
-// directory, the executable's directory or its parent, else the first candidate.
+// Elsewhere it returns the first existing config next to the executable, in its
+// parent folder, or in the working folder; with none, see pickConfigPath.
 func ResolveConfigPath() string {
 	if dir, ok := bundleConfigDir(); ok {
 		return bundleConfigPath(dir)
 	}
-
-	candidates := make([]string, 0, 3)
-
-	if wd, err := os.Getwd(); err == nil {
-		candidates = append(candidates, filepath.Join(wd, "runttd-config.json"))
-	}
+	var exeDir string
 	if exePath, err := os.Executable(); err == nil {
-		exeDir := filepath.Dir(exePath)
-		candidates = append(candidates,
-			filepath.Join(exeDir, "runttd-config.json"),
-			filepath.Join(filepath.Dir(exeDir), "runttd-config.json"),
-		)
+		exeDir = filepath.Dir(exePath)
+	}
+	wd, _ := os.Getwd()
+	return pickConfigPath(exeDir, wd, exeDir != "" && isTempDir(exeDir))
+}
+
+// pickConfigPath checks the exe folder first, since profile shortcuts start there,
+// then its parent, so dev builds such as dist/smoke/<name>/ share one config. A new
+// config goes next to the exe, unless go run built it in a temp folder it deletes.
+func pickConfigPath(exeDir, wd string, exeIsTemp bool) string {
+	var candidates []string
+	if exeDir != "" {
+		candidates = append(candidates, filepath.Join(exeDir, configFileName), filepath.Join(filepath.Dir(exeDir), configFileName))
+	}
+	if wd != "" {
+		candidates = append(candidates, filepath.Join(wd, configFileName))
+	}
+	for _, candidate := range candidates {
+		if _, err := os.Stat(candidate); err == nil {
+			return candidate
+		}
 	}
 
-	seen := map[string]bool{}
-	for _, candidate := range candidates {
-		abs, err := filepath.Abs(candidate)
-		if err != nil || seen[abs] {
+	switch {
+	case exeDir != "" && (!exeIsTemp || wd == ""):
+		return filepath.Join(exeDir, configFileName)
+	case wd != "":
+		return filepath.Join(wd, configFileName)
+	}
+	return configFileName
+}
+
+// isTempDir reports whether dir sits inside the system temp folder or GOTMPDIR,
+// where go run and go test put their builds.
+func isTempDir(dir string) bool {
+	dir = resolvedPath(dir)
+	for _, root := range []string{os.TempDir(), os.Getenv("GOTMPDIR")} {
+		if root == "" {
 			continue
 		}
-		seen[abs] = true
-		if _, err := os.Stat(abs); err == nil {
-			return abs
+		rel, err := filepath.Rel(resolvedPath(root), dir)
+		if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return true
 		}
 	}
+	return false
+}
 
-	if len(candidates) > 0 {
-		return candidates[0]
+// resolvedPath expands symlinks, and Windows short names, so two spellings of one
+// folder compare equal. A path that cannot be resolved is returned as given.
+func resolvedPath(p string) string {
+	if resolved, err := filepath.EvalSymlinks(p); err == nil {
+		return resolved
 	}
-	return "runttd-config.json"
+	return p
 }
 
 // bundleConfigPath creates the config folder first, since neither the config save
 // nor the log creates missing folders. A failure surfaces as a failed save.
 func bundleConfigPath(dir string) string {
 	_ = os.MkdirAll(dir, 0o755)
-	return filepath.Join(dir, "runttd-config.json")
+	return filepath.Join(dir, configFileName)
 }
 
 // ResolveLogPath returns the log.txt path next to the config file.
