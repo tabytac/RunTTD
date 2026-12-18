@@ -94,8 +94,8 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	versionEntryPlaceholder := messages.Text("editor.version_placeholder", messages.Values{"Stable": stableLabel, "Testing": testingLabel})
 	versionFetchFailedPlaceholder := messages.Text("editor.version_fetch_failed_placeholder")
 	versionFetchFailedHint := messages.Text("editor.version_fetch_failed_hint")
-	versionEntry := newDialogSelectEntry(um.CachedVersions, onEscape, onEnter)
-	versionEntry.SetOptions(defaultVersionOptions("vanilla"))
+	currentClient := app.EffectiveClient(profile.Client, um.Config.DefaultClient)
+	versionEntry := newDialogSelectEntry(defaultVersionOptions(currentClient), onEscape, onEnter)
 	versionEntry.PlaceHolder = versionEntryPlaceholder
 
 	customFolderEntry := newDialogEntry(onEscape, onEnter)
@@ -143,9 +143,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		gen := versionFetchGuard.next()
 		cached, cacheGen, ok := um.versionLists.get(clientID)
 		if ok {
-			options := versionOptionsFor(clientID, cached)
-			um.CachedVersions = options
-			versionEntry.SetOptions(options)
+			versionEntry.SetOptions(versionOptionsFor(clientID, cached))
 			versionEntry.PlaceHolder = versionEntryPlaceholder
 			versionEntry.Refresh()
 			return
@@ -169,9 +167,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 					versionTrackHint.SetText(versionFetchFailedHint)
 					versionTrackHint.Show()
 				} else {
-					options := versionOptionsFor(clientID, versions)
-					um.CachedVersions = options
-					versionEntry.SetOptions(options)
+					versionEntry.SetOptions(versionOptionsFor(clientID, versions))
 					versionEntry.PlaceHolder = versionEntryPlaceholder
 					applyVersionHint(clientID)
 				}
@@ -187,7 +183,6 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	// refreshDirty needs editDialog's title label, so it is defined later; nil checks
 	// let the radios below call it before then.
 	var refreshDirty func()
-	currentClient := app.EffectiveClient(profile.Client, um.Config.DefaultClient)
 	clients := clientOptions()
 	clientSelect := NewSegmentedRadio(clients.labels(), clients.label(currentClient), func(s string) {
 		cli, _ := clients.code(s)
@@ -202,7 +197,6 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		}
 	}, onEscape)
 	clientSelect.Container.Layout = layout.NewGridLayoutWithColumns(2)
-	versionEntry.SetOptions(defaultVersionOptions(currentClient))
 	versionEntry.SetText(displayVersion(currentClient, profile.Version))
 	updateClientFields(currentClient)
 	fetchVersionsForClient(currentClient)

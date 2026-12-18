@@ -42,7 +42,6 @@ type UIManager struct {
 	suppressNextAutoClose bool // armed with pendingLaunchIdx; startLaunch moves it to suppressAutoCloseOnce
 	suppressAutoCloseOnce bool // skips auto-close for the running launch; set only for the startup auto-launch
 	quit                  func()
-	CachedVersions        []string
 	upstream              *upstreamCache
 	setupIssues           *setupIssueCache
 	diskLookups           *diskLookupCache
