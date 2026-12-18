@@ -220,12 +220,13 @@ func (mv *mainView) refreshDetails() {
 		startupText = messages.Text("profiles.launches_on_startup")
 	}
 	mv.startupBtn = um.newViewIconButton(startupText, startupIcon(isStartup), func() {
+		next := profile.Name
 		if isStartup {
-			um.setAutoLaunchProfile("")
-		} else {
-			um.setAutoLaunchProfile(profile.Name)
+			next = ""
 		}
-		mv.refreshDetails() // the list marker is refreshed by the helper
+		if um.setAutoLaunchProfile(next) {
+			mv.refreshDetails() // the list marker is refreshed by the helper
+		}
 	})
 	mv.startupBtn.Importance = widget.LowImportance
 	mv.startupBtn.Alignment = widget.ButtonAlignLeading
@@ -341,14 +342,19 @@ func (mv *mainView) refreshStatus() {
 }
 
 // applyReorder moves the profile at from to the drag destination to, saves the
-// config, and keeps the same profile selected.
+// config, and keeps the same profile selected. A failed save keeps the old order.
 func (mv *mainView) applyReorder(from, to int) {
 	um := mv.um
 	if from == to {
 		return
 	}
-	um.Config.Profiles = reorderProfiles(um.Config.Profiles, from, to)
-	um.saveConfigOrWarn()
+	before := um.Config.Profiles
+	um.Config.Profiles = reorderProfiles(before, from, to)
+	if !um.saveConfigOrWarn() {
+		um.Config.Profiles = before
+		mv.profileList.Refresh() // a drag has already moved the row on screen
+		return
+	}
 
 	// Re-resolve by name, since a drag across the selection shifts its index.
 	mv.selectedIdx = indexOfProfileByName(um.Config.Profiles, um.SelectedProfileName)
@@ -433,8 +439,12 @@ func (mv *mainView) duplicateSelected() {
 	}
 	dup := um.Config.Profiles[mv.selectedIdx]
 	dup.Name = uniqueProfileName(um.Config.Profiles, dup.Name)
-	um.Config.Profiles = append(um.Config.Profiles, dup)
-	um.saveConfigOrWarn()
+	before := um.Config.Profiles
+	um.Config.Profiles = append(before, dup)
+	if !um.saveConfigOrWarn() {
+		um.Config.Profiles = before
+		return
+	}
 
 	mv.selectedIdx = len(um.Config.Profiles) - 1
 	um.SelectedProfileName = um.Config.Profiles[mv.selectedIdx].Name

@@ -71,14 +71,19 @@ func (um *UIManager) applyAppearance(variant string, presetIdx int) {
 }
 
 // setAutoLaunchProfile saves the startup profile, empty for off, and refreshes
-// the list so the marker moves. The main-view toggle uses it; the settings
-// dialog writes the field in its own save.
-func (um *UIManager) setAutoLaunchProfile(name string) {
+// the list so the marker moves. A failed save restores the old name and returns
+// false. The main-view toggle uses it; the settings dialog saves the field itself.
+func (um *UIManager) setAutoLaunchProfile(name string) bool {
+	prev := um.Config.AutoLaunchProfile
 	um.Config.AutoLaunchProfile = name
-	um.saveConfigOrWarn()
+	if !um.saveConfigOrWarn() {
+		um.Config.AutoLaunchProfile = prev
+		return false
+	}
 	if um.profileListRefresh != nil {
 		um.profileListRefresh()
 	}
+	return true
 }
 
 // The option codes are the values persisted in ThemeVariant.
