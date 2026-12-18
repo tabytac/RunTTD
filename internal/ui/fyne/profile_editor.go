@@ -582,13 +582,13 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	var saveBtn *dialogButton
 	var saveAndRunBtn *dialogButton
 
+	oldProfileName := profile.Name
 	saveProfile := func(runAfter bool) {
 		if ok, message := validate(); !ok {
 			showStatus(message)
 			return
 		}
 
-		oldProfileName := profile.Name
 		profile.Name = strings.TrimSpace(nameEntry.Text)
 
 		selectedClient, _ := clients.code(clientSelect.Selected)
