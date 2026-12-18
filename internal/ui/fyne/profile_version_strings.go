@@ -58,40 +58,33 @@ func versionOptionsFor(clientID string, fetched []string) []string {
 	return append(defaultVersionOptions(clientID), fetched...)
 }
 
-// displayVersion turns a stored version into the field's display string, normalising the "latest" aliases per track.
-func displayVersion(clientID, stored string) string {
-	s := strings.TrimSpace(stored)
-	lower := strings.ToLower(s)
+func isLatestPreset(clientID, version string) bool {
 	switch clientID {
 	case "vanilla", "vanilla-nightly":
-		if clientID == "vanilla-nightly" {
-			switch lower {
-			case "", "latest", "latest-stable", "latest-testing", "latest (stable)", "latest (testing)":
-				return latestLabel
-			default:
-				return s
-			}
-		}
-		switch lower {
-		case "", "latest", "latest-stable", "latest (stable)":
-			return stableLabel
-		case "latest-testing", "latest (testing)":
-			return testingLabel
-		default:
-			return s
-		}
+		return app.IsLatestVersion(version)
 	default:
-		if lower == "" || lower == "latest" {
-			return latestLabel
-		}
+		// Keep track-specific aliases visible on clients without a track selector.
+		return version == "" || strings.EqualFold(version, "latest")
+	}
+}
+
+func displayVersion(clientID, stored string) string {
+	s := strings.TrimSpace(stored)
+	if !isLatestPreset(clientID, s) {
 		return s
 	}
+	if clientID != "vanilla" {
+		return latestLabel
+	}
+	if app.LatestTrack(clientID, s) == "testing" {
+		return testingLabel
+	}
+	return stableLabel
 }
 
 // storedVersion is the inverse of displayVersion; it maps field text to the canonical value saved on the profile.
 func storedVersion(clientID, entered string) string {
 	s := strings.TrimSpace(entered)
-	lower := strings.ToLower(s)
 	if clientID == "vanilla" {
 		switch {
 		case strings.EqualFold(s, stableLabel):
@@ -102,28 +95,13 @@ func storedVersion(clientID, entered string) string {
 	} else if strings.EqualFold(s, latestLabel) {
 		return ""
 	}
-	switch clientID {
-	case "vanilla", "vanilla-nightly":
-		if clientID == "vanilla-nightly" {
-			if lower == "" || lower == "latest" || lower == "latest-stable" || lower == "latest-testing" || lower == "latest (stable)" || lower == "latest (testing)" {
-				return ""
-			}
-			return s
-		}
-		switch lower {
-		case "", "latest", "latest-stable", "latest (stable)":
-			return "latest-stable"
-		case "latest-testing", "latest (testing)":
-			return "latest-testing"
-		default:
-			return s
-		}
-	default:
-		if lower == "" || lower == "latest" {
-			return ""
-		}
+	if !isLatestPreset(clientID, s) {
 		return s
 	}
+	if clientID == "vanilla" {
+		return "latest-" + app.LatestTrack(clientID, s)
+	}
+	return ""
 }
 
 // companyPasswordClientID treats an empty selection as jgrpp, the save handler's default,
