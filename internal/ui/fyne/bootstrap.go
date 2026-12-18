@@ -162,16 +162,23 @@ func fitWorkArea(w, h float32) fyne.Size {
 	return fyne.NewSize(w, h)
 }
 
-// persistWindowSize writes nothing while onboarding is unfinished, since
-// creating the config there would make the next launch skip setup.
+// persistWindowSize sets the size on the config as it is on disk: other changes
+// are saved when made, and the in-memory copy would drop hand edits. It writes
+// nothing during onboarding, since creating the config would skip setup next time.
 func (um *UIManager) persistWindowSize(w, h int) {
-	if um.Config.FirstRun {
+	if um.Config.FirstRun || (w == um.Config.WindowWidth && h == um.Config.WindowHeight) {
 		return
 	}
 	um.Config.WindowWidth = w
 	um.Config.WindowHeight = h
 	// Log only; the window is closing, so no one would see a dialog.
-	if err := domain.SaveConfig(um.ConfigPath, um.Config); err != nil {
+	onDisk, err := domain.LoadConfig(um.ConfigPath)
+	if err == nil {
+		onDisk.WindowWidth = w
+		onDisk.WindowHeight = h
+		err = domain.SaveConfig(um.ConfigPath, onDisk)
+	}
+	if err != nil {
 		um.Logger.Append(messages.Text("logs.window_size_save_failed", messages.Values{"Cause": err}))
 	}
 }
