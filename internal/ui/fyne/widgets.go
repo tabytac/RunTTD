@@ -147,10 +147,12 @@ func (b *viewButton) TypedKey(key *fyne.KeyEvent) {
 }
 
 // searchEntry is an Entry that runs onEscape on Escape and onEnter on Enter;
-// the on-screen hint says Enter launches the selection.
+// the on-screen hint says Enter launches the selection. Up and Down step the
+// selection, since a one-line field has no lines to move between.
 type searchEntry struct {
 	widget.Entry
 	onEscape, onEnter func()
+	onStep            func(delta int)
 }
 
 func newSearchEntry() *searchEntry {
@@ -169,6 +171,15 @@ func (e *searchEntry) TypedKey(key *fyne.KeyEvent) {
 	case fyne.KeyReturn, fyne.KeyEnter:
 		if e.onEnter != nil {
 			e.onEnter()
+			return
+		}
+	case fyne.KeyUp, fyne.KeyDown:
+		if e.onStep != nil {
+			if key.Name == fyne.KeyUp {
+				e.onStep(-1)
+			} else {
+				e.onStep(1)
+			}
 			return
 		}
 	}

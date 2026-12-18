@@ -751,6 +751,7 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 	}
 	// clearSearch unfocuses the Entry so quick-launch keys reach the canvas again.
 	mv.searchEntry.onEscape = mv.clearSearch
+	mv.searchEntry.onStep = mv.stepSelection
 	// The hint under the list promises Enter runs the selection, so it must work while filtering too.
 	mv.searchEntry.onEnter = func() {
 		if mv.selectionSurvivesFilter() {
