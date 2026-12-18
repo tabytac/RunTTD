@@ -275,6 +275,7 @@
   "library.unrecognised": "Unrecognised",
   "library.unrecognised_badge": "UNRECOGNISED",
   "library.unused": "UNUSED",
+  "library.user_data_path": "refusing to delete {{printf \"%q\" .Path}}: it holds the OpenTTD user data folder",
   "library.vanilla": "Vanilla",
   "library.version_group": {
     "one": "{{.Client}}: {{.Count}} version",

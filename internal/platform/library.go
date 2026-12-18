@@ -53,12 +53,46 @@ func managedRoots(cfg *domain.Config) []string {
 	return roots
 }
 
+// holdsDocsBase reports whether path is cfg.DocsBasePath or one of its ancestors,
+// comparing resolved paths too so an alias of the user-data folder still counts.
+func holdsDocsBase(cfg *domain.Config, path string) bool {
+	if cfg == nil || strings.TrimSpace(cfg.DocsBasePath) == "" {
+		return false
+	}
+	docs, err := filepath.Abs(strings.TrimSpace(cfg.DocsBasePath))
+	if err != nil {
+		return false
+	}
+	path, err = filepath.Abs(path)
+	if err != nil {
+		return false
+	}
+	if pathWithin(path, docs) {
+		return true
+	}
+	resolvedDocs, err := ResolveExistingPath(docs)
+	if err != nil {
+		return false
+	}
+	resolved, err := ResolveExistingPath(path)
+	return err == nil && pathWithin(resolved, resolvedDocs)
+}
+
+// pathWithin reports whether target is dir or lies inside it.
+func pathWithin(dir, target string) bool {
+	rel, err := filepath.Rel(dir, target)
+	return err == nil && filepath.IsLocal(rel)
+}
+
 // DeleteInstalledVersion removes path only if it sits strictly inside a managed
-// download root, never a root itself or anything outside one.
+// download root, never a root itself, anything outside one, or the user-data folder.
 func DeleteInstalledVersion(cfg *domain.Config, path string) error {
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return messages.Wrap("library.invalid_path", err, nil)
+	}
+	if holdsDocsBase(cfg, abs) {
+		return errors.New(messages.Text("library.user_data_path", messages.Values{"Path": abs}))
 	}
 	for _, root := range managedRoots(cfg) {
 		rootAbs, err := filepath.Abs(root)
@@ -83,13 +117,22 @@ var versionRe = regexp.MustCompile(`(\d+\.\d+(?:\.\d+)?)`)
 // nightlyDateTokenRe captures the YYYYMMDD build date of a nightly folder name.
 var nightlyDateTokenRe = regexp.MustCompile(`^openttd-((?:19|20)\d{6})`)
 
+// installOSTokenRe finds the OS token that ensureOSTag guarantees in every folder
+// the downloaders create.
+var installOSTokenRe = regexp.MustCompile(`(?i)-(?:windows|mingw|macos|macosx|linux)-`)
+
 // osTagRe matches the trailing OS tag. Its linux branch accepts any variant ending in
 // a known arch, such as generic, dedicated, debian-* or ubuntu-*.
 var osTagRe = regexp.MustCompile(`(?i)-(windows-(?:win64|win32|arm64)|mingw-(?:win64|win32)|linux-[a-z0-9-]+-(?:amd64|arm64|i386)|macos-universal)$`)
 
 // classifyClientFolder returns the client a folder belongs to, or "" if unrecognised.
+// A name without a version and an OS token, such as the Documents\OpenTTD user-data
+// folder, is never an install.
 func classifyClientFolder(name string) string {
 	lname := strings.ToLower(name)
+	if parseVersionFromName(name) == "" || !installOSTokenRe.MatchString(lname) {
+		return ""
+	}
 	if strings.Contains(lname, "jgrpp") {
 		return "jgrpp"
 	}
@@ -103,7 +146,8 @@ func classifyClientFolder(name string) string {
 }
 
 // ScanInstalledVersions returns one InstalledVersion per immediate subfolder of
-// the managed download directories, with Client empty when unrecognised.
+// the managed download directories, with Client empty when unrecognised. It skips
+// any folder holding DocsBasePath, so the library can never offer it for deletion.
 func ScanInstalledVersions(cfg *domain.Config) []domain.InstalledVersion {
 	var out []domain.InstalledVersion
 	seen := map[string]bool{} // a path may appear under two roots
@@ -121,6 +165,9 @@ func ScanInstalledVersions(cfg *domain.Config) []domain.InstalledVersion {
 				continue
 			}
 			seen[path] = true
+			if holdsDocsBase(cfg, path) {
+				continue
+			}
 			info, err := entry.Info()
 			var modTime time.Time
 			if err == nil {
