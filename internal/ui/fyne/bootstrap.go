@@ -63,7 +63,11 @@ type UIManager struct {
 	shortcutOnEscape      func()                                  // Escape target for the shortcut overlay; clears the handles above
 	libraryRescan         func()                                  // F5 target while the library view is active; nil elsewhere
 	viewEscape            func()                                  // Escape target for the view on screen; Back in the library and log views, clear search in the profile view
-	launchInProgress      bool                                    // the cross-path launch guard; mainView.launchInProgress is a per-view mirror
+	undoProfile           *domain.Profile
+	undoIdx               int
+	undoGen               int // a later deletion supersedes the previous offer and its timer
+	undoDeadline          time.Time
+	launchInProgress      bool // the cross-path launch guard; mainView.launchInProgress is a per-view mirror
 	launchCancel          func()
 	launchPhase           apppkg.LaunchPhase
 	launchPercent         int // -1 until transfer size is known

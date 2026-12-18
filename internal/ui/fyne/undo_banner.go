@@ -17,6 +17,8 @@ import (
 // the newest deletion. It is longer than the usual key-repeat delay.
 const deleteRepeatGap = time.Second
 
+const undoDuration = 10 * time.Second
+
 // deleteSelected removes the selected profile without asking, since the undo offer
 // covers mistakes. It refuses the last profile; updateButtonStates already
 // disables Delete there.
@@ -63,43 +65,41 @@ func (mv *mainView) performDelete() {
 	}
 	mv.refreshDetails()
 	mv.updateEmptyState()
-	mv.armUndo(deleted, deletedIdx)
-	mv.showUndoBanner(deleted)
+	um.armUndo(deleted, deletedIdx)
+	mv.refreshUndoBanner()
 }
 
-func (mv *mainView) showUndoBanner(deleted domain.Profile) {
-	mv.undoLabel.SetText(messages.Text("profiles.deleted", messages.Values{"Name": deleted.Name}))
-	mv.undoBand.Show()
-	mv.undoBand.Refresh()
-
-	// startAsync lets tests drive a delete without leaving a timer running.
-	gen := mv.undoGen
-	mv.um.startAsync(func() {
-		time.Sleep(10 * time.Second)
+func (um *UIManager) armUndo(deleted domain.Profile, idx int) {
+	um.undoProfile = &deleted
+	um.undoIdx = idx
+	um.undoGen++
+	um.undoDeadline = time.Now().Add(undoDuration)
+	gen := um.undoGen
+	um.startDebounce(undoDuration, func() {
 		fyne.Do(func() {
-			if mv.shouldAutoHideUndo(gen) {
-				mv.hideUndoBanner()
+			if gen == um.undoGen {
+				um.undoProfile = nil
+				if um.mainView != nil {
+					um.mainView.undoBand.Hide()
+				}
 			}
 		})
 	})
 }
 
-// armUndo records the pending restore; a later deletion replaces it.
-func (mv *mainView) armUndo(deleted domain.Profile, idx int) {
-	mv.undoProfile = &deleted
-	mv.undoIdx = idx
-	mv.undoGen++
+func (um *UIManager) canUndo() bool {
+	// The deadline can pass while the timer callback waits for the UI thread.
+	return um.undoProfile != nil && time.Now().Before(um.undoDeadline)
 }
 
-// shouldAutoHideUndo reports whether the timer started for gen may still hide the
-// banner, which holds only while no later deletion has bumped undoGen.
-func (mv *mainView) shouldAutoHideUndo(gen int) bool {
-	return gen == mv.undoGen
-}
-
-func (mv *mainView) hideUndoBanner() {
-	mv.undoProfile = nil
-	mv.undoBand.Hide()
+func (mv *mainView) refreshUndoBanner() {
+	if !mv.um.canUndo() {
+		mv.undoBand.Hide()
+		return
+	}
+	mv.undoLabel.SetText(messages.Text("profiles.deleted", messages.Values{"Name": mv.um.undoProfile.Name}))
+	mv.undoBand.Show()
+	mv.undoBand.Refresh()
 }
 
 // undoDelete puts the pending profile back at its old index and reselects it. A
@@ -107,18 +107,19 @@ func (mv *mainView) hideUndoBanner() {
 // still offers the undo.
 func (mv *mainView) undoDelete() {
 	um := mv.um
-	if mv.undoProfile == nil {
+	if !um.canUndo() {
 		return
 	}
-	restored := *mv.undoProfile
+	restored := *um.undoProfile
 	restored.Name = restoredProfileName(um.Config.Profiles, restored.Name)
 	before := um.Config.Profiles
-	um.Config.Profiles = restoreProfileAt(before, restored, mv.undoIdx)
+	um.Config.Profiles = restoreProfileAt(before, restored, um.undoIdx)
 	if !um.saveConfigOrWarn() {
 		um.Config.Profiles = before
 		return
 	}
-	mv.hideUndoBanner()
+	um.undoProfile = nil
+	mv.undoBand.Hide()
 
 	um.SelectedProfileName = restored.Name
 	mv.selectedIdx = indexOfProfileByName(um.Config.Profiles, restored.Name)

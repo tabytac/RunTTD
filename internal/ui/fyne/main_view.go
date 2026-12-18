@@ -15,12 +15,10 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	apppkg "runttd/internal/app"
-	"runttd/internal/domain"
 	"runttd/internal/messages"
 )
 
-// mainView holds one profile view's state and widgets. Each makeMainView call
-// builds a new one, so views never share launch, selection or filter state.
+// mainView holds one profile view's state and widgets.
 type mainView struct {
 	um *UIManager
 
@@ -35,12 +33,7 @@ type mainView struct {
 	launchInProgress bool
 	launchGen        int // bumped per launch so a stale success auto-hide does nothing
 
-	// Undo-banner state. undoProfile is nil unless a restore is pending. Only the
-	// newest deletion can be undone; a second deletion replaces the older offer.
-	undoProfile *domain.Profile
-	undoIdx     int
-	undoGen     int       // bumped per deletion so a stale banner auto-hide does nothing
-	lastDelete  time.Time // the last Delete press or tap, for deleteRepeatGap
+	lastDelete time.Time // the last Delete press or tap, for deleteRepeatGap
 
 	detailsContainer *fyne.Container
 	profileList      *profileList
@@ -730,7 +723,7 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 	mv.undoBand = NewThemedBox(ColorNameDetailHeader, container.NewPadded(
 		container.NewBorder(nil, nil, nil, undoBtn, mv.undoLabel),
 	))
-	mv.undoBand.Hide()
+	mv.refreshUndoBanner()
 
 	mv.searchEntry.OnChanged = func(s string) {
 		mv.filterText = s
@@ -927,7 +920,7 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 		}
 	})
 	um.Window.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyZ, Modifier: fyne.KeyModifierShortcutDefault}, func(fyne.Shortcut) {
-		if mainViewGuard() && mv.undoProfile != nil {
+		if mainViewGuard() {
 			mv.undoDelete()
 		}
 	})
