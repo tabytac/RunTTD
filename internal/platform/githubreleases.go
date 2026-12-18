@@ -16,7 +16,8 @@ import (
 )
 
 var httpClient = &http.Client{
-	Timeout: 15 * time.Second,
+	Timeout:       15 * time.Second,
+	CheckRedirect: refuseInsecureRedirect,
 }
 
 // findReleaseAsset returns the URL and name of the first archive asset matching an

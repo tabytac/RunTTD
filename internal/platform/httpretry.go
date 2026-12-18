@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -23,6 +24,38 @@ var downloadClient = &http.Client{
 		ResponseHeaderTimeout: 30 * time.Second,
 		IdleConnTimeout:       90 * time.Second,
 	},
+	CheckRedirect: refuseInsecureRedirect,
+}
+
+const maxRedirects = 10
+
+// insecureURLError reports a URL that RunTTD refuses to fetch over plain http.
+type insecureURLError struct{ url string }
+
+func (e *insecureURLError) Error() string {
+	return messages.Text("download.insecure_url", messages.Values{"URL": e.url})
+}
+
+// isSecureURL reports whether u may be fetched: https, or http to a loopback IP,
+// which never leaves the machine and is what the plain httptest servers use.
+func isSecureURL(u *url.URL) bool {
+	if u.Scheme == "https" {
+		return true
+	}
+	ip := net.ParseIP(u.Hostname())
+	return u.Scheme == "http" && ip != nil && ip.IsLoopback()
+}
+
+// refuseInsecureRedirect is the redirect policy of every RunTTD client: no hop may
+// leave https, and plain http is followed only between loopback addresses.
+func refuseInsecureRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= maxRedirects {
+		return errors.New(messages.Text("download.too_many_redirects", messages.Values{"Count": maxRedirects}))
+	}
+	if !isSecureURL(req.URL) || (req.URL.Scheme != "https" && via[len(via)-1].URL.Scheme == "https") {
+		return &insecureURLError{url: req.URL.String()}
+	}
+	return nil
 }
 
 var retryBackoffs = []time.Duration{1 * time.Second, 2 * time.Second}
@@ -69,8 +102,8 @@ func sleepCtx(ctx context.Context, d time.Duration) error {
 }
 
 // doGETWithRetry GETs url, retrying only transport errors, 429 and 5xx with
-// context-aware backoff. Any other response, such as 404, is returned unchanged.
-// The caller must close the returned Body.
+// context-aware backoff. Any other response, such as 404, is returned unchanged, and
+// an insecure URL or redirect fails at once. The caller must close the returned Body.
 func doGETWithRetry(ctx context.Context, client *http.Client, url string) (*http.Response, error) {
 	var lastErr error
 	totalAttempts := len(retryBackoffs) + 1
@@ -91,6 +124,10 @@ func doGETWithRetry(ctx context.Context, client *http.Client, url string) (*http
 		if err != nil {
 			return nil, err
 		}
+		// Only plain http is refused here; any other scheme fails in the transport.
+		if req.URL.Scheme == "http" && !isSecureURL(req.URL) {
+			return nil, &insecureURLError{url: url}
+		}
 
 		if attempt < len(retryBackoffs) {
 			nextDelay = retryBackoffs[attempt]
@@ -98,6 +135,10 @@ func doGETWithRetry(ctx context.Context, client *http.Client, url string) (*http
 
 		resp, err := client.Do(req)
 		if err != nil {
+			var insecure *insecureURLError
+			if errors.As(err, &insecure) {
+				return nil, err
+			}
 			lastErr = err
 			continue
 		}
