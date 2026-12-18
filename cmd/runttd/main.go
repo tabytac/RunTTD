@@ -42,6 +42,7 @@ var usageText = messages.Text("cli.help")
 type cliOptions struct {
 	profile     string
 	headless    bool
+	notify      bool
 	wait        bool
 	showVersion bool
 }
@@ -58,6 +59,7 @@ func parseArgs(args []string) (cliOptions, error) {
 	fs.StringVar(&opts.profile, "p", "", messages.Text("cli.flag_profile_short"))
 	fs.BoolVar(&opts.headless, "headless", false, messages.Text("cli.flag_headless"))
 	fs.BoolVar(&opts.headless, "no-gui", false, messages.Text("cli.flag_no_gui"))
+	fs.BoolVar(&opts.notify, "notify", false, messages.Text("cli.flag_notify"))
 	fs.BoolVar(&opts.wait, "wait", false, messages.Text("cli.flag_wait"))
 	fs.BoolVar(&opts.showVersion, "version", false, messages.Text("cli.flag_version"))
 
@@ -73,6 +75,9 @@ func parseArgs(args []string) (cliOptions, error) {
 	}
 	if opts.wait && !opts.headless {
 		return opts, errors.New(messages.Text("cli.wait_requires_headless"))
+	}
+	if opts.notify && !opts.headless {
+		return opts, errors.New(messages.Text("cli.notify_requires_headless"))
 	}
 	return opts, nil
 }
@@ -171,9 +176,8 @@ func (o *consoleObserver) OnStarted() {}
 var launchPipeline = app.LaunchProfile
 
 // runHeadless launches one profile with no window and returns the process exit
-// code. Progress goes to stdout and failures to stderr. It shows no dialog,
-// since a modal would block an unattended script.
-func runHeadless(cfg *domain.Config, logPath string, profile domain.Profile, wait bool) int {
+// code. Progress goes to stdout and failures to stderr, with a dialog if requested.
+func runHeadless(cfg *domain.Config, logPath string, profile domain.Profile, opts cliOptions) int {
 	logger := platform.NewLogger(cfg.LogToFile, logPath)
 	obs := &consoleObserver{logger: logger, verbose: cfg.Verbose}
 
@@ -192,15 +196,18 @@ func runHeadless(cfg *domain.Config, logPath string, profile domain.Profile, wai
 	})
 	if code, reason := headlessFailure(result); reason != "" {
 		fmt.Fprintln(os.Stderr, messages.Text("cli.message", messages.Values{"Message": reason}))
+		opts.showFailure(reason, "startup.profile_failed_title")
 		return code
 	}
-	if !wait {
+	if !opts.wait {
 		return exitOK
 	}
 	if code := waitForGame(); code >= 0 {
 		return code
 	}
-	fmt.Fprintln(os.Stderr, messages.Text("cli.no_game_exit_code"))
+	reason := messages.Text("cli.no_game_exit_code")
+	fmt.Fprintln(os.Stderr, reason)
+	opts.showFailure(reason, "startup.profile_failed_title")
 	return exitUsage
 }
 
@@ -266,31 +273,30 @@ func recoverCorruptConfig(path string) (string, error) {
 	}
 }
 
-// interactive is false for a headless run. Every dialog checks it, because a
-// modal blocks until someone dismisses it. main sets it from the parsed flags
-// before any dialog can open.
-var interactive = true
+var nativeErrorDialog = zenity.Error
+
+func (opts cliOptions) showFailure(message, titleKey string) {
+	if !opts.headless || opts.notify {
+		_ = nativeErrorDialog(message, zenity.Title(messages.Text(titleKey)))
+	}
+}
 
 // fatalStartup reports a startup failure and exits. setupGuiOutput nulls stderr
 // on the -H=windowsgui build, so the native dialog is the only message that
 // reaches the user there.
-func fatalStartup(msg string) {
+func (opts cliOptions) fatalStartup(msg string) {
 	fmt.Fprintln(os.Stderr, msg)
-	if interactive {
-		_ = zenity.Error(msg, zenity.Title(messages.Text("startup.failed_title")))
-	}
+	opts.showFailure(msg, "startup.failed_title")
 	os.Exit(exitUsage)
 }
 
 // fatalProfile reports a --profile that named nothing usable and exits.
-func fatalProfile(msg string, logToFile bool, logPath string) {
+func (opts cliOptions) fatalProfile(msg string, logToFile bool, logPath string) {
 	fmt.Fprintln(os.Stderr, messages.Text("cli.message", messages.Values{"Message": msg}))
 	if logToFile {
 		platform.AppendToLogFileRaw(logPath, msg)
 	}
-	if interactive {
-		_ = zenity.Error(msg, zenity.Title(messages.Text("startup.profile_failed_title")))
-	}
+	opts.showFailure(msg, "startup.profile_failed_title")
 	os.Exit(exitNoProfile)
 }
 
@@ -312,14 +318,12 @@ func main() {
 		fmt.Fprint(os.Stderr, messages.Text("cli.invalid_usage", messages.Values{"Error": err, "Help": usageText}))
 		os.Exit(exitUsage)
 	}
-	interactive = !opts.headless
 	if opts.showVersion {
 		fmt.Println(messages.English("cli.version", messages.Values{"Version": Version}))
 		os.Exit(exitOK)
 	}
-	// A headless run keeps stdout and stderr, since a console or shell redirect is
-	// the only place its messages can go.
-	if !opts.headless {
+	interactive := !opts.headless
+	if interactive {
 		setupGuiOutput()
 	}
 
@@ -340,14 +344,14 @@ func main() {
 		}
 		bootstrapFileLog = config.LogToFile
 	case opts.headless && errors.As(err, &parseErr):
-		// No one would see the reset notice, so leave the file for a windowed start to recover.
-		fatalStartup(messages.Text("startup.config_unreadable_headless", messages.Values{"Path": configPath, "Cause": parseErr}))
+		// Leave the file intact for a windowed start to recover.
+		opts.fatalStartup(messages.Text("startup.config_unreadable_headless", messages.Values{"Path": configPath, "Cause": parseErr}))
 	case errors.Is(err, os.ErrNotExist), errors.As(err, &parseErr):
 		// Start from defaults. A corrupt file moves to a backup first so it can't keep failing.
 		if errors.As(err, &parseErr) {
 			broken, recErr := recoverCorruptConfig(configPath)
 			if recErr != nil {
-				fatalStartup(messages.Text("startup.config_backup_failed", messages.Values{"Path": configPath, "Cause": recErr}))
+				opts.fatalStartup(messages.Text("startup.config_backup_failed", messages.Values{"Path": configPath, "Cause": recErr}))
 			}
 			fmt.Fprintln(os.Stderr, messages.Text("startup.config_reset_console", messages.Values{"Path": configPath, "Backup": broken}))
 			detail := messages.Text("startup.config_reset_detail", messages.Values{"Backup": broken})
@@ -361,7 +365,7 @@ func main() {
 		config = buildDefaultConfig()
 		bootstrapFileLog = config.LogToFile
 	default:
-		fatalStartup(messages.Text("startup.config_load_failed", messages.Values{"Cause": err}))
+		opts.fatalStartup(messages.Text("startup.config_load_failed", messages.Values{"Cause": err}))
 	}
 
 	if bootstrapFileLog {
@@ -391,9 +395,7 @@ func main() {
 			if bootstrapFileLog {
 				detail = messages.Text("startup.crash_logged", messages.Values{"Error": r, "Log": logPath})
 			}
-			if interactive {
-				_ = zenity.Error(detail, zenity.Title(messages.Text("startup.crashed_title")))
-			}
+			opts.showFailure(detail, "startup.crashed_title")
 			os.Exit(exitUsage)
 		}
 	}()
@@ -402,7 +404,7 @@ func main() {
 	if opts.profile != "" {
 		idx, resolveErr := resolveProfileIndex(config.Profiles, opts.profile)
 		if resolveErr != nil {
-			fatalProfile(resolveErr.Error(), bootstrapFileLog, logPath)
+			opts.fatalProfile(resolveErr.Error(), bootstrapFileLog, logPath)
 		}
 		launchIdx = idx
 	}
@@ -410,11 +412,11 @@ func main() {
 	// A first-run config holds only defaults. Launching from it would download a
 	// client and run with none of the user's settings.
 	if opts.headless && config.FirstRun {
-		fatalProfile(messages.Text("cli.first_run_required"), bootstrapFileLog, logPath)
+		opts.fatalProfile(messages.Text("cli.first_run_required"), bootstrapFileLog, logPath)
 	}
 
 	if opts.headless {
-		os.Exit(runHeadless(config, logPath, config.Profiles[launchIdx], opts.wait))
+		os.Exit(runHeadless(config, logPath, config.Profiles[launchIdx], opts))
 	}
 
 	ui := fyneuipkg.NewUIManager(config, configPath, Version)

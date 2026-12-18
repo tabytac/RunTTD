@@ -84,6 +84,8 @@ The **Installs** screen lists every downloaded version grouped by client, with i
   </picture>
 </p>
 
+New profile shortcuts show an error dialog if the launch fails. Recreate existing shortcuts to get the same error feedback.
+
 ## Settings
 
 Click **Settings** at the bottom of the profile list. The options sit in four tabs: Files & storage, Launching, Appearance, and Network & system.

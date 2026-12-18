@@ -11,10 +11,9 @@ import (
 )
 
 // ProfileShortcutArgs is the command line a profile shortcut launches with. It
-// runs headless so no launcher window opens, and omits --wait since nothing waits
-// on a double-clicked shortcut.
+// runs headlessly and reports failures when there is no console.
 func ProfileShortcutArgs(profileName string) []string {
-	return []string{"--headless", "--profile", profileName}
+	return []string{"--headless", "--notify", "--profile", profileName}
 }
 
 // GenerateProfileShortcut writes a desktop shortcut for one profile, in the folder
