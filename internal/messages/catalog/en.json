@@ -538,6 +538,8 @@
   "settings.you_have_unsaved_changes_theme_and": "You have unsaved changes. Theme and accent changes stay, because they apply immediately.",
   "setup.config_file_override_is_a_folder": "Config file override is a folder, not a file",
   "setup.config_file_override_not_found": "Config file override not found",
+  "setup.invite_code_needs_jgrpp": "Invite codes need JGRPP 0.44 or later",
+  "setup.invite_code_needs_vanilla": "Invite codes need OpenTTD 12.0 or later",
   "setup.no_matching_saves_in_the_save": "No matching saves in the save folder",
   "setup.no_server_address_set": "No server address or invite code set",
   "setup.save_path_not_found": "Save path not found",

@@ -9,6 +9,21 @@ import (
 	"runttd/internal/platform"
 )
 
+// inviteCodeIssue reports a pinned release from before invite codes, or "". A nightly
+// or a custom build has no release number to judge by.
+func inviteCodeIssue(client, version string) string {
+	if _, _, _, ok := parseReleaseVersion(version); !ok {
+		return ""
+	}
+	switch {
+	case client == "vanilla" && compareVersions(version, "12.0-beta1") < 0:
+		return messages.Text("setup.invite_code_needs_vanilla")
+	case client == "jgrpp" && compareVersions(version, "0.44") < 0:
+		return messages.Text("setup.invite_code_needs_jgrpp")
+	}
+	return ""
+}
+
 // ProfileSetupIssue reports why launching p would miss its configured intent, or ""
 // when it wouldn't. It resolves paths as StartOpenTTD does and blocks on disk I/O,
 // possibly on a slow network share, so callers must run it off the UI thread.
@@ -24,8 +39,14 @@ func ProfileSetupIssue(p domain.Profile, docsBasePath string) string {
 			}
 		}
 	case "multiplayer":
-		if strings.TrimSpace(p.ServerIpPort) == "" {
+		server := strings.TrimSpace(p.ServerIpPort)
+		if server == "" {
 			return messages.Text("setup.no_server_address_set")
+		}
+		if strings.HasPrefix(server, "+") {
+			if issue := inviteCodeIssue(p.Client, strings.TrimSpace(p.Version)); issue != "" {
+				return issue
+			}
 		}
 	}
 	if cfg := platform.ResolveProfileConfigOverride(docsBasePath, p.ConfigFilePath); cfg != "" {

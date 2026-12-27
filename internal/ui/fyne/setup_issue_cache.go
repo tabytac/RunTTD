@@ -34,7 +34,7 @@ func newSetupIssueCache() *setupIssueCache {
 func setupIssueSignature(p domain.Profile, docsBase string) string {
 	return strings.Join([]string{
 		docsBase, p.LaunchMode, p.SavePath, p.AutoLatestFilter, p.ServerIpPort, p.ConfigFilePath,
-		strconv.FormatBool(p.SaveSearchSubfolders),
+		strconv.FormatBool(p.SaveSearchSubfolders), p.Client, p.Version,
 	}, "\x00")
 }
 
@@ -80,6 +80,7 @@ func (c *setupIssueCache) invalidate() {
 // compute on a miss and returning "" until it lands. It must not touch the disk;
 // ProfileSetupIssue may stat an unreachable network share.
 func (um *UIManager) setupIssueFor(profile domain.Profile) string {
+	profile.Client = apppkg.EffectiveClient(profile.Client, um.Config.DefaultClient)
 	sig := setupIssueSignature(profile, um.Config.DocsBasePath)
 	if issue, ok := um.setupIssues.lookup(profile.Name, sig); ok {
 		return issue
