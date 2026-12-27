@@ -30,13 +30,17 @@ func inviteCodeIssue(client, version string) string {
 func ProfileSetupIssue(p domain.Profile, docsBasePath string) string {
 	switch p.LaunchMode {
 	case "file", "folder":
-		if p.SavePath != "" {
-			gamePath := platform.ResolveProfileSavePath(docsBasePath, p.SavePath)
-			if info, err := os.Stat(gamePath); err != nil {
-				return messages.Text("setup.save_path_not_found")
-			} else if info.IsDir() && platform.FindLatestSaveFile(gamePath, p.AutoLatestFilter, p.SaveSearchSubfolders) == "" {
-				return messages.Text("setup.no_matching_saves_in_the_save")
+		if strings.TrimSpace(p.SavePath) == "" {
+			if p.LaunchMode == "folder" {
+				return messages.Text("setup.no_save_folder_set")
 			}
+			return messages.Text("setup.no_save_file_set")
+		}
+		gamePath := platform.ResolveProfileSavePath(docsBasePath, p.SavePath)
+		if info, err := os.Stat(gamePath); err != nil {
+			return messages.Text("setup.save_path_not_found")
+		} else if info.IsDir() && platform.FindLatestSaveFile(gamePath, p.AutoLatestFilter, p.SaveSearchSubfolders) == "" {
+			return messages.Text("setup.no_matching_saves_in_the_save")
 		}
 	case "multiplayer":
 		server := strings.TrimSpace(p.ServerIpPort)
