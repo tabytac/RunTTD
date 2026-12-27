@@ -62,6 +62,10 @@ func (um *UIManager) setView(view fyne.CanvasObject) {
 	um.view = view
 	um.viewRoot = container.NewStack(view, um.toast.host)
 	um.Window.SetContent(um.viewRoot)
+	// A list scrolls only once it is laid out, and a rebuilt main view starts at the top.
+	if mv := um.mainView; mv != nil && mv.selectionSurvivesFilter() {
+		mv.profileList.ScrollTo(mv.displayPos(mv.selectedIdx))
+	}
 }
 
 // shownView is the view on screen, looking through the toast layer.
