@@ -185,7 +185,7 @@ func ExtractArchive(archivePath, destDir string, logger *Logger) error {
 		// Without Stop, Expand-Archive skips a folder it cannot create and still exits 0.
 		// Its clean-up then fails too, so print all of $Error to show the first cause.
 		script := "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; " +
-			"try { Expand-Archive -LiteralPath $env:RUNTTD_ARCHIVE -DestinationPath $env:RUNTTD_DEST -Force } " +
+			"try { Expand-Archive -LiteralPath $env:RUNTTD_ARCHIVE -DestinationPath ([WildcardPattern]::Escape($env:RUNTTD_DEST)) -Force } " +
 			"catch { $Error | ForEach-Object { \"$_\" }; exit 1 }"
 		cmd := exec.Command("powershell", "-NoProfile", "-Command", script)
 		cmd.Env = append(os.Environ(), "RUNTTD_ARCHIVE="+archivePath, "RUNTTD_DEST="+destDir)
