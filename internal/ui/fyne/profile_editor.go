@@ -350,7 +350,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	}, onEscape)
 	browseConfigBtn.Icon = theme.FileIcon()
 
-	newgrfRadio := NewSegmentedRadio(newgrfOptions.labels(), newgrfOptions.label(profile.NewGRFScanMode), func(s string) {
+	newgrfRadio := NewSegmentedRadio(newgrfOptions.labels(), newgrfOptions.label(strings.ToUpper(strings.TrimSpace(profile.NewGRFScanMode))), func(s string) {
 		if refreshDirty != nil { // selection itself is read on save
 			refreshDirty()
 		}
