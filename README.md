@@ -97,7 +97,7 @@ Click **Settings** at the bottom of the profile list. The options sit in four ta
   </picture>
 </p>
 
-- **Parent folder.** Where RunTTD downloads and extracts client versions, each in its own versioned folder such as `openttd-15.3-windows-win64` or `openttd-jgrpp-0.72.4-windows-win64`.
+- **Parent folder.** Where RunTTD downloads and extracts client versions, each in its own versioned folder such as `openttd-15.3-windows-win64` or `openttd-jgrpp-0.72.4-windows-win64`. It can't be the same as your documents folder.
 - **Per-client subfolders.** On by default. Installs go under `/jgrpp`, `/vanilla` and `/vanilla-nightly`. Turn it off to have every client share the parent folder.
 - **Documents folder.** Your OpenTTD documents folder, where `save/` and `openttd.cfg` live.
 - **Auto-close.** Close RunTTD once OpenTTD starts.
