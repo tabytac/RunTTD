@@ -11,25 +11,22 @@ import (
 	"runttd/internal/domain"
 )
 
-// setupIssueEntry caches one profile's ProfileSetupIssue result for signature sig.
-// issue is "" for no problem and while a compute is pending, so the marker stays
-// hidden until the result lands.
-type setupIssueEntry struct {
-	sig   string
-	issue string
-}
+// setupIssueKey holds the signature as well as the name, because a hand-edited config
+// can give two profiles one name, and each would keep evicting the other's result.
+type setupIssueKey struct{ name, sig string }
 
 // setupIssueCache memoises ProfileSetupIssue off the UI thread; it stats user save
 // and config paths, and one on an unreachable network share would freeze the render.
-// It is keyed by profile name, so an edited path or mode misses on sig and recomputes.
+// An edited path or mode misses on sig and recomputes. A result is "" for no problem
+// and while its compute is pending, so the marker stays hidden until it lands.
 type setupIssueCache struct {
 	mu  sync.Mutex
 	gen int
-	m   map[string]setupIssueEntry
+	m   map[setupIssueKey]string
 }
 
 func newSetupIssueCache() *setupIssueCache {
-	return &setupIssueCache{m: make(map[string]setupIssueEntry)}
+	return &setupIssueCache{m: make(map[setupIssueKey]string)}
 }
 
 // setupIssueSignature fingerprints the fields ProfileSetupIssue reads, plus
@@ -46,11 +43,8 @@ func setupIssueSignature(p domain.Profile, docsBase string) string {
 func (c *setupIssueCache) lookup(name, sig string) (string, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	e, ok := c.m[name]
-	if !ok || e.sig != sig {
-		return "", false
-	}
-	return e.issue, true
+	issue, ok := c.m[setupIssueKey{name, sig}]
+	return issue, ok
 }
 
 // markPending claims the compute slot for name and sig and returns the generation
@@ -58,10 +52,10 @@ func (c *setupIssueCache) lookup(name, sig string) (string, bool) {
 func (c *setupIssueCache) markPending(name, sig string) (gen int, start bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if e, ok := c.m[name]; ok && e.sig == sig {
+	if _, ok := c.m[setupIssueKey{name, sig}]; ok {
 		return c.gen, false
 	}
-	c.m[name] = setupIssueEntry{sig: sig}
+	c.m[setupIssueKey{name, sig}] = ""
 	return c.gen, true
 }
 
@@ -72,14 +66,14 @@ func (c *setupIssueCache) store(name, sig, issue string, gen int) {
 	if gen != c.gen {
 		return
 	}
-	c.m[name] = setupIssueEntry{sig: sig, issue: issue}
+	c.m[setupIssueKey{name, sig}] = issue
 }
 
 func (c *setupIssueCache) invalidate() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.gen++
-	c.m = make(map[string]setupIssueEntry)
+	c.m = make(map[setupIssueKey]string)
 }
 
 // setupIssueFor returns a profile's cached setup issue, enqueueing a background
