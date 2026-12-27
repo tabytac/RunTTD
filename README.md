@@ -27,7 +27,7 @@ See [Known issues](#known-issues) for compatibility details.
 ## Features
 
 - **Profile system.** Set up separate profiles for different saves, servers or JGRPP versions and switch between them.
-- **Auto-download.** If the chosen client and version aren't installed, RunTTD downloads them. Vanilla builds come from the OpenTTD CDN and JGRPP builds from GitHub releases.
+- **Auto-download.** If the chosen client and version aren't installed, RunTTD downloads them. Vanilla builds come from the OpenTTD CDN and JGRPP builds from GitHub releases. If a checksum is published for the file, RunTTD uses it to catch a damaged download before installing it.
 - **Version pinning.** Lock a profile to a specific version like `0.72.2`, or use `latest` to get the newest release.
 - **Status indicator.** Each profile shows whether it's ready, has an update available or isn't installed yet, and which version it will run. Every state has its own mark shape as well as colour, and the Run button says what it will do: "Run", "Update & run" or "Download & run". `latest` and nightly profiles check for a newer version in the background.
 - **Custom builds.** Run your own OpenTTD build by pointing a profile at its executable folder instead of a downloaded release.
@@ -124,7 +124,7 @@ Click **Settings** at the bottom of the profile list. The options sit in four ta
 - **RunTTD exits immediately.** Set `logToFile` to `true` by hand in `runttd-config.json`, then check `log.txt` in the same folder. On a Mac, both are in `~/Library/Application Support/RunTTD/`.
 - **"Executable not found".** Make sure your parent folder path is correct and contains extracted client folders like `openttd-15.3-...` or `openttd-jgrpp-...`.
 - **Save not loading.** Check that the save path in your profile matches a real folder under your OpenTTD `save/` directory. RunTTD picks the newest `.sav` file in that folder.
-- **Download fails.** With verbose logging on, the log shows which URLs RunTTD tried. The cause is usually a connection or mirror problem.
+- **Download fails.** With verbose logging on, the log shows which URLs RunTTD tried. The cause is usually a connection or mirror problem. If RunTTD says the download was damaged, launch the profile again to download a fresh copy.
 - **macOS says RunTTD can't be opened.** The app isn't signed by Apple. Open **System Settings** › **Privacy & Security**, scroll down to **Security**, click **Open Anyway**, enter your password, then click **Open Anyway** again. On macOS 14 or earlier, Control-click the app and choose **Open** instead.
 - **macOS says RunTTD "is damaged".** This is rare, for example after copying the app with a tool that drops its signature. Download the `.dmg` again. If that doesn't help, run `xattr -dr com.apple.quarantine /Applications/RunTTD.app` in Terminal.
 

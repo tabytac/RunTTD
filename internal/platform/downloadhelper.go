@@ -1,7 +1,10 @@
 package platform
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"io"
 	"net/http"
@@ -31,6 +34,8 @@ type DownloadCallbacks struct {
 	// Installed is asked once this process owns the download folder. Another RunTTD may
 	// have installed the version meanwhile, and its game may already be running.
 	Installed func() bool
+
+	OnDamaged func() // called when a finished download does not match its published checksum
 }
 
 func (c *DownloadCallbacks) phase(phase DownloadPhase) {
@@ -94,7 +99,9 @@ func beginDownload(ctx context.Context, cfg *domain.Config, dir string, logger *
 }
 
 // downloadAndExtractTo removes the partial archive before callers try the next candidate.
-func downloadAndExtractTo(ctx context.Context, client *http.Client, url, archivePath string, cfg *domain.Config, osTag string, logger *Logger, callbacks *DownloadCallbacks) error {
+// checksum is the published SHA-256 in hex; without a usable one the archive is
+// installed unchecked, since old releases and custom mirrors publish none.
+func downloadAndExtractTo(ctx context.Context, client *http.Client, url, archivePath, checksum string, cfg *domain.Config, osTag string, logger *Logger, callbacks *DownloadCallbacks) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -133,7 +140,8 @@ func downloadAndExtractTo(ctx context.Context, client *http.Client, url, archive
 	if callbacks != nil {
 		src.cb = callbacks.Progress
 	}
-	_, copyErr := io.Copy(file, src)
+	hash := sha256.New()
+	_, copyErr := io.Copy(io.MultiWriter(file, hash), src)
 	idle.Stop()
 	closeErr := file.Close()
 	if copyErr != nil {
@@ -147,6 +155,17 @@ func downloadAndExtractTo(ctx context.Context, client *http.Client, url, archive
 	}
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	got := hash.Sum(nil)
+	if want, err := hex.DecodeString(checksum); err != nil || len(want) != sha256.Size {
+		if logger != nil {
+			logger.Append(messages.Text("logs.download_unchecked", messages.Values{"Asset": filepath.Base(archivePath)}))
+		}
+	} else if !bytes.Equal(got, want) {
+		if callbacks != nil && callbacks.OnDamaged != nil {
+			callbacks.OnDamaged()
+		}
+		return errors.New(messages.Text("download.damaged", messages.Values{"Got": hex.EncodeToString(got), "Want": hex.EncodeToString(want)}))
 	}
 	callbacks.phase(Extracting)
 	// The phase callback can synchronize with a Cancel already queued by the UI.

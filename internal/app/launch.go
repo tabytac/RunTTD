@@ -20,6 +20,7 @@ const (
 	LaunchCancelled                 // ctx was cancelled, or the confirm gate declined
 	LaunchProfileError              // the custom or install folder is unusable
 	LaunchVersionError              // the version could not be resolved, downloaded, or located
+	LaunchDamagedError              // the download did not match its published checksum
 	LaunchStartError                // the install is present but the game did not start
 )
 
@@ -196,11 +197,13 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 				return LaunchCancelled
 			}
 		}
+		damaged := false
 		callbacks := platform.DownloadCallbacks{
 			Progress: deps.OnProgress,
 			Installed: func() bool {
 				return platform.FindVersionFolderClient(platform.ClientDownloadDir(deps.Config, client), version, client, deps.Config) != ""
 			},
+			OnDamaged: func() { damaged = true },
 			OnPhase: func(phase platform.DownloadPhase) {
 				switch phase {
 				case platform.Downloading:
@@ -216,6 +219,13 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 				deps.Observer.LogImportant(messages.Text("logs.download_cancelled", messages.Values{"Version": version}))
 				deps.failed()
 				return LaunchCancelled
+			}
+			if damaged {
+				message := messages.Text("launch.download_damaged", messages.Values{"Version": version})
+				deps.status(message)
+				deps.Observer.LogImportant(message)
+				deps.failed()
+				return LaunchDamagedError
 			}
 			deps.status(messages.Text("launch.download_failed", messages.Values{"Version": version}))
 			deps.Observer.LogImportant(messages.Text("logs.download_failed", messages.Values{"Version": version, "Client": client}))

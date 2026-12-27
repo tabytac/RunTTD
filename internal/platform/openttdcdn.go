@@ -64,17 +64,20 @@ func ParseNightlyBuildFoldersFromHTML(html string) []string {
 	})
 }
 
-// ParseReleaseManifest returns the `- id:` entries of a CDN manifest. Stable and
-// nightly manifests share this shape.
+// ParseReleaseManifest returns the `- id:` entries of a CDN manifest and their
+// checksums. Stable and nightly manifests share this shape.
 func ParseReleaseManifest(text string) domain.NightlyManifestData {
-	out := domain.NightlyManifestData{FileIDs: []string{}}
+	out := domain.NightlyManifestData{FileIDs: []string{}, SHA256: map[string]string{}}
+	id := ""
 	for _, line := range strings.Split(text, "\n") {
 		line = strings.TrimSpace(line)
 		if strings.HasPrefix(line, "- id:") {
-			id := strings.TrimSpace(strings.TrimPrefix(line, "- id:"))
+			id = strings.TrimSpace(strings.TrimPrefix(line, "- id:"))
 			if id != "" {
 				out.FileIDs = append(out.FileIDs, id)
 			}
+		} else if sum, ok := strings.CutPrefix(line, "sha256sum:"); ok && id != "" {
+			out.SHA256[id] = strings.TrimSpace(sum)
 		}
 	}
 	return out
@@ -354,7 +357,7 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 		url := buildURL + "/" + id
 		logLine(messages.Text(selectedID, messages.Values{"URL": url}))
 		archivePath := filepath.Join(downloadDir, id)
-		if err := downloadAndExtractTo(ctx, downloadClient, url, archivePath, cfg, matchedTag, logger, callbacks); err != nil {
+		if err := downloadAndExtractTo(ctx, downloadClient, url, archivePath, manifest.SHA256[id], cfg, matchedTag, logger, callbacks); err != nil {
 			logLine(messages.Text(downloadErrorID, messages.Values{"URL": url, "Cause": err}))
 			return false
 		}
@@ -402,7 +405,7 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 		urlCandidates = append(urlCandidates, baseTrimmed+"/"+version+"/"+name, baseTrimmed+"/"+name)
 		for _, url := range urlCandidates {
 			archivePath := filepath.Join(downloadDir, name)
-			if err := downloadAndExtractTo(ctx, downloadClient, url, archivePath, cfg, c.osTag, logger, callbacks); err != nil {
+			if err := downloadAndExtractTo(ctx, downloadClient, url, archivePath, "", cfg, c.osTag, logger, callbacks); err != nil {
 				if ctx.Err() != nil {
 					return false
 				}

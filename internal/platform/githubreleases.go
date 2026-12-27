@@ -19,9 +19,9 @@ var httpClient = &http.Client{
 	CheckRedirect: refuseInsecureRedirect,
 }
 
-// findReleaseAsset returns the URL and name of the first archive asset matching an
-// alias, trying aliases in order, or empty strings if none match.
-func findReleaseAsset(assets []domain.ReleaseAsset, aliases []string) (url, name string) {
+// findReleaseAsset returns the first archive asset matching an alias, trying aliases in
+// order, or a zero asset if none match.
+func findReleaseAsset(assets []domain.ReleaseAsset, aliases []string) domain.ReleaseAsset {
 	for _, alias := range aliases {
 		if alias == "" {
 			continue
@@ -32,11 +32,11 @@ func findReleaseAsset(assets []domain.ReleaseAsset, aliases []string) (url, name
 				continue
 			}
 			if strings.Contains(n, alias) {
-				return a.BrowserDownloadURL, a.Name
+				return a
 			}
 		}
 	}
-	return "", ""
+	return domain.ReleaseAsset{}
 }
 
 // FetchAvailableVersions returns the 20 most recent JGRPP release tags without the "jgrpp-" prefix.
@@ -142,13 +142,13 @@ func DownloadAndExtractVersionWithLogger(ctx context.Context, version string, co
 		}
 		assets = append(assets, a)
 	}
-	downloadURL, assetName := findReleaseAsset(assets, aliases)
-	if downloadURL == "" {
+	asset := findReleaseAsset(assets, aliases)
+	if asset.BrowserDownloadURL == "" {
 		logLine(messages.Text("logs.no_jgrpp_asset", messages.Values{"Tag": tagName, "OS": osType}))
 		return false
 	}
 
-	archivePath := filepath.Join(downloadDir, assetName)
+	archivePath := filepath.Join(downloadDir, asset.Name)
 	logLine(messages.Text("logs.downloading_tag", messages.Values{"Tag": tagName}))
 
 	if err := os.MkdirAll(downloadDir, 0755); err != nil {
@@ -156,8 +156,10 @@ func DownloadAndExtractVersionWithLogger(ctx context.Context, version string, co
 		return false
 	}
 
-	if err := downloadAndExtractTo(ctx, downloadClient, downloadURL, archivePath, config, osType, logger, callbacks); err != nil {
-		logLine(messages.Text("logs.install_failed", messages.Values{"Asset": assetName, "Cause": err}))
+	// A digest in another algorithm keeps its prefix, so it is not mistaken for a SHA-256.
+	checksum := strings.TrimPrefix(asset.Digest, "sha256:")
+	if err := downloadAndExtractTo(ctx, downloadClient, asset.BrowserDownloadURL, archivePath, checksum, config, osType, logger, callbacks); err != nil {
+		logLine(messages.Text("logs.install_failed", messages.Values{"Asset": asset.Name, "Cause": err}))
 		return false
 	}
 	return true

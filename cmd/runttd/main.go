@@ -135,6 +135,8 @@ func headlessFailure(result app.LaunchResult) (int, string) {
 		return exitProfileSetup, messages.Text("cli.profile_setup")
 	case app.LaunchVersionError:
 		return exitVersion, messages.Text("cli.version_setup")
+	case app.LaunchDamagedError:
+		return exitVersion, messages.Text("cli.download_damaged")
 	case app.LaunchCancelled:
 		return exitDeclined, messages.Text("cli.setup_declined")
 	case app.LaunchStartError:
