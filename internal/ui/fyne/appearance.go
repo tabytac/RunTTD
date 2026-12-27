@@ -163,5 +163,6 @@ func (um *UIManager) showThemeCustomizer(pos fyne.Position) {
 	)
 
 	pop = widget.NewPopUp(container.NewPadded(content), um.Window.Canvas())
+	pop.Resize(pop.MinSize()) // a popover never sized takes every tap as one outside it
 	pop.ShowAtPosition(pos)
 }
