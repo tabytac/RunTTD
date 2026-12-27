@@ -3,6 +3,7 @@
 package domain
 
 import (
+	"errors"
 	"os"
 
 	"golang.org/x/sys/unix"
@@ -17,6 +18,10 @@ func tryConfigLock(path string) (*os.File, error) {
 		f.Close()
 		if err == unix.EWOULDBLOCK {
 			return nil, nil
+		}
+		// An NFS mount without a lock service.
+		if err == unix.ENOLCK {
+			return nil, errors.ErrUnsupported
 		}
 		return nil, err
 	}
