@@ -54,41 +54,38 @@ func managedRoots(cfg *domain.Config) []string {
 // holdsDocsBase reports whether path is cfg.DocsBasePath or one of its ancestors,
 // comparing resolved paths too so an alias of the user-data folder still counts.
 func holdsDocsBase(cfg *domain.Config, path string) bool {
-	if cfg == nil || strings.TrimSpace(cfg.DocsBasePath) == "" {
-		return false
-	}
-	docs, err := filepath.Abs(strings.TrimSpace(cfg.DocsBasePath))
-	if err != nil {
-		return false
-	}
-	path, err = filepath.Abs(path)
-	if err != nil {
-		return false
-	}
-	if PathWithin(path, docs) {
-		return true
-	}
-	resolvedDocs, err := ResolveExistingPath(docs)
-	if err != nil {
-		return false
-	}
-	resolved, err := ResolveExistingPath(path)
-	return err == nil && PathWithin(resolved, resolvedDocs)
+	return cfg != nil && containsPath(path, strings.TrimSpace(cfg.DocsBasePath))
 }
 
-// isUserContent reports whether path is a folder of the user's own, such as save, when
-// the user-data folder doubles as a download root.
+func containsPath(dir, target string) bool {
+	if dir == "" || target == "" {
+		return false
+	}
+	dir, err := filepath.Abs(dir)
+	if err != nil {
+		return false
+	}
+	target, err = filepath.Abs(target)
+	if err != nil {
+		return false
+	}
+	if PathWithin(dir, target) {
+		return true
+	}
+	resolvedDir, err := ResolveExistingPath(dir)
+	if err != nil {
+		return false
+	}
+	resolvedTarget, err := ResolveExistingPath(target)
+	return err == nil && PathWithin(resolvedDir, resolvedTarget)
+}
+
 func isUserContent(cfg *domain.Config, path string) bool {
 	name := filepath.Base(path)
 	if cfg == nil || classifyClientFolder(name, parseVersionFromName(name)) != "" {
 		return false
 	}
-	docs, err := os.Stat(strings.TrimSpace(cfg.DocsBasePath))
-	if err != nil {
-		return false
-	}
-	parent, err := os.Stat(filepath.Dir(path))
-	return err == nil && os.SameFile(docs, parent)
+	return containsPath(strings.TrimSpace(cfg.DocsBasePath), path)
 }
 
 // PathWithin reports lexical containment of target in dir, including equality.
