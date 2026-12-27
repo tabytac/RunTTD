@@ -78,10 +78,6 @@ type profileList struct {
 func (l *profileList) TypedKey(ev *fyne.KeyEvent) {
 	switch ev.Name {
 	case fyne.KeyUp, fyne.KeyDown:
-		if altHeld() {
-			l.onKey(ev) // Alt+arrow reorders, which the view owns
-			return
-		}
 		if ev.Name == fyne.KeyUp {
 			l.onStep(-1)
 		} else {

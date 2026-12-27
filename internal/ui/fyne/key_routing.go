@@ -1,18 +1,6 @@
 package fyne
 
-import (
-	"fyne.io/fyne/v2"
-	"fyne.io/fyne/v2/driver/desktop"
-)
-
-// altHeld reports whether Alt is down. fyne.KeyEvent carries no modifiers, so
-// this asks the desktop driver, as the multiline entry's Tab handling does.
-func altHeld() bool {
-	if dd, ok := fyne.CurrentApp().Driver().(desktop.Driver); ok {
-		return dd.CurrentKeyModifiers()&fyne.KeyModifierAlt != 0
-	}
-	return false
-}
+import "fyne.io/fyne/v2"
 
 // routeViewKey passes a key a focused widget declined to the view's own
 // handler, which otherwise runs only when nothing has focus.

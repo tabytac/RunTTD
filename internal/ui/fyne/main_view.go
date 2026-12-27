@@ -895,11 +895,7 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 			if event.Name == fyne.KeyUp {
 				delta = -1
 			}
-			if altHeld() {
-				mv.moveSelected(delta)
-			} else {
-				mv.stepSelection(delta)
-			}
+			mv.stepSelection(delta)
 			return
 		}
 
@@ -946,6 +942,14 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 			um.showSettingsView()
 		}
 	})
+	// Fyne makes a shortcut of any key held with Alt, so handleKey never sees these.
+	for key, delta := range map[fyne.KeyName]int{fyne.KeyUp: -1, fyne.KeyDown: 1} {
+		um.Window.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: key, Modifier: fyne.KeyModifierAlt}, func(fyne.Shortcut) {
+			if mainViewGuard() {
+				mv.moveSelected(delta)
+			}
+		})
+	}
 	// Fyne sends this combo as its own type, never as a CustomShortcut.
 	um.Window.Canvas().AddShortcut(&fyne.ShortcutUndo{}, func(fyne.Shortcut) {
 		if mainViewGuard() {
