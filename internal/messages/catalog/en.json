@@ -368,7 +368,7 @@
   "logs.picker_settings_parent": "Settings parent folder",
   "logs.preparing_launch": "Preparing launch",
   "logs.profile_config": "Profile config: version={{printf \"%q\" .Version}} savePath={{printf \"%q\" .Save}} server={{printf \"%q\" .Server}} company={{printf \"%q\" .Company}}",
-  "logs.release_manifest_failed": "Release manifest fetch failed ({{.Version}}); trying candidate URLs: {{.Cause}}",
+  "logs.release_manifest_failed": "Release manifest fetch failed ({{.Version}}): {{.Cause}}",
   "logs.release_page_failed": "could not open the release page for {{.Tag}}: {{.Cause}}",
   "logs.reveal_failed": "Reveal failed for {{.Path}}: {{.Cause}}",
   "logs.save_missing": "Save path not found: {{.Path}} ({{.Cause}})",

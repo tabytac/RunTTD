@@ -110,6 +110,17 @@ func sleepCtx(ctx context.Context, d time.Duration) error {
 	}
 }
 
+// isConnectionFailure reports whether a GET failed because no server answered it. A
+// failed body read is never a *url.Error, so a timeout there does not count.
+func isConnectionFailure(err error) bool {
+	var urlErr *url.Error
+	if !errors.As(err, &urlErr) {
+		return false
+	}
+	var opErr *net.OpError
+	return urlErr.Timeout() || (errors.As(err, &opErr) && (opErr.Op == "dial" || opErr.Op == "proxyconnect"))
+}
+
 // doGETWithRetry GETs url, retrying only transport errors, 429 and 5xx with
 // context-aware backoff. Any other response, such as 404, is returned unchanged, and
 // an insecure URL or redirect fails at once. The caller must close the returned Body.

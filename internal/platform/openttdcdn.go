@@ -371,11 +371,15 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 			nightlyYear = version[:4]
 		}
 	}
-	// A fetched manifest is authoritative.
+	// A fetched manifest is authoritative. With no server to answer, every guessed URL
+	// below would only repeat the same failure and its retries.
 	if client == "vanilla-nightly" && nightlyYear != "" {
 		manifest, err := FetchNightlyManifest(ctx, baseTrimmed, nightlyYear, version)
 		if err != nil {
 			logLine(messages.Text("logs.nightly_manifest_failed", messages.Values{"Cause": err}))
+			if isConnectionFailure(err) {
+				return false
+			}
 		} else {
 			return installFromManifest(manifest, baseTrimmed+"/"+nightlyYear+"/"+version,
 				"logs.no_nightly_build", "logs.selected_nightly_asset", "logs.nightly_asset_failed")
@@ -386,6 +390,9 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 		manifest, err := FetchReleaseManifest(ctx, baseTrimmed, version)
 		if err != nil {
 			logLine(messages.Text("logs.release_manifest_failed", messages.Values{"Version": version, "Cause": err}))
+			if isConnectionFailure(err) {
+				return false
+			}
 		} else {
 			return installFromManifest(manifest, baseTrimmed+"/"+version,
 				"logs.no_release_build", "logs.selected_asset", "logs.asset_download_failed")
