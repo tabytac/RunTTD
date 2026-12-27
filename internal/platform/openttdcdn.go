@@ -130,6 +130,10 @@ func osDisplayHint(osType string) string {
 	}
 }
 
+func noBuildError(osType string) error {
+	return errors.New(messages.Text("download.reason_no_build", messages.Values{"OS": osDisplayHint(osType)}))
+}
+
 // FetchNightlyManifest fetches and parses manifest.yaml for a nightly build.
 func FetchNightlyManifest(ctx context.Context, base, year, version string) (domain.NightlyManifestData, error) {
 	url := fmt.Sprintf("%s/%s/%s/manifest.yaml", strings.TrimRight(base, "/"), year, version)
@@ -332,6 +336,7 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 	downloadDir := ClientDownloadDir(cfg, client)
 	if err := os.MkdirAll(downloadDir, 0755); err != nil {
 		logLine(messages.Text("logs.create_download_folder_failed", messages.Values{"Path": downloadDir, "Cause": err}))
+		callbacks.failed(err)
 		return false
 	}
 
@@ -348,6 +353,7 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 		id, aliasIdx := selectManifestAsset(plainIDs, platformAliases, preferredExtsForOS(osType))
 		if id == "" {
 			logLine(messages.Text(noBuildID, messages.Values{"OS": osDisplayHint(osType), "Version": version}))
+			callbacks.failed(noBuildError(osType))
 			return false
 		}
 		if aliasIdx > 0 {
@@ -359,6 +365,7 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 		archivePath := filepath.Join(downloadDir, id)
 		if err := downloadAndExtractTo(ctx, downloadClient, url, archivePath, manifest.SHA256[id], cfg, matchedTag, logger, callbacks); err != nil {
 			logLine(messages.Text(downloadErrorID, messages.Values{"URL": url, "Cause": err}))
+			callbacks.failed(err)
 			return false
 		}
 		return true
@@ -378,6 +385,7 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 		if err != nil {
 			logLine(messages.Text("logs.nightly_manifest_failed", messages.Values{"Cause": err}))
 			if isConnectionFailure(err) {
+				callbacks.failed(err)
 				return false
 			}
 		} else {
@@ -391,6 +399,7 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 		if err != nil {
 			logLine(messages.Text("logs.release_manifest_failed", messages.Values{"Version": version, "Cause": err}))
 			if isConnectionFailure(err) {
+				callbacks.failed(err)
 				return false
 			}
 		} else {
@@ -399,6 +408,7 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 		}
 	}
 
+	var lastErr error
 	for _, c := range candidates {
 		name := c.name
 		if !isPlainFileName(name) {
@@ -416,11 +426,13 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 				if ctx.Err() != nil {
 					return false
 				}
+				lastErr = err
 				// A full disk or a folder that can't be written fails every guess alike.
 				var pathErr *os.PathError
 				var linkErr *os.LinkError
 				if errors.As(err, &pathErr) || errors.As(err, &linkErr) {
 					logLine(messages.Text("logs.asset_download_failed", messages.Values{"URL": url, "Cause": err}))
+					callbacks.failed(err)
 					return false
 				}
 				continue
@@ -429,5 +441,6 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 		}
 	}
 
+	callbacks.failed(lastErr)
 	return false
 }

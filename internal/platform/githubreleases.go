@@ -110,11 +110,13 @@ func DownloadAndExtractVersionWithLogger(ctx context.Context, version string, co
 	resp, err := doGETWithRetry(ctx, httpClient, repoURL)
 	if err != nil {
 		logLine(messages.Text("logs.jgrpp_lookup_failed", messages.Values{"Version": version, "Cause": err}))
+		callbacks.failed(err)
 		return false
 	}
 	if resp.StatusCode != 200 {
 		resp.Body.Close()
 		logLine(messages.Text("logs.jgrpp_lookup_http_error", messages.Values{"Version": version, "Status": resp.StatusCode}))
+		callbacks.failed(errors.New(messages.Text("download.http_status", messages.Values{"Status": resp.StatusCode})))
 		return false
 	}
 
@@ -123,6 +125,7 @@ func DownloadAndExtractVersionWithLogger(ctx context.Context, version string, co
 	resp.Body.Close()
 	if decodeErr != nil {
 		logLine(messages.Text("logs.jgrpp_parse_failed", messages.Values{"Cause": decodeErr}))
+		callbacks.failed(decodeErr)
 		return false
 	}
 
@@ -145,6 +148,7 @@ func DownloadAndExtractVersionWithLogger(ctx context.Context, version string, co
 	asset := findReleaseAsset(assets, aliases)
 	if asset.BrowserDownloadURL == "" {
 		logLine(messages.Text("logs.no_jgrpp_asset", messages.Values{"Tag": tagName, "OS": osType}))
+		callbacks.failed(noBuildError(osType))
 		return false
 	}
 
@@ -153,6 +157,7 @@ func DownloadAndExtractVersionWithLogger(ctx context.Context, version string, co
 
 	if err := os.MkdirAll(downloadDir, 0755); err != nil {
 		logLine(messages.Text("logs.create_download_directory_failed", messages.Values{"Path": downloadDir, "Cause": err}))
+		callbacks.failed(err)
 		return false
 	}
 
@@ -160,6 +165,7 @@ func DownloadAndExtractVersionWithLogger(ctx context.Context, version string, co
 	checksum := strings.TrimPrefix(asset.Digest, "sha256:")
 	if err := downloadAndExtractTo(ctx, downloadClient, asset.BrowserDownloadURL, archivePath, checksum, config, osType, logger, callbacks); err != nil {
 		logLine(messages.Text("logs.install_failed", messages.Values{"Asset": asset.Name, "Cause": err}))
+		callbacks.failed(err)
 		return false
 	}
 	return true

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
 	"time"
 
 	"runttd/internal/domain"
@@ -135,6 +136,9 @@ func runExtractor(tool, archivePath string, cmd *exec.Cmd, logger *Logger) error
 	cmd.SysProcAttr = GetNoWindowSysProcAttr()
 	out, err := cmd.CombinedOutput()
 	logExtractOutput(logger, out)
+	if err != nil && strings.Contains(strings.ToLower(string(out)), "no space left on device") {
+		err = syscall.ENOSPC
+	}
 	if err != nil {
 		return messages.Wrap("extract.tool_failed", err, messages.Values{"Archive": filepath.Base(archivePath), "Tool": tool})
 	}

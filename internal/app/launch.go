@@ -227,13 +227,14 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 				return LaunchCancelled
 			}
 		}
-		damaged := false
+		damaged, reason := false, ""
 		callbacks := platform.DownloadCallbacks{
 			Progress: deps.OnProgress,
 			Installed: func() bool {
 				return platform.FindVersionFolderClient(platform.ClientDownloadDir(deps.Config, client), version, client, deps.Config) != ""
 			},
 			OnDamaged: func() { damaged = true },
+			OnFailed:  func(why string) { reason = why },
 			OnPhase: func(phase platform.DownloadPhase) {
 				switch phase {
 				case platform.Downloading:
@@ -257,8 +258,8 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 				deps.failed()
 				return LaunchDamagedError
 			}
-			deps.status(messages.Text("launch.download_failed", messages.Values{"Version": version}))
-			deps.Observer.LogImportant(messages.Text("logs.download_failed", messages.Values{"Version": version, "Client": client}))
+			deps.status(messages.Text("launch.download_failed", messages.Values{"Version": version, "Reason": reason}))
+			deps.Observer.LogImportant(messages.Text("logs.download_failed", messages.Values{"Version": version, "Client": client, "Reason": reason}))
 			deps.failed()
 			return LaunchVersionError
 		}
