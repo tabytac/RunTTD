@@ -36,7 +36,7 @@ See [Known issues](#known-issues) for compatibility details.
 - **Keyboard control.** Everything works from the keyboard, including the editor and Settings tabs and reordering profiles with `Alt`+`Up`/`Down`. Press `F1`, or click `?` in the header, for the full list.
 - **Update notifications.** RunTTD checks for new releases on startup and links to the download.
 - **Custom themes.** Eight accent colour presets, with light, dark and system theme modes.
-- **Multiplayer quick-join.** Store the server address, passwords and company details per profile, and the game opens straight to that server.
+- **Multiplayer quick-join.** Store the server address or invite code, passwords and company details per profile, and the game opens straight to that server.
 - **Save path loading.** Point a profile at a save folder and RunTTD loads the most recent `.sav` file in it.
 - **Installed-clients library.** See every downloaded version, its size on disk and the total space used. Bulk cleanup skips pinned installs, the offline fallback for each latest profile, and installs containing a custom profile’s executable folder. You can still remove these folders individually after a warning names the affected profiles.
 - **Profile search.** Filter the profile list by name when you have many profiles.
@@ -64,7 +64,7 @@ Each profile stores:
 | **Executable folder** | Custom client only. The folder that contains your own `openttd` executable. |
 | **Launch mode** | How the game starts: at the main menu, by loading a specific save file, by loading the newest save in a folder, or by joining a multiplayer server |
 | **Save path** | Relative path under your OpenTTD `save/` folder, for example `JGR-Saves/Japan-Game`. RunTTD loads the most recent save in that folder. It can also be an absolute path, or blank. |
-| **Server IP:Port** | Multiplayer server address, for example `play.example.com:3979` |
+| **Server address or invite code** | The multiplayer server to join, either as an address like `play.example.com:3979` or as an invite code like `+Nh3bXk2Q`. Invite codes need OpenTTD 12.0 or later. |
 | **Server password** | If the server requires one |
 | **Company number** | Which company slot to join |
 | **Company password** | If the company requires one |
@@ -116,7 +116,6 @@ Click **Settings** at the bottom of the profile list. The options sit in four ta
 - **On Linux, RunTTD only uses the generic build.** It downloads `linux-generic-amd64`, not the Debian or Ubuntu packages or the dedicated-server builds. You can still point a custom executable profile at another build you installed yourself, but dedicated-server builds are headless and won't run as a playable client.
 - **Error handling is best-effort.** If a download or extraction fails, RunTTD cleans up the partial archive, logs what went wrong when verbose logging is on, and stops rather than retrying. It does try several archive formats and URLs first.
 - **Not heavily tested across odd config combinations.** It works for the setups I use. Unusual path, version or profile combinations may cause errors.
-- **No invite-code join.** The Server IP:Port field only takes a plain `host:port`. OpenTTD's `+XXXXXXXX` invite codes don't work here, so join those servers from the in-game server browser instead.
 - **Toggling per-client subfolders does not migrate existing installs.** Switching it on or off does not move folders you already downloaded, so RunTTD won't find them in the new location and downloads them again on the next launch. It leaves the old folders where they are. Move or delete them yourself.
 
 ## Troubleshooting

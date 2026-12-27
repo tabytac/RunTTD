@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -64,6 +65,8 @@ func carryForwardAutoLaunch(oldName, newName, stored string) string {
 	}
 	return stored
 }
+
+var inviteCodeRe = regexp.MustCompile(`^\+[0-9A-Za-z]+$`)
 
 // showProfileEditor opens the editor modal; isNew creates a profile instead of editing profileIdx.
 func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
@@ -523,7 +526,12 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		if mode, _ := launchModeOptions.code(modeSelect.Selected); mode != "multiplayer" {
 			return true, ""
 		}
-		if strings.TrimSpace(ipPortEntry.Text) != "" && !strings.Contains(ipPortEntry.Text, ":") {
+		server := strings.TrimSpace(ipPortEntry.Text)
+		if strings.HasPrefix(server, "+") {
+			if !inviteCodeRe.MatchString(server) {
+				return false, messages.Text("editor.invite_code_invalid")
+			}
+		} else if server != "" && !strings.Contains(server, ":") {
 			return false, messages.Text("editor.server_ip_port_should_look_like")
 		}
 
