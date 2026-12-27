@@ -212,7 +212,7 @@ func (um *UIManager) showLibraryView() {
 	render := func(entries []domain.LibraryEntry) {
 		listBox.Objects = nil
 		var total, unusedBytes int64
-		unusedCount := 0
+		versionCount, unusedCount := 0, 0
 		var orphans []domain.LibraryEntry
 
 		if len(entries) == 0 {
@@ -229,8 +229,12 @@ func (um *UIManager) showLibraryView() {
 
 		// An orphan has no profile and a recognised client.
 		for _, e := range entries {
+			if e.Client == "" {
+				continue
+			}
+			versionCount++
 			total += e.SizeBytes
-			if len(e.ReferencedBy) == 0 && e.Client != "" {
+			if len(e.ReferencedBy) == 0 {
 				unusedCount++
 				unusedBytes += e.SizeBytes
 				orphans = append(orphans, e)
@@ -254,7 +258,7 @@ func (um *UIManager) showLibraryView() {
 
 		if unusedCount > 0 {
 			hasUnused = true
-			summary.SetText(messages.Plural("library.summary_unused", len(entries), messages.Values{"Count": len(entries), "Total": humanSize(total), "Unused": unusedCount, "Reclaimable": humanSize(unusedBytes)}))
+			summary.SetText(messages.Plural("library.summary_unused", versionCount, messages.Values{"Count": versionCount, "Total": humanSize(total), "Unused": unusedCount, "Reclaimable": humanSize(unusedBytes)}))
 			cleanupBtn.SetText(messages.Plural("library.cleanup_action", unusedCount, messages.Values{"Count": unusedCount, "Size": humanSize(unusedBytes)}))
 			cleanupBtn.OnTapped = func() {
 				um.confirmCleanup(orphans, busy, rescan)
@@ -263,7 +267,7 @@ func (um *UIManager) showLibraryView() {
 				cleanupBtn.Enable()
 			}
 		} else {
-			summary.SetText(messages.Plural("library.summary_all_used", len(entries), messages.Values{"Count": len(entries), "Total": humanSize(total)}))
+			summary.SetText(messages.Plural("library.summary_all_used", versionCount, messages.Values{"Count": versionCount, "Total": humanSize(total)}))
 			cleanupBtn.SetText(messages.Text("library.clean_up_unused"))
 			cleanupBtn.Disable()
 		}
