@@ -58,6 +58,9 @@ func runLabel(p domain.Profile, st profileStatus) string {
 	if st.client == "custom" {
 		return messages.Text("status.run_custom_build")
 	}
+	if !apppkg.IsKnownClient(st.client) {
+		return messages.Text("action.run")
+	}
 	build := buildLabel(st.client)
 	version := targetVersion(p, st)
 	if version == "" {

@@ -18,7 +18,7 @@ type LaunchResult int
 const (
 	LaunchStarted      LaunchResult = iota
 	LaunchCancelled                 // ctx was cancelled, or the confirm gate declined
-	LaunchProfileError              // the custom or install folder is unusable
+	LaunchProfileError              // the client is unknown, or the custom or install folder is unusable
 	LaunchVersionError              // the version could not be resolved, downloaded, or located
 	LaunchDamagedError              // the download did not match its published checksum
 	LaunchStartError                // the install is present but the game did not start
@@ -50,8 +50,8 @@ type LaunchDeps struct {
 	OnPhase      func(LaunchPhase, string) // synchronous phase updates, with UpdateStatus as the fallback
 	OnError      func()
 
-	// OnStartFailed receives why the game did not start, for a LaunchStartError or a
-	// download refused because it would land in the documents folder.
+	// OnStartFailed receives why the game did not start, for a LaunchStartError, an
+	// unknown client, or a download refused because it would land in the documents folder.
 	OnStartFailed func(reason error)
 
 	// InvalidateCaches is called after a download adds a new folder on disk.
@@ -152,6 +152,18 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 		}
 		deps.Observer.LogVerbose(messages.Text("logs.using_custom_folder", messages.Values{"Folder": folder}))
 		return deps.startProfile(ctx, folder, profile, client, messages.Text("launch.starting_custom"))
+	}
+
+	switch client {
+	case "jgrpp", "vanilla", "vanilla-nightly":
+	default:
+		if deps.OnStartFailed != nil {
+			deps.OnStartFailed(errors.New(messages.Text("cli.unknown_client", messages.Values{"Client": client})))
+		}
+		deps.status(messages.Text("launch.unknown_client", messages.Values{"Client": client}))
+		deps.Observer.LogImportant(messages.Text("launch.unknown_client", messages.Values{"Client": client}))
+		deps.failed()
+		return LaunchProfileError
 	}
 
 	isLatestRequest := IsLatestVersion(requested)
