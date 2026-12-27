@@ -7,16 +7,34 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
+	"unsafe"
 
 	ole "github.com/go-ole/go-ole"
-	"github.com/go-ole/go-ole/oleutil"
+	"golang.org/x/sys/windows"
 
 	"runttd/internal/messages"
 )
 
-// CreateShortcut writes a .lnk into destDir and returns its path. It drives
-// WScript.Shell through COM, the interface Explorer's own "Create shortcut" uses,
-// so the result is an ordinary shell link.
+var (
+	clsidShellLink = ole.NewGUID("{00021401-0000-0000-C000-000000000046}")
+	iidShellLinkW  = ole.NewGUID("{000214F9-0000-0000-C000-000000000046}")
+	iidPersistFile = ole.NewGUID("{0000010B-0000-0000-C000-000000000046}")
+)
+
+// Vtable indexes from shobjidl_core.h, and for persistFileSave from objidl.h.
+const (
+	linkSetDescription      = 7
+	linkSetWorkingDirectory = 9
+	linkSetArguments        = 11
+	linkSetIconLocation     = 17
+	linkSetPath             = 20
+	persistFileSave         = 6
+)
+
+// CreateShortcut writes a .lnk into destDir and returns its path. It uses IShellLinkW
+// because WScript.Shell converts text to the ANSI code page, which turns a profile name
+// in another script into question marks.
 func CreateShortcut(destDir string, spec ShortcutSpec) (path string, err error) {
 	stem, err := validateShortcutSpec(destDir, spec)
 	if err != nil {
@@ -43,42 +61,51 @@ func CreateShortcut(destDir string, spec ShortcutSpec) (path string, err error) 
 	}
 	defer ole.CoUninitialize()
 
-	shellObj, err := oleutil.CreateObject("WScript.Shell")
+	link, err := ole.CreateInstance(clsidShellLink, iidShellLinkW)
 	if err != nil {
-		return "", messages.Wrap("shortcut.wsh_unavailable", err, nil)
+		return "", messages.Wrap("shortcut.link_failed", err, nil)
 	}
-	defer shellObj.Release()
-
-	shell, err := shellObj.QueryInterface(ole.IID_IDispatch)
-	if err != nil {
-		return "", messages.Wrap("shortcut.wsh_failed", err, nil)
-	}
-	defer shell.Release()
-
-	created, err := oleutil.CallMethod(shell, "CreateShortcut", lnkPath)
-	if err != nil {
-		return "", messages.Wrap("shortcut.create_path_failed", err, messages.Values{"Path": lnkPath})
-	}
-	// ToIDispatch borrows the variant's pointer without a reference, so Release is the
-	// whole cleanup; clearing the variant too frees it twice and crashes the process.
-	link := created.ToIDispatch()
 	defer link.Release()
 
-	for _, prop := range []struct{ name, value string }{
-		{"TargetPath", spec.ExePath},
-		{"Arguments", windowsArgString(spec.Args)},
-		{"WorkingDirectory", spec.WorkDir},
-		{"Description", spec.Description},
-		{"IconLocation", spec.ExePath + ",0"},
+	for _, prop := range []struct {
+		name, value string
+		method      int
+	}{
+		{"TargetPath", spec.ExePath, linkSetPath},
+		{"Arguments", windowsArgString(spec.Args), linkSetArguments},
+		{"WorkingDirectory", spec.WorkDir, linkSetWorkingDirectory},
+		{"Description", spec.Description, linkSetDescription},
+		{"IconLocation", spec.ExePath, linkSetIconLocation},
 	} {
-		if _, err := oleutil.PutProperty(link, prop.name, prop.value); err != nil {
+		if err := callWithText(link, prop.method, prop.value); err != nil {
 			return "", messages.Wrap("shortcut.property_failed", err, messages.Values{"Property": prop.name})
 		}
 	}
-	if _, err := oleutil.CallMethod(link, "Save"); err != nil {
+
+	file, err := link.QueryInterface(iidPersistFile)
+	if err != nil {
+		return "", messages.Wrap("shortcut.link_failed", err, nil)
+	}
+	defer file.Release()
+	if err := callWithText(&file.IUnknown, persistFileSave, lnkPath); err != nil {
 		return "", messages.Wrap("shortcut.save_failed", err, messages.Values{"Path": lnkPath})
 	}
 	return lnkPath, nil
+}
+
+// callWithText calls the COM method at a vtable index that takes a string, passing 0
+// for the icon index or flag that some of them take after it.
+func callWithText(obj *ole.IUnknown, method int, text string) error {
+	value, err := windows.UTF16PtrFromString(text)
+	if err != nil {
+		return err
+	}
+	vtable := (*[linkSetPath + 1]uintptr)(unsafe.Pointer(obj.RawVTable))
+	hr, _, _ := syscall.SyscallN(vtable[method], uintptr(unsafe.Pointer(obj)), uintptr(unsafe.Pointer(value)), 0)
+	if int32(hr) < 0 {
+		return ole.NewError(hr)
+	}
+	return nil
 }
 
 // windowsArgString joins args so CommandLineToArgvW splits them back into the same
