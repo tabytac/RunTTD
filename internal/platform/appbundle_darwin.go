@@ -5,6 +5,7 @@ package platform
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 )
 
@@ -44,9 +45,15 @@ const missingGameMessage = "logs.executable_missing_mac"
 
 // findBundledGame returns the OpenTTD executable inside an .app bundle in folder, or "".
 func findBundledGame(folder string) string {
-	matches, _ := filepath.Glob(filepath.Join(folder, "*.app", "Contents", "MacOS", gameExeName))
-	if len(matches) == 0 {
-		return ""
+	entries, _ := os.ReadDir(folder)
+	for _, entry := range entries {
+		if !strings.HasSuffix(entry.Name(), ".app") {
+			continue
+		}
+		exe := filepath.Join(folder, entry.Name(), "Contents", "MacOS", gameExeName)
+		if info, err := os.Stat(exe); err == nil && !info.IsDir() {
+			return exe
+		}
 	}
-	return matches[0]
+	return ""
 }
