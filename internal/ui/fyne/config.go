@@ -74,7 +74,9 @@ func (um *UIManager) saveConfigOrWarn(next *domain.Config, selected string, save
 				um.afterSaveQuestion = nil
 				ask()
 			}
-			um.tryAutoClose()
+			if err == nil {
+				um.tryAutoClose()
+			}
 		}
 	}
 	if um.runSave != nil {

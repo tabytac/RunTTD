@@ -312,6 +312,8 @@ func (um *UIManager) OnOpenTTDStarted() {
 func (um *UIManager) tryAutoClose() {
 	if um.saveOverlay == nil && um.autoClosePending && (um.editsPending == nil || !um.editsPending()) {
 		um.autoClosePending = false
-		um.quit()
+		if um.Config.AutoCloseOnStart {
+			um.quit()
+		}
 	}
 }
