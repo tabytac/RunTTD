@@ -343,7 +343,8 @@ func (mv *mainView) refreshStatus() {
 // config, and keeps the same profile selected. A failed save keeps the old order.
 func (mv *mainView) applyReorder(from, to int) {
 	um := mv.um
-	if from == to {
+	// Another window's changes can shorten the list during a drag.
+	if n := len(um.Config.Profiles); from == to || from >= n || to > n {
 		return
 	}
 	next := um.snapshotConfig()

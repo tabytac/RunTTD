@@ -143,6 +143,10 @@ func (um *UIManager) adoptConfig(local, merged *domain.Config, positions []int, 
 	}
 	old := *um.Config
 	*um.Config = *merged
+	// A theme change redraws the list at once, so its rows must match first.
+	if um.mainView != nil {
+		um.mainView.recomputeVisible()
+	}
 	um.lastStat = nil
 	um.verbose.Store(merged.Verbose)
 	normaliseTheme(um.Config)
@@ -167,7 +171,6 @@ func (um *UIManager) adoptConfig(local, merged *domain.Config, positions []int, 
 			um.LastListSelectID = -1
 			um.LastListSelectAt = time.Time{}
 		}
-		mv.recomputeVisible()
 		mv.selectedIdx = idx
 		mv.profileList.Refresh()
 		if d := mv.displayPos(idx); d >= 0 {
