@@ -307,12 +307,12 @@ func (um *UIManager) resolveProfileStatus(profile domain.Profile) profileStatus 
 			})
 		}
 	} else {
-		key := "version|" + client + "|" + profile.Version
+		version := strings.TrimSpace(profile.Version) // as the launch does
+		key := "version|" + client + "|" + version
 		if folder, known := um.diskLookups.lookup(key); known {
 			in.installedFolderKnown = true
 			in.installedFolder = folder
 		} else {
-			version := profile.Version
 			um.startDiskLookup(key, func() string {
 				folder, _ := apppkg.ClientFindInstalled(context.Background(), client, version, &cfg)
 				return folder
