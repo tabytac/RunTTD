@@ -176,8 +176,7 @@ func downloadAndExtractTo(ctx context.Context, client *http.Client, url, archive
 }
 
 // extractIntoVersionFolder extracts archivePath into downloadDir as one versioned
-// subfolder. An archive with a single top-level folder keeps it; a flat archive, such
-// as some old JGRPP MINGW builds, is wrapped in a folder named after the archive.
+// subfolder. Flat archives and folders for a different version use the archive name.
 func extractIntoVersionFolder(archivePath, downloadDir, osTag string, logger *Logger) error {
 	tmp, err := os.MkdirTemp(downloadDir, ".extract-")
 	if err != nil {
@@ -200,13 +199,24 @@ func extractIntoVersionFolder(archivePath, downloadDir, osTag string, logger *Lo
 	src := tmp
 	name := archiveBaseName(archivePath)
 	if len(entries) == 1 && entries[0].IsDir() {
-		src = filepath.Join(tmp, entries[0].Name())
-		name = entries[0].Name()
+		folder := entries[0].Name()
+		src = filepath.Join(tmp, folder)
+		archiveVersion, folderVersion := installVersion(name), installVersion(folder)
+		if archiveVersion == "" || folderVersion == "" || strings.EqualFold(archiveVersion, folderVersion) {
+			name = folder
+		}
 	}
 
 	name = ensureOSTag(name, osTag)
 	dst := filepath.Join(downloadDir, name)
 	return swapInVersionFolder(src, dst, downloadDir, os.Rename, logger)
+}
+
+func installVersion(name string) string {
+	if tag := jgrppOSTagStart.FindStringIndex(name); tag != nil {
+		name = name[:tag[0]]
+	}
+	return parseVersionFromName(strings.TrimSuffix(name, "-win32"))
 }
 
 // swapInVersionFolder moves src to dst without losing an existing install. The old
