@@ -83,7 +83,7 @@ type UIManager struct {
 	view                  fyne.CanvasObject         // the view setView last showed, inside viewRoot
 	viewRoot              *fyne.Container           // the window content: view under the toast layer
 	initialFocus          fyne.Focusable            // focused once the first view is on screen
-	viewScroll            func(*fyne.KeyEvent) bool // the log view's paging keys; reports whether it used the key
+	viewScroll            func(*fyne.KeyEvent) bool // the scrolling keys of the log view or the open help; reports whether it used the key
 	verbose               atomic.Bool               // mirrors Config.Verbose for LogVerbose, which the game's output scanners call off the UI thread
 }
 

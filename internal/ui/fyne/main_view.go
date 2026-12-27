@@ -869,7 +869,7 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 			um.runLibraryRescan()
 			return
 		}
-		if um.viewScroll != nil && um.activeOverlay() == nil && um.viewScroll(event) {
+		if um.viewScroll != nil && um.viewScroll(event) {
 			return
 		}
 

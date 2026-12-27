@@ -131,6 +131,9 @@ func (um *UIManager) showLogView(profileIdx int) {
 
 	um.viewEscape = back
 	um.viewScroll = func(ev *fyne.KeyEvent) bool {
+		if um.activeOverlay() != nil {
+			return false
+		}
 		page := logBox.Size().Height * 0.9
 		switch ev.Name {
 		case fyne.KeyPageUp:

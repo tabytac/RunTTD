@@ -10,6 +10,14 @@ import (
 	"runttd/internal/messages"
 )
 
+// modifierName is what the keyboard calls the modifier of the view's shortcuts.
+func modifierName(m fyne.KeyModifier) string {
+	if m == fyne.KeyModifierSuper {
+		return messages.Text("key.command")
+	}
+	return messages.Text("key.control")
+}
+
 // showHelp opens the status legend and shortcut list in a popover with its top
 // left at pos.
 func (um *UIManager) showHelp(pos fyne.Position) {
@@ -27,6 +35,7 @@ func (um *UIManager) showHelp(pos fyne.Position) {
 		newSetupWarning(), widget.NewLabel(messages.Text("help.setup_issue_see_the_profiles_details")),
 	)
 
+	modifier := messages.Values{"Modifier": modifierName(fyne.KeyModifierShortcutDefault)}
 	key := func(k string) fyne.CanvasObject {
 		l := widget.NewLabel(k)
 		l.TextStyle = fyne.TextStyle{Monospace: true}
@@ -37,28 +46,60 @@ func (um *UIManager) showHelp(pos fyne.Position) {
 		key(messages.Text("key.enter")), widget.NewLabel(messages.Text("help.run_the_selected_profile")),
 		key(messages.Text("key.arrows")), widget.NewLabel(messages.Text("help.select_a_profile")),
 		key(messages.Text("key.reorder")), widget.NewLabel(messages.Text("help.move_the_selected_profile")),
-		key(messages.Text("key.delete")), widget.NewLabel(messages.Text("help.delete_it_ctrl_z_restores_it")),
-		key(messages.Text("key.new")), widget.NewLabel(messages.Text("profile.new")),
-		key(messages.Text("key.duplicate")), widget.NewLabel(messages.Text("help.duplicate_profile")),
-		key(messages.Text("key.find")), widget.NewLabel(messages.Text("help.search_profiles")),
-		key(messages.Text("key.settings")), widget.NewLabel(messages.Text("settings.title")),
+		key(messages.Text("key.delete")), widget.NewLabel(messages.Text("help.delete_it_undo_restores_it", modifier)),
+		key(messages.Text("key.new", modifier)), widget.NewLabel(messages.Text("profile.new")),
+		key(messages.Text("key.duplicate", modifier)), widget.NewLabel(messages.Text("help.duplicate_profile")),
+		key(messages.Text("key.find", modifier)), widget.NewLabel(messages.Text("help.search_profiles")),
+		key(messages.Text("key.settings", modifier)), widget.NewLabel(messages.Text("settings.title")),
 		key(messages.Text("key.refresh")), widget.NewLabel(messages.Text("help.check_installs_and_updates_again")),
 		key(messages.Text("key.escape")), widget.NewLabel(messages.Text("help.clear_the_search_or_go_back")),
 		key(messages.Text("key.help")), widget.NewLabel(messages.Text("help.this_help")),
 	)
 
-	content := container.NewVBox(
-		container.NewGridWithColumns(2,
-			container.NewVBox(NewSectionHeader(messages.Text("help.profile_status")), status),
-			container.NewVBox(NewSectionHeader(messages.Text("help.keyboard")), keys),
-		),
-		mutedLabel(messages.Text("help.right_click_a_profile_to_edit")),
+	columns := container.NewGridWithColumns(2,
+		container.NewVBox(NewSectionHeader(messages.Text("help.profile_status")), status),
+		container.NewVBox(NewSectionHeader(messages.Text("help.keyboard")), keys),
 	)
+	scroll := container.NewVScroll(container.NewVBox(columns, mutedLabel(messages.Text("help.right_click_a_profile_to_edit"))))
 	c := um.Window.Canvas()
-	pop := widget.NewPopUp(container.NewPadded(content), c)
+	pop := widget.NewPopUp(container.NewPadded(scroll), c)
 	// Keep it inside the window: it opens under a button at the far right.
-	size, pad := pop.MinSize(), theme.Padding()
+	pad := theme.Padding()
+	limit := c.Size().Subtract(fyne.NewSquareSize(2 * pad))
+	if pop.MinSize().Width > limit.Width {
+		columns.Layout = layout.NewVBoxLayout()
+	}
+	size := pop.MinSize()
+	size.Height += scroll.Content.MinSize().Height - scroll.MinSize().Height
+	size = size.Min(limit)
+	pop.Resize(size)
 	pos.X = max(pad, min(pos.X, c.Size().Width-size.Width-pad))
 	pos.Y = max(pad, min(pos.Y, c.Size().Height-size.Height-pad))
 	pop.ShowAtPosition(pos)
+
+	um.viewScroll = func(ev *fyne.KeyEvent) bool {
+		if um.activeOverlay() != pop {
+			return false
+		}
+		const line = 40
+		y, page := scroll.Offset.Y, scroll.Size().Height*0.9
+		switch ev.Name {
+		case fyne.KeyUp:
+			y -= line
+		case fyne.KeyDown:
+			y += line
+		case fyne.KeyPageUp:
+			y -= page
+		case fyne.KeyPageDown:
+			y += page
+		case fyne.KeyHome:
+			y = 0
+		case fyne.KeyEnd:
+			y = scroll.Content.MinSize().Height
+		default:
+			return false
+		}
+		scroll.ScrollToOffset(fyne.NewPos(0, y)) // clamps to the content
+		return true
+	}
 }

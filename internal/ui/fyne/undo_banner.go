@@ -103,7 +103,9 @@ func (mv *mainView) refreshUndoBanner() {
 		mv.undoBand.Hide()
 		return
 	}
-	mv.undoLabel.SetText(messages.Text("profiles.deleted", messages.Values{"Name": mv.um.undoProfile.Name}))
+	mv.undoLabel.SetText(messages.Text("profiles.deleted", messages.Values{
+		"Name": mv.um.undoProfile.Name, "Modifier": modifierName(fyne.KeyModifierShortcutDefault),
+	}))
 	mv.undoBand.Show()
 	mv.undoBand.Refresh()
 }
