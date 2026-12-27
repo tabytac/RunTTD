@@ -50,7 +50,8 @@ type LaunchDeps struct {
 	OnPhase      func(LaunchPhase, string) // synchronous phase updates, with UpdateStatus as the fallback
 	OnError      func()
 
-	// OnStartFailed receives why the game did not start, for a LaunchStartError.
+	// OnStartFailed receives why the game did not start, for a LaunchStartError or a
+	// download refused because it would land in the documents folder.
 	OnStartFailed func(reason error)
 
 	// InvalidateCaches is called after a download adds a new folder on disk.
@@ -192,6 +193,17 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 	deps.status(messages.Text("launch.finding_install"))
 	versionFolder := platform.FindVersionFolderClient(platform.ClientDownloadDir(deps.Config, client), version, client, deps.Config)
 	if versionFolder == "" {
+		// Startup stops checking this when the drive is slow, so a launch can get here.
+		if platform.DownloadsIntoDocs(deps.Config) {
+			docs := deps.Config.DocsBasePath
+			deps.Observer.LogImportant(messages.Text("logs.downloads_into_docs", messages.Values{"Version": version, "Docs": docs}))
+			if deps.OnStartFailed != nil {
+				deps.OnStartFailed(errors.New(messages.Text("cli.downloads_into_docs", messages.Values{"Docs": docs})))
+			}
+			deps.status(messages.Text("launch.downloads_into_docs"))
+			deps.failed()
+			return LaunchVersionError
+		}
 		deps.status(messages.Text("launch.preparing_download"))
 		deps.Observer.LogImportant(messages.Text("logs.downloading_version", messages.Values{"Version": version, "Client": client}))
 		// Pre-1.2.0 vanilla builds have no bundled graphics.
