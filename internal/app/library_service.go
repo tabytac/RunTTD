@@ -5,6 +5,7 @@ import (
 	"context"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -125,9 +126,16 @@ func BuildLibrary(ctx context.Context, cfg *domain.Config) []domain.LibraryEntry
 
 	refs := map[string][]string{} // folder path to profile names
 	for _, p := range cfg.Profiles {
+		addPath := func(path string) {
+			addInstallReferences(refs, resolvedInstalls, scanned, p.Name, path)
+		}
+		if p.SavePath != "" {
+			addPath(platform.ResolveProfileSavePath(cfg.DocsBasePath, p.SavePath))
+		}
+		addPath(platform.ResolveProfileConfigOverride(cfg.DocsBasePath, p.ConfigFilePath))
 		client := EffectiveClient(p.Client, cfg.DefaultClient)
 		if client == "custom" {
-			addCustomInstallReferences(refs, resolvedInstalls, scanned, p)
+			addPath(strings.TrimSpace(p.CustomExecutablePath))
 			continue
 		}
 		version := strings.TrimSpace(p.Version)
@@ -143,7 +151,7 @@ func BuildLibrary(ctx context.Context, cfg *domain.Config) []domain.LibraryEntry
 		} else {
 			folder = platform.FindVersionFolderClient(platform.ClientDownloadDir(cfg, client), version, client, cfg)
 		}
-		if folder != "" {
+		if folder != "" && !slices.Contains(refs[folder], p.Name) {
 			refs[folder] = append(refs[folder], p.Name)
 		}
 	}
@@ -158,32 +166,31 @@ func BuildLibrary(ctx context.Context, cfg *domain.Config) []domain.LibraryEntry
 	return out
 }
 
-func addCustomInstallReferences(refs map[string][]string, resolvedInstalls map[string]string, scanned []domain.InstalledVersion, profile domain.Profile) {
-	folder := strings.TrimSpace(profile.CustomExecutablePath)
-	if folder == "" {
+func addInstallReferences(refs map[string][]string, resolvedInstalls map[string]string, scanned []domain.InstalledVersion, name, path string) {
+	if path == "" {
 		return
 	}
-	folder, err := filepath.Abs(folder)
+	path, err := filepath.Abs(path)
 	if err != nil {
 		return
 	}
-	resolvedFolder, _ := platform.ResolveExistingPath(folder)
+	resolvedPath, _ := platform.ResolveExistingPath(path)
 	for _, v := range scanned {
 		install, err := filepath.Abs(v.Path)
 		if err != nil {
 			continue
 		}
-		inside := platform.PathWithin(install, folder)
-		if !inside && resolvedFolder != "" {
+		inside := platform.PathWithin(install, path)
+		if !inside && resolvedPath != "" {
 			resolvedInstall, cached := resolvedInstalls[install]
 			if !cached {
 				resolvedInstall, _ = platform.ResolveExistingPath(install)
 				resolvedInstalls[install] = resolvedInstall
 			}
-			inside = resolvedInstall != "" && platform.PathWithin(resolvedInstall, resolvedFolder)
+			inside = resolvedInstall != "" && platform.PathWithin(resolvedInstall, resolvedPath)
 		}
-		if inside {
-			refs[v.Path] = append(refs[v.Path], profile.Name)
+		if inside && !slices.Contains(refs[v.Path], name) {
+			refs[v.Path] = append(refs[v.Path], name)
 		}
 	}
 }
