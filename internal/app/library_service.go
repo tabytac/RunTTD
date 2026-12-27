@@ -151,9 +151,7 @@ func BuildLibrary(ctx context.Context, cfg *domain.Config) []domain.LibraryEntry
 		} else {
 			folder = platform.FindVersionFolderClient(platform.ClientDownloadDir(cfg, client), version, client, cfg)
 		}
-		if folder != "" && !slices.Contains(refs[folder], p.Name) {
-			refs[folder] = append(refs[folder], p.Name)
-		}
+		addPath(folder)
 	}
 
 	out := make([]domain.LibraryEntry, 0, len(scanned))
