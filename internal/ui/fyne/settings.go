@@ -234,7 +234,7 @@ func (um *UIManager) showSettingsView() {
 	parentDirEntry.SetText(um.Config.ParentDir)
 	parentDirEntry.SetPlaceHolder(messages.Text("settings.parent_folder_placeholder"))
 	parentDirEntry.Validator = func(s string) error {
-		if strings.TrimSpace(s) == "" {
+		if typedPath(s) == "" {
 			return errors.New("required")
 		}
 		return nil
@@ -252,7 +252,7 @@ func (um *UIManager) showSettingsView() {
 	docsBasePathEntry.SetText(um.Config.DocsBasePath)
 	docsBasePathEntry.SetPlaceHolder(messages.Text("settings.docs_folder_placeholder"))
 	docsBasePathEntry.Validator = func(s string) error {
-		if strings.TrimSpace(s) == "" {
+		if typedPath(s) == "" {
 			return errors.New("required")
 		}
 		return nil
@@ -277,6 +277,7 @@ func (um *UIManager) showSettingsView() {
 	var docsCheckTimer *time.Timer
 	var docsCheckGuard debounceGuard
 	updateDocsValidation := func(path string) {
+		path = typedPath(path)
 		if docsCheckTimer != nil {
 			docsCheckTimer.Stop()
 		}
@@ -480,7 +481,7 @@ func (um *UIManager) showSettingsView() {
 	statusLabel.Importance = widget.LowImportance
 
 	saveSettings := func() {
-		if strings.TrimSpace(parentDirEntry.Text) == "" || strings.TrimSpace(docsBasePathEntry.Text) == "" || folders.same {
+		if typedPath(parentDirEntry.Text) == "" || typedPath(docsBasePathEntry.Text) == "" || folders.same {
 			return // backstop; the disabled button is the main guard
 		}
 		now := current()
@@ -502,8 +503,8 @@ func (um *UIManager) showSettingsView() {
 		prevSubfolderPerClient := um.Config.SubfolderPerClient
 		preVanilla, preNightly, preJgrpp := vanillaMirrorEntry.Text, nightlyMirrorEntry.Text, jgrppApiUrlEntry.Text
 
-		um.Config.ParentDir = strings.TrimSpace(parentDirEntry.Text)
-		um.Config.DocsBasePath = strings.TrimSpace(docsBasePathEntry.Text)
+		um.Config.ParentDir = typedPath(parentDirEntry.Text)
+		um.Config.DocsBasePath = typedPath(docsBasePathEntry.Text)
 		um.Config.JgrppApiUrl = jgrppApiUrlEntry.Text
 		um.Config.OSType = osTypeLabelToValue(osDetected, osTypeSelect.Selected)
 		um.Config.AutoCloseOnStart = autoCloseCheck.Checked
@@ -573,10 +574,10 @@ func (um *UIManager) showSettingsView() {
 	// updateState gates Save; Fyne validates only Entry, so wire new required fields in here.
 	updateState = func(string) {
 		switch {
-		case strings.TrimSpace(parentDirEntry.Text) == "":
+		case typedPath(parentDirEntry.Text) == "":
 			statusLabel.SetText(messages.Text("settings.enter_a_parent_folder_to_continue"))
 			saveBtn.Disable()
-		case strings.TrimSpace(docsBasePathEntry.Text) == "":
+		case typedPath(docsBasePathEntry.Text) == "":
 			statusLabel.SetText(messages.Text("settings.enter_a_documents_folder_to_continue"))
 			saveBtn.Disable()
 		case folders.same:

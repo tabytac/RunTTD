@@ -93,7 +93,7 @@ func (um *UIManager) browseConfigPath(docsBase, startPath string) (string, error
 // browseDirectory opens a Zenity directory picker and writes the chosen path
 // into entry; onDone, which may be nil, runs on the UI thread once it closes.
 func (um *UIManager) browseDirectory(entry *widget.Entry, title, logLabel string, onDone func()) {
-	startText := entry.Text // read on the UI thread; the user can type while the picker is open
+	startText := typedPath(entry.Text) // read on the UI thread; the user can type while the picker is open
 	go func() {
 		runtime.LockOSThread()
 		defer runtime.UnlockOSThread()

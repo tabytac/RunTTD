@@ -28,6 +28,15 @@ func valueOrDefault(val, def string) string {
 	return val
 }
 
+// typedPath cleans a path from a field. Explorer's "Copy as path" wraps it in quotes.
+func typedPath(s string) string {
+	s = strings.TrimSpace(s)
+	if len(s) > 1 && s[0] == '"' && s[len(s)-1] == '"' {
+		s = strings.TrimSpace(s[1 : len(s)-1])
+	}
+	return s
+}
+
 // trimSavePrefix strips leading save/ or save\ segments. The launch path joins
 // SavePath to docs/save, so a stored "save/" prefix would appear twice.
 func trimSavePrefix(p string) string {
@@ -324,7 +333,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		browseConfigBtn.Disable() // stops a second picker opening on top of this one
 		// Read widgets and config on the UI thread; both can change during the pick.
 		docsBase := um.Config.DocsBasePath
-		startPath := strings.TrimSpace(configFileEntry.Text)
+		startPath := typedPath(configFileEntry.Text)
 		if startPath == "" && docsBase != "" {
 			startPath = filepath.Join(docsBase, "openttd.cfg")
 		} else if startPath != "" && !filepath.IsAbs(startPath) && docsBase != "" {
@@ -380,7 +389,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	var browseFileBtn *dialogButton
 	browseFileBtn = newDialogButton(messages.Text("editor.browse_file"), func() {
 		browseFileBtn.Disable()
-		docsBase, startPath := um.Config.DocsBasePath, savePathEntry.Text
+		docsBase, startPath := um.Config.DocsBasePath, typedPath(savePathEntry.Text)
 		if startPath == "" {
 			if docsBase != "" {
 				startPath = filepath.Join(docsBase, "save")
@@ -411,7 +420,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	var browseFolderBtn *dialogButton
 	browseFolderBtn = newDialogButton(messages.Text("editor.browse_folder"), func() {
 		browseFolderBtn.Disable()
-		docsBase, startPath := um.Config.DocsBasePath, savePathEntry.Text
+		docsBase, startPath := um.Config.DocsBasePath, typedPath(savePathEntry.Text)
 		if startPath == "" {
 			if docsBase != "" {
 				startPath = filepath.Join(docsBase, "save")
@@ -516,7 +525,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		}
 
 		if cli == "custom" {
-			if strings.TrimSpace(customFolderEntry.Text) == "" {
+			if typedPath(customFolderEntry.Text) == "" {
 				return false, messages.Text("editor.a_custom_client_needs_an_executable")
 			}
 		} else if strings.TrimSpace(versionEntry.Text) == "" {
@@ -559,12 +568,12 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		}
 
 		// Read widgets now, on the UI thread; the timer callback runs off it and uses only these strings.
-		configPath := configFileEntry.Text
+		configPath := typedPath(configFileEntry.Text)
 		docsBase := um.Config.DocsBasePath
 		// Only file and folder modes use the save path; resolve it as launch does.
 		mode, _ := launchModeOptions.code(modeSelect.Selected)
 		checkSave := mode == "file" || mode == "folder"
-		rawSave := trimSavePrefix(strings.TrimSpace(savePathEntry.Text))
+		rawSave := trimSavePrefix(typedPath(savePathEntry.Text))
 		saveBase := filepath.Join(docsBase, "save")
 
 		pathCheckTimer = um.startDebounce(300*time.Millisecond, func() {
@@ -597,13 +606,13 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		profile.Client = selectedClient
 		if selectedClient == "custom" {
 			profile.Version = ""
-			profile.CustomExecutablePath = strings.TrimSpace(customFolderEntry.Text)
+			profile.CustomExecutablePath = typedPath(customFolderEntry.Text)
 		} else {
 			profile.Version = storedVersion(selectedClient, versionEntry.Text)
 			profile.CustomExecutablePath = ""
 		}
 
-		profile.SavePath = trimSavePrefix(strings.TrimSpace(savePathEntry.Text))
+		profile.SavePath = trimSavePrefix(typedPath(savePathEntry.Text))
 		profile.ServerIpPort = strings.TrimSpace(ipPortEntry.Text)
 		profile.ServerPassword = serverPassEntry.Text
 		profile.ServerCompanyNumber = strings.TrimSpace(companyNumEntry.Text)
@@ -615,7 +624,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 
 		profile.NewGRFScanMode, _ = newgrfOptions.code(newgrfRadio.Selected)
 
-		configPath := strings.TrimSpace(configFileEntry.Text)
+		configPath := typedPath(configFileEntry.Text)
 		if configPath != "" && um.Config.DocsBasePath != "" && filepath.IsAbs(configPath) {
 			if rel, err := filepath.Rel(um.Config.DocsBasePath, configPath); err == nil && !strings.HasPrefix(rel, "..") {
 				configPath = rel

@@ -37,7 +37,7 @@ func (f *folderCheck) start(parent, docs string, perClient bool) {
 	f.setSame(false)
 	f.pending = true
 	gen := f.guard.next()
-	cfg := &domain.Config{ParentDir: parent, DocsBasePath: docs, SubfolderPerClient: perClient}
+	cfg := &domain.Config{ParentDir: typedPath(parent), DocsBasePath: typedPath(docs), SubfolderPerClient: perClient}
 	f.timer = f.um.startDebounce(300*time.Millisecond, func() {
 		same := platform.DownloadsIntoDocs(cfg)
 		fyne.Do(func() {

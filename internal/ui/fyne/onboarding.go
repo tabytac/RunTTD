@@ -3,7 +3,6 @@ package fyne
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"fyne.io/fyne/v2"
@@ -82,8 +81,8 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 
 	// validate backs up the Continue handler; updateState's disabled button and hint are the main guard.
 	validate := func() bool {
-		return strings.TrimSpace(parentDirEntry.Text) != "" &&
-			strings.TrimSpace(docsBasePathEntry.Text) != "" &&
+		return typedPath(parentDirEntry.Text) != "" &&
+			typedPath(docsBasePathEntry.Text) != "" &&
 			!folders.same &&
 			defaultClientSelect.Selected != ""
 	}
@@ -97,8 +96,8 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 			return
 		}
 
-		um.Config.ParentDir = strings.TrimSpace(parentDirEntry.Text)
-		um.Config.DocsBasePath = strings.TrimSpace(docsBasePathEntry.Text)
+		um.Config.ParentDir = typedPath(parentDirEntry.Text)
+		um.Config.DocsBasePath = typedPath(docsBasePathEntry.Text)
 		um.Config.SubfolderPerClient = subfolderCheck.Checked
 		um.Config.AutoCloseOnStart = autoCloseCheck.Checked
 		// validate() guarantees a selection, so this lookup always hits.
@@ -149,6 +148,7 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 	var docsCheckTimer *time.Timer
 	var docsCheckGuard debounceGuard
 	updateDocsValidation := func(path string) {
+		path = typedPath(path)
 		if docsCheckTimer != nil {
 			docsCheckTimer.Stop()
 		}
@@ -182,10 +182,10 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 	// updateState gates Continue on the required inputs, and the hint names what is missing.
 	updateState = func(_ string) {
 		switch {
-		case strings.TrimSpace(parentDirEntry.Text) == "":
+		case typedPath(parentDirEntry.Text) == "":
 			statusLabel.SetText(messages.Text("settings.enter_a_parent_folder_to_continue"))
 			continueBtn.Disable()
-		case strings.TrimSpace(docsBasePathEntry.Text) == "":
+		case typedPath(docsBasePathEntry.Text) == "":
 			statusLabel.SetText(messages.Text("settings.enter_a_documents_folder_to_continue"))
 			continueBtn.Disable()
 		case folders.same:
