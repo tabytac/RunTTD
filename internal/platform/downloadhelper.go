@@ -27,6 +27,10 @@ const (
 type DownloadCallbacks struct {
 	Progress ProgressFunc
 	OnPhase  func(DownloadPhase) // called synchronously before the GET and before extraction
+
+	// Installed is asked once this process owns the download folder. Another RunTTD may
+	// have installed the version meanwhile, and its game may already be running.
+	Installed func() bool
 }
 
 func (c *DownloadCallbacks) phase(phase DownloadPhase) {
@@ -104,6 +108,9 @@ func downloadAndExtractTo(ctx context.Context, client *http.Client, url, archive
 		return err
 	}
 	defer finish()
+	if callbacks != nil && callbacks.Installed != nil && callbacks.Installed() {
+		return nil
+	}
 	archivePath = filepath.Join(work, filepath.Base(archivePath))
 	dlCtx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)

@@ -198,6 +198,9 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 		}
 		callbacks := platform.DownloadCallbacks{
 			Progress: deps.OnProgress,
+			Installed: func() bool {
+				return platform.FindVersionFolderClient(platform.ClientDownloadDir(deps.Config, client), version, client, deps.Config) != ""
+			},
 			OnPhase: func(phase platform.DownloadPhase) {
 				switch phase {
 				case platform.Downloading:
