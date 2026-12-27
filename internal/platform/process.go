@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"runttd/internal/domain"
 	"runttd/internal/messages"
@@ -218,12 +219,41 @@ func buildLaunchArgs(profile domain.Profile, saveFile, configPath string, allowC
 
 	// Toggling extra args off skips them but keeps their text on the profile.
 	if profile.ExtraArgs != "" && !profile.ExtraArgsDisabled {
-		fields := stripDedicatedConfigArgs(strings.Fields(profile.ExtraArgs))
+		fields := stripDedicatedConfigArgs(splitExtraArgs(profile.ExtraArgs))
 		args = append(args, fields...)
 		hasExtraArgs = len(fields) > 0
 	}
 
 	return args, options, hasExtraArgs
+}
+
+func splitExtraArgs(text string) []string {
+	if !strings.ContainsRune(text, '"') {
+		return strings.Fields(text)
+	}
+	var fields []string
+	var field strings.Builder
+	quoted, started := false, false
+	for _, r := range text {
+		switch {
+		case r == '"':
+			quoted = !quoted
+			started = true
+		case !quoted && unicode.IsSpace(r):
+			if started {
+				fields = append(fields, field.String())
+				field.Reset()
+				started = false
+			}
+		default:
+			field.WriteRune(r)
+			started = true
+		}
+	}
+	if started {
+		fields = append(fields, field.String())
+	}
+	return fields
 }
 
 // dedicatedConfigFlags maps each flag stripped from extra args to whether it also
