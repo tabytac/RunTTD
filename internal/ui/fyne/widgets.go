@@ -1,8 +1,12 @@
 package fyne
 
 import (
+	"image/color"
+
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/driver/desktop"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 	fyneadvancedlist "github.com/dweymouth/fyne-advanced-list"
 )
@@ -115,7 +119,7 @@ func (l *profileList) moveFocusRow(row widget.ListItemID) {
 // Fyne delivers a key to the focused widget or the canvas, never both, so a
 // focused stock button would block the view's accelerators.
 type viewButton struct {
-	widget.Button
+	accentButton
 	onKey func(*fyne.KeyEvent)
 }
 
@@ -309,11 +313,58 @@ func (c *dialogCheck) TypedKey(key *fyne.KeyEvent) {
 	c.Check.TypedKey(key)
 }
 
+// accentButton is a Button that outlines itself while focused if it has the accent
+// fill, which hides Fyne's own mark: a tint in the same accent colour.
+type accentButton struct {
+	widget.Button
+	focused bool
+}
+
+func (b *accentButton) FocusGained() {
+	b.focused = true
+	b.Button.FocusGained()
+}
+
+func (b *accentButton) FocusLost() {
+	b.focused = false
+	b.Button.FocusLost()
+}
+
+func (b *accentButton) CreateRenderer() fyne.WidgetRenderer {
+	ring := canvas.NewRectangle(color.Transparent)
+	ring.StrokeWidth = 2
+	ring.Hide()
+	return &accentButtonRenderer{WidgetRenderer: b.Button.CreateRenderer(), b: b, ring: ring}
+}
+
+type accentButtonRenderer struct {
+	fyne.WidgetRenderer
+	b    *accentButton
+	ring *canvas.Rectangle
+}
+
+func (r *accentButtonRenderer) Layout(size fyne.Size) {
+	r.WidgetRenderer.Layout(size)
+	r.ring.Move(fyne.NewSquareOffsetPos(2))
+	r.ring.Resize(size.Subtract(fyne.NewSquareSize(4)))
+}
+
+func (r *accentButtonRenderer) Refresh() {
+	r.ring.StrokeColor = theme.Color(theme.ColorNameForegroundOnPrimary)
+	r.ring.CornerRadius = theme.InputRadiusSize()
+	r.ring.Hidden = !r.b.focused || r.b.Importance != widget.HighImportance
+	r.WidgetRenderer.Refresh()
+}
+
+func (r *accentButtonRenderer) Objects() []fyne.CanvasObject {
+	return append(r.WidgetRenderer.Objects(), r.ring)
+}
+
 // dialogButton is a Button that routes Escape to a modal's cancel action, so a
 // focused button doesn't swallow it. Enter activates this button, like Space,
 // instead of the modal's default action.
 type dialogButton struct {
-	widget.Button
+	accentButton
 	onEscape  func()
 	onRefresh func() // F5; set only by the library view's buttons
 }
