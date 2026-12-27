@@ -184,6 +184,7 @@ func runHeadless(cfg *domain.Config, logPath string, profile domain.Profile, opt
 	obs := &consoleObserver{logger: logger, verbose: cfg.Verbose}
 
 	var waitForGame func() int
+	var startFailure error
 	result := launchPipeline(context.Background(), profile, app.LaunchDeps{
 		Config:       cfg,
 		Logger:       logger,
@@ -194,9 +195,13 @@ func runHeadless(cfg *domain.Config, logPath string, profile domain.Profile, opt
 			fmt.Fprintln(os.Stderr, message)
 			return false
 		},
+		OnStartFailed:    func(err error) { startFailure = err },
 		OnProcessStarted: func(w func() int) { waitForGame = w },
 	})
 	if code, reason := headlessFailure(result); reason != "" {
+		if startFailure != nil {
+			reason = messages.Text("cli.open_failed_reason", messages.Values{"Cause": startFailure})
+		}
 		fmt.Fprintln(os.Stderr, messages.Text("cli.message", messages.Values{"Message": reason}))
 		opts.showFailure(reason, "startup.profile_failed_title")
 		return code

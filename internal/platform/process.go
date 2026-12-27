@@ -55,7 +55,8 @@ func FindGameExecutable(folder string) string {
 func neverStarted() int { return -1 }
 
 // StartOpenTTD starts the game and returns an optional, repeatable wait function that
-// returns the exit code, or -1 if the game never started or was signalled.
+// returns the exit code, or -1 if the game never started or was signalled. The error
+// can name the executable or its folder, but never the arguments, which hold passwords.
 // DETACHED_PROCESS only detaches the console, so the parent keeps the handle a wait needs.
 func StartOpenTTD(
 	ctx context.Context,
@@ -64,7 +65,7 @@ func StartOpenTTD(
 	docsBasePath string,
 	allowCompanyPassword bool,
 	obs ProcessObserver,
-) (bool, func() int) {
+) (func() int, error) {
 	var saveFile string
 
 	switch profile.LaunchMode {
@@ -92,7 +93,7 @@ func StartOpenTTD(
 			id = "logs.executable_missing_mac"
 		}
 		obs.LogImportant(messages.Text(id, messages.Values{"Folder": versionFolder}))
-		return false, neverStarted
+		return neverStarted, errors.New(messages.Text("launch.no_executable", messages.Values{"Folder": versionFolder}))
 	}
 
 	configPath := ResolveProfileConfigOverride(docsBasePath, profile.ConfigFilePath)
@@ -112,7 +113,7 @@ func StartOpenTTD(
 
 	if err := cmd.Start(); err != nil {
 		obs.LogImportant(messages.Text("logs.start_failed", messages.Values{"Cause": err}))
-		return false, neverStarted
+		return neverStarted, err
 	}
 
 	obs.LogImportant(messages.Text("logs.game_started"))
@@ -142,10 +143,10 @@ func StartOpenTTD(
 		}
 		close(exited) // publishes exitCode to every waiter, however late
 	}()
-	return true, func() int {
+	return func() int {
 		<-exited
 		return exitCode
-	}
+	}, nil
 }
 
 func readGameOutput(stream io.Reader, logLine func(string)) {

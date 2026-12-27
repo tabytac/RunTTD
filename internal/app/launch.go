@@ -50,6 +50,9 @@ type LaunchDeps struct {
 	OnPhase      func(LaunchPhase, string) // synchronous phase updates, with UpdateStatus as the fallback
 	OnError      func()
 
+	// OnStartFailed receives why the game did not start, for a LaunchStartError.
+	OnStartFailed func(reason error)
+
 	// InvalidateCaches is called after a download adds a new folder on disk.
 	InvalidateCaches func()
 
@@ -94,8 +97,11 @@ func (d LaunchDeps) confirm(message string) bool {
 
 func (d LaunchDeps) execute(versionFolder string, profile domain.Profile, client string) LaunchResult {
 	// Cancelling the download must never kill a running game.
-	started, wait := platform.StartOpenTTD(context.Background(), versionFolder, profile, d.Config.DocsBasePath, ClientSupportsCompanyPassword(client), d.Observer)
-	if !started {
+	wait, err := platform.StartOpenTTD(context.Background(), versionFolder, profile, d.Config.DocsBasePath, ClientSupportsCompanyPassword(client), d.Observer)
+	if err != nil {
+		if d.OnStartFailed != nil {
+			d.OnStartFailed(err)
+		}
 		d.status(messages.Text("launch.start_failed"))
 		d.failed()
 		return LaunchStartError
