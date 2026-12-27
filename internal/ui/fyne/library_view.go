@@ -396,15 +396,19 @@ func (um *UIManager) libraryRow(e domain.LibraryEntry, launch func(domain.Librar
 	revealBtn.OnTapped = func() { um.revealPath(revealBtn, e.Path, revealFolder) }
 	revealBtn.Icon = theme.FolderOpenIcon()
 	revealBtn.Importance = widget.LowImportance
-	deleteBtn := um.newLibraryButton(messages.Text("action.delete"), func() {
-		um.confirmDeleteOne(e, busy, afterChange)
-	})
-	deleteBtn.Icon = theme.DeleteIcon()
-	deleteBtn.Importance = widget.LowImportance // red is kept for the confirm dialog
+	actions := container.NewHBox(launchBtn, revealBtn)
+	// An unrecognised folder may hold something else of the user's, such as another game.
+	if e.Client != "" {
+		deleteBtn := um.newLibraryButton(messages.Text("action.delete"), func() {
+			um.confirmDeleteOne(e, busy, afterChange)
+		})
+		deleteBtn.Icon = theme.DeleteIcon()
+		deleteBtn.Importance = widget.LowImportance // red is kept for the confirm dialog
+		actions.Add(deleteBtn)
+	}
 
 	titleRow := container.NewHBox(titleObjects...)
 	left := container.NewVBox(titleRow, meta)
-	actions := container.NewHBox(launchBtn, revealBtn, deleteBtn)
 
 	bar := canvas.NewRectangle(barColor)
 	bar.SetMinSize(fyne.NewSize(4, 1))
