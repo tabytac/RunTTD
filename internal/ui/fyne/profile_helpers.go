@@ -95,7 +95,11 @@ func uniqueProfileName(profiles []domain.Profile, base string) string {
 
 func profileIntent(p domain.Profile, marker string) (caption, target string) {
 	values := messages.Values{"Target": marker}
-	switch p.LaunchMode {
+	mode := p.LaunchMode
+	if (mode == "file" || mode == "folder") && strings.TrimSpace(p.SavePath) == "" {
+		mode = "" // the launch has nothing to load
+	}
+	switch mode {
 	case "file":
 		return messages.Text("intent.file", values), filepath.Base(p.SavePath)
 	case "folder":
