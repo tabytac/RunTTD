@@ -3,6 +3,7 @@ package platform
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"time"
 
 	"runttd/internal/domain"
 	"runttd/internal/messages"
@@ -22,6 +24,10 @@ type ProcessObserver interface {
 	LogImportant(msg string)
 	OnStarted()
 }
+
+// outputDrainTimeout bounds the wait for output after the game exits. A program the game
+// started, such as a browser, can inherit its pipes and hold them open for hours.
+var outputDrainTimeout = 5 * time.Second
 
 // neverStarted is the wait function handed back for a game that never ran.
 func neverStarted() int { return -1 }
@@ -88,8 +94,10 @@ func StartOpenTTD(
 	}))
 	cmd.SysProcAttr = GetDetachedSysProcAttr()
 
-	stdout, _ := cmd.StdoutPipe()
-	stderr, _ := cmd.StderrPipe()
+	stdout, stdoutWriter := io.Pipe()
+	stderr, stderrWriter := io.Pipe()
+	cmd.Stdout, cmd.Stderr = stdoutWriter, stderrWriter
+	cmd.WaitDelay = outputDrainTimeout
 
 	if err := cmd.Start(); err != nil {
 		obs.LogImportant(messages.Text("logs.start_failed", messages.Values{"Cause": err}))
@@ -109,9 +117,11 @@ func StartOpenTTD(
 	exited := make(chan struct{})
 	exitCode := -1
 	go func() {
-		// Wait closes both pipes, so drain the game's final lines first.
+		err := cmd.Wait()
+		stdoutWriter.Close()
+		stderrWriter.Close()
 		readers.Wait()
-		if err := cmd.Wait(); err != nil {
+		if err != nil && !errors.Is(err, exec.ErrWaitDelay) {
 			obs.LogImportant(messages.Text("logs.game_exit_error", messages.Values{"Cause": err}))
 		} else {
 			obs.LogVerbose(messages.Text("logs.game_exited"))
