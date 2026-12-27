@@ -36,16 +36,21 @@ func MergeConfig(base, local, disk *Config) (*Config, []int) {
 	out.WindowWidth = mergeValue(base.WindowWidth, local.WindowWidth, disk.WindowWidth)
 	out.WindowHeight = mergeValue(base.WindowHeight, local.WindowHeight, disk.WindowHeight)
 
-	localKeys := profileKeys(base.Profiles, local.Profiles, disk.Profiles, len(base.Profiles))
-	diskKeys := profileKeys(base.Profiles, disk.Profiles, local.Profiles, len(base.Profiles)+len(localKeys))
+	localKeys := profileKeys(base.Profiles, local.Profiles, disk.Profiles, len(base.Profiles), true)
+	diskKeys := profileKeys(base.Profiles, disk.Profiles, local.Profiles, len(base.Profiles)+len(localKeys), false)
 	profiles := make(map[int]Profile)
 	for i, k := range diskKeys {
 		profiles[k] = disk.Profiles[i]
 	}
 	for i, k := range localKeys {
-		if k >= len(base.Profiles) || local.Profiles[i] != base.Profiles[k] {
-			profiles[k] = local.Profiles[i]
+		if k < len(base.Profiles) && local.Profiles[i] == base.Profiles[k] {
+			continue
 		}
+		if k < len(base.Profiles) && nameReused(base.Profiles, disk.Profiles, diskKeys, k) {
+			k = len(base.Profiles) + len(localKeys) + len(diskKeys) + i
+			localKeys[i] = k
+		}
+		profiles[k] = local.Profiles[i]
 	}
 	for k, p := range base.Profiles {
 		if !slices.Contains(localKeys, k) && profiles[k] == p {
@@ -128,9 +133,26 @@ func startupKey(cfg *Config, keys []int) int {
 
 func sameName(a, b string) bool { return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b)) }
 
+// nameReused reports whether disk renamed base profile k and gave its old name
+// to a different one, which an edit of k must not overwrite.
+func nameReused(base, disk []Profile, diskKeys []int, k int) bool {
+	renamed, replaced := false, false
+	for i, p := range disk {
+		b := base[k]
+		if diskKeys[i] == k {
+			replaced = sameName(p.Name, b.Name) && p != b
+			continue
+		}
+		b.Name = p.Name
+		renamed = renamed || diskKeys[i] >= len(base) && p == b
+	}
+	return renamed && replaced
+}
+
 // A replacement in place can be a deletion followed by an unrelated addition.
-// Guessing a rename in that case could overwrite the other window's edit.
-func profileKeys(base, profiles, other []Profile, firstNew int) []int {
+// Guessing a rename in that case could overwrite the other window's edit, so
+// only this window's own rows, saved one change at a time, get sameSlot.
+func profileKeys(base, profiles, other []Profile, firstNew int, own bool) []int {
 	keys := make([]int, len(profiles))
 	used := make([]bool, len(base))
 	for i, p := range profiles {
@@ -152,7 +174,7 @@ func profileKeys(base, profiles, other []Profile, firstNew int) []int {
 			if used[j] {
 				continue
 			}
-			sameSlot := len(base) == len(profiles) && i == j && slices.Contains(other, b)
+			sameSlot := own && len(base) == len(profiles) && i == j && slices.Contains(other, b)
 			if slices.ContainsFunc(other, func(o Profile) bool { return sameName(o.Name, b.Name) && o != b }) {
 				continue
 			}
