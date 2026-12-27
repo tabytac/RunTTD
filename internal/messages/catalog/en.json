@@ -88,6 +88,7 @@
   "download.reason_connection_lost": "the connection was lost. Try again",
   "download.reason_disk_full": "the disk is full",
   "download.reason_folder": "RunTTD can't write to the download folder. Check the parent folder in Settings",
+  "download.reason_in_use": "the files could not be moved into place. Another program may be using them. Try again",
   "download.reason_no_build": "there is no {{.OS}} build of this version",
   "download.reason_offline": "RunTTD can't reach the download server. Check your internet connection",
   "download.reason_unpack": "the file could not be unpacked. See Logs for the details",

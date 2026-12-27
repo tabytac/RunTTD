@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -408,7 +409,7 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 		}
 	}
 
-	var lastErr error
+	var lastErr error = httpStatusError(http.StatusNotFound)
 	for _, c := range candidates {
 		name := c.name
 		if !isPlainFileName(name) {
@@ -426,12 +427,15 @@ func DownloadAndExtractVersionForClientWithLogger(ctx context.Context, version, 
 				if ctx.Err() != nil {
 					return false
 				}
+				if errors.Is(err, httpStatusError(http.StatusNotFound)) {
+					continue // a wrong guess says nothing about why a right one failed
+				}
 				lastErr = err
+				logLine(messages.Text("logs.asset_download_failed", messages.Values{"URL": url, "Cause": err}))
 				// A full disk or a folder that can't be written fails every guess alike.
 				var pathErr *os.PathError
 				var linkErr *os.LinkError
-				if errors.As(err, &pathErr) || errors.As(err, &linkErr) {
-					logLine(messages.Text("logs.asset_download_failed", messages.Values{"URL": url, "Cause": err}))
+				if isDiskFull(err) || errors.As(err, &pathErr) || errors.As(err, &linkErr) {
 					callbacks.failed(err)
 					return false
 				}

@@ -54,6 +54,12 @@ func (c *DownloadCallbacks) failed(err error) {
 	}
 }
 
+type httpStatusError int
+
+func (e httpStatusError) Error() string {
+	return messages.Text("download.http_status", messages.Values{"Status": int(e)})
+}
+
 // downloadFailureReason names the common causes in plain words and returns any other error as it is.
 func downloadFailureReason(err error) string {
 	var pathErr *os.PathError
@@ -63,10 +69,13 @@ func downloadFailureReason(err error) string {
 	switch {
 	case isDiskFull(err):
 		return messages.Text("download.reason_disk_full")
-	case errors.As(err, &pathErr), errors.As(err, &linkErr), errors.Is(err, os.ErrPermission):
-		return messages.Text("download.reason_folder")
-	case errors.As(err, &exitErr):
+	// The unpacking program itself could not start.
+	case errors.As(err, &exitErr), errors.As(err, &pathErr) && pathErr.Op == "fork/exec":
 		return messages.Text("download.reason_unpack")
+	case errors.As(err, &linkErr):
+		return messages.Text("download.reason_in_use")
+	case errors.As(err, &pathErr), errors.Is(err, os.ErrPermission):
+		return messages.Text("download.reason_folder")
 	case isConnectionFailure(err):
 		return messages.Text("download.reason_offline")
 	case errors.As(err, &opErr), errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF), errors.Is(err, context.DeadlineExceeded):
@@ -159,7 +168,7 @@ func downloadAndExtractTo(ctx context.Context, client *http.Client, url, archive
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		return errors.New(messages.Text("download.http_status", messages.Values{"Status": resp.StatusCode}))
+		return httpStatusError(resp.StatusCode)
 	}
 
 	file, err := os.Create(archivePath)
