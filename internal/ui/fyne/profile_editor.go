@@ -499,14 +499,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 
 	statusLabel := widget.NewLabel("")
 	statusLabel.Wrapping = fyne.TextWrapWord
-	showStatus := func(message string) {
-		statusLabel.SetText(message)
-		if message == "" {
-			statusLabel.Hide()
-		} else {
-			statusLabel.Show()
-		}
-	}
+	showStatus := statusLabel.SetText
 	var editDialog *widget.PopUp
 
 	validate := func() (bool, string) {
@@ -710,7 +703,8 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		{messages.Text("profile.advanced"), theme.SettingsIcon(), advancedScroll},
 	}, onEscape)
 
-	form := container.NewBorder(statusLabel, nil, nil, nil, tabs)
+	// An empty label keeps its line, so the form stays put when a message appears.
+	form := container.NewBorder(nil, statusLabel, nil, nil, tabs)
 
 	saveBtn = newDialogButton(messages.Text("action.save"), func() { saveProfile(false) }, onEscape)
 	saveAndRunBtn = newDialogButton(messages.Text("editor.save_run"), func() { saveProfile(true) }, onEscape)
