@@ -80,6 +80,9 @@ func rowCaption(p domain.Profile, st profileStatus, defaultClient string) string
 		if st.customExeMissing {
 			return messages.Text("status.custom_client_executable_not_found")
 		}
+		if strings.TrimSpace(p.CustomExecutablePath) == "" {
+			return messages.Text("status.custom_client_folder_not_set")
+		}
 		if st.state == DotRed {
 			return messages.Text("status.custom_client_folder_not_found")
 		}
@@ -120,6 +123,9 @@ func statusSentence(p domain.Profile, st profileStatus) string {
 	case DotRed:
 		if st.customExeMissing {
 			return messages.Text("status.custom_executable_missing")
+		}
+		if st.client == "custom" && strings.TrimSpace(p.CustomExecutablePath) == "" {
+			return messages.Text("status.custom_folder_not_set")
 		}
 		if st.client == "custom" {
 			return messages.Text("status.the_custom_executable_folder_was_not")
