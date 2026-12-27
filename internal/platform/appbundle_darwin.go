@@ -39,3 +39,14 @@ func bundleConfigDir() (string, bool) {
 	}
 	return filepath.Join(dir, "RunTTD"), true
 }
+
+const missingGameMessage = "logs.executable_missing_mac"
+
+// findBundledGame returns the OpenTTD executable inside an .app bundle in folder, or "".
+func findBundledGame(folder string) string {
+	matches, _ := filepath.Glob(filepath.Join(folder, "*.app", "Contents", "MacOS", gameExeName))
+	if len(matches) == 0 {
+		return ""
+	}
+	return matches[0]
+}

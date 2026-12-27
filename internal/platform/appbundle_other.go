@@ -6,3 +6,7 @@ package platform
 func bundleConfigDir() (string, bool) { return "", false }
 
 func onReadOnlyVolume(string) bool { return false }
+
+const missingGameMessage = "logs.executable_missing"
+
+func findBundledGame(string) string { return "" }

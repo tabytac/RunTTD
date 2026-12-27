@@ -4,6 +4,8 @@ package platform
 
 import "syscall"
 
+const gameExeName = "openttd.exe"
+
 // GetDetachedSysProcAttr returns attributes that detach the child so it outlives the launcher.
 func GetDetachedSysProcAttr() *syscall.SysProcAttr {
 	return &syscall.SysProcAttr{

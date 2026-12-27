@@ -4,10 +4,8 @@ import (
 	"errors"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"time"
 
@@ -327,60 +325,4 @@ func parseOSTag(name string) string {
 		return strings.ToLower(m[1])
 	}
 	return ""
-}
-
-// linuxFileManagers are tried in order when xdg-open has no directory handler, as
-// under WSLg, which ships no desktop session or file manager.
-var linuxFileManagers = []string{"nautilus", "dolphin", "thunar", "nemo", "pcmanfm", "caja"}
-
-// RevealInFileManager opens path in the OS file manager. It must not set the
-// no-window SysProcAttr, which hides the Explorer window; Start still returns nil,
-// so the click does nothing.
-func RevealInFileManager(path string) error {
-	switch runtime.GOOS {
-	case "windows":
-		return exec.Command("explorer", path).Start()
-	case "darwin":
-		return exec.Command("open", path).Start()
-	default:
-		return revealLinux(path)
-	}
-}
-
-// revealFileLinuxTarget returns the parent directory of path, since Linux file
-// managers lack a portable select flag.
-func revealFileLinuxTarget(path string) string {
-	return filepath.Dir(path)
-}
-
-// RevealFileInFileManager opens the folder containing path with the file selected
-// on Windows and macOS; on Linux it only opens the folder.
-func RevealFileInFileManager(path string) error {
-	switch runtime.GOOS {
-	case "windows":
-		return exec.Command("explorer", "/select,"+path).Start()
-	case "darwin":
-		return exec.Command("open", "-R", path).Start()
-	default:
-		return revealLinux(revealFileLinuxTarget(path))
-	}
-}
-
-// revealLinux tries xdg-open, then each of linuxFileManagers. It waits on xdg-open
-// so a non-zero "no handler" exit counts as failure.
-func revealLinux(path string) error {
-	if _, err := exec.LookPath("xdg-open"); err == nil {
-		if err := exec.Command("xdg-open", path).Run(); err == nil {
-			return nil
-		}
-	}
-	for _, fm := range linuxFileManagers {
-		if _, err := exec.LookPath(fm); err != nil {
-			continue
-		}
-		if err := exec.Command(fm, path).Start(); err == nil {
-			return nil
-		}
-	}
-	return errors.New(messages.Text("library.no_file_manager", messages.Values{"Path": path, "Managers": strings.Join(linuxFileManagers, ", ")}))
 }

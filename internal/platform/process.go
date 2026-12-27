@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -32,23 +31,12 @@ var outputDrainTimeout = 5 * time.Second
 // FindGameExecutable returns the OpenTTD executable a launch from folder would run,
 // or "" when it holds none.
 func FindGameExecutable(folder string) string {
-	exeName := "openttd"
-	if runtime.GOOS == "windows" {
-		exeName = "openttd.exe"
-	}
-	exePath := filepath.Join(folder, exeName)
+	exePath := filepath.Join(folder, gameExeName)
 	// A folder of the same name, such as the Linux user-data folder, is not the game.
 	if info, err := os.Stat(exePath); err == nil && !info.IsDir() {
 		return exePath
 	}
-	// macOS keeps the binary inside an .app bundle.
-	if runtime.GOOS == "darwin" {
-		appGlob, _ := filepath.Glob(filepath.Join(folder, "*.app", "Contents", "MacOS", "openttd"))
-		if len(appGlob) > 0 {
-			return appGlob[0]
-		}
-	}
-	return ""
+	return findBundledGame(folder)
 }
 
 // neverStarted is the wait function handed back for a game that never ran.
@@ -88,11 +76,7 @@ func StartOpenTTD(
 
 	exePath := FindGameExecutable(versionFolder)
 	if exePath == "" {
-		id := "logs.executable_missing"
-		if runtime.GOOS == "darwin" {
-			id = "logs.executable_missing_mac"
-		}
-		obs.LogImportant(messages.Text(id, messages.Values{"Folder": versionFolder}))
+		obs.LogImportant(messages.Text(missingGameMessage, messages.Values{"Folder": versionFolder}))
 		return neverStarted, errors.New(messages.Text("launch.no_executable", messages.Values{"Folder": versionFolder}))
 	}
 

@@ -219,16 +219,6 @@ func runHeadless(cfg *domain.Config, logPath string, profile domain.Profile, opt
 	return exitUsage
 }
 
-func setupGuiOutput() {
-	if runtime.GOOS == "windows" {
-		f, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
-		if err == nil {
-			os.Stdout = f
-			os.Stderr = f
-		}
-	}
-}
-
 // defaultConfigPaths resolves the platform-specific default paths. Its GOOS branch
 // is the sanctioned exception to build-tagged files, so domain stays platform-free.
 func defaultConfigPaths() (parentDir, docsBasePath string) {

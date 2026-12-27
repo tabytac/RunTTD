@@ -7,32 +7,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"time"
 
 	"runttd/internal/domain"
 	"runttd/internal/messages"
 )
-
-// DefaultOSType returns the release asset OS tag for the running platform.
-func DefaultOSType() string {
-	switch runtime.GOOS {
-	case "windows":
-		switch runtime.GOARCH {
-		case "386":
-			return "windows-win32"
-		case "arm64":
-			return "windows-arm64"
-		default:
-			return "windows-win64"
-		}
-	case "darwin":
-		return "macos-universal"
-	default:
-		return "linux-generic-amd64"
-	}
-}
 
 // resolveOSType returns the lowercased OS tag, or the detected default when blank.
 // Match assets against it, never raw cfg.OSType, since an empty tag substring-matches everything.
@@ -177,28 +157,7 @@ func ExtractArchive(archivePath, destDir string, logger *Logger) error {
 	if strings.HasSuffix(archivePath, ".dmg") {
 		return ExtractDMG(archivePath, destDir)
 	}
-	// .zip
-	if runtime.GOOS == "windows" {
-		// Paths go in through the environment, never the script text: PowerShell also reads
-		// U+2018 to U+201B as quotes, so a path quoted in the script can break out of it.
-		// Silencing $ProgressPreference keeps the progress bar out of the captured output.
-		// Without Stop, Expand-Archive skips a folder it cannot create and still exits 0.
-		// Its clean-up then fails too, so print all of $Error to show the first cause.
-		script := "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; " +
-			"try { Expand-Archive -LiteralPath $env:RUNTTD_ARCHIVE -DestinationPath ([WildcardPattern]::Escape($env:RUNTTD_DEST)) -Force } " +
-			"catch { $Error | ForEach-Object { \"$_\" }; exit 1 }"
-		cmd := exec.Command("powershell", "-NoProfile", "-Command", script)
-		cmd.Env = append(os.Environ(), "RUNTTD_ARCHIVE="+archivePath, "RUNTTD_DEST="+destDir)
-		cmd.SysProcAttr = GetNoWindowSysProcAttr()
-		out, err := cmd.CombinedOutput()
-		logExtractOutput(logger, out)
-		if err != nil {
-			return messages.Wrap("extract.expand_archive_failed", err, messages.Values{"Archive": filepath.Base(archivePath)})
-		}
-		return nil
-	}
-	cmd := exec.Command("unzip", "-q", archivePath, "-d", destDir)
-	return runExtractor("unzip", archivePath, cmd, logger)
+	return extractZip(archivePath, destDir, logger)
 }
 
 // ExtractDMG mounts a DMG and copies its .app bundles into a folder under destDir

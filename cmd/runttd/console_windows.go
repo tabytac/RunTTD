@@ -42,3 +42,12 @@ func stdHandleValid(nStdHandle int) bool {
 	t, err := syscall.GetFileType(h)
 	return err == nil && t != syscall.FILE_TYPE_UNKNOWN
 }
+
+// setupGuiOutput drops output for a window, as the -H=windowsgui build has no console.
+func setupGuiOutput() {
+	f, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+	if err == nil {
+		os.Stdout = f
+		os.Stderr = f
+	}
+}
