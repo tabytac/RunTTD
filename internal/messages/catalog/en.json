@@ -413,6 +413,7 @@
   "onboarding.default_client_required": "Default client (required)",
   "onboarding.downloads_into_docs": "RunTTD was set to install game clients into your documents folder, {{.Docs}}, among your saves and NewGRFs. Choose a different parent folder below. Nothing has been moved or deleted. Games you already installed stay in {{.Parent}}. You can move them to the new folder by hand or download them again.",
   "onboarding.intro": "Confirm your installation folders and preferences to get started.",
+  "onboarding.no_openttd_cfg_yet": "No openttd.cfg here yet. That's normal for a new setup, because OpenTTD creates the file when it first runs.",
   "onboarding.preferences": "Preferences",
   "onboarding.subfolders_help": "RunTTD keeps each client's downloads in its own folder. It's easiest to choose this before downloading any clients. You can change it later in Settings.",
   "onboarding.title": "Set up RunTTD · {{.Version}}",

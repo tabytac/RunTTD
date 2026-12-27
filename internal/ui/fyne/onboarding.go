@@ -40,10 +40,13 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 	docsBasePathEntry.SetText(um.Config.DocsBasePath)
 	docsBasePathEntry.SetPlaceHolder(messages.Text("settings.docs_folder_placeholder"))
 
-	validationIcon := widget.NewIcon(theme.CancelIcon())
+	validationIcon := widget.NewIcon(theme.ConfirmIcon())
 	validationIcon.Hide()
-	validationLabel := mutedLabel("")
+	validationLabel := mutedLabel(messages.Text("settings.openttd_cfg_found"))
 	validationLabel.Hide()
+	noCfgHint := mutedLabel(messages.Text("onboarding.no_openttd_cfg_yet"))
+	noCfgHint.Wrapping = fyne.TextWrapWord
+	noCfgHint.Hide()
 
 	var docsBasePathBtn *dialogButton
 	docsBasePathBtn = newDialogButton(messages.Text("action.browse"), func() {
@@ -153,6 +156,7 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 			docsCheckGuard.next() // drop any running check; there is nothing to show
 			validationIcon.Hide()
 			validationLabel.Hide()
+			noCfgHint.Hide()
 			return
 		}
 		gen := docsCheckGuard.next()
@@ -164,14 +168,14 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 					return // superseded by a newer check
 				}
 				if statErr == nil {
-					validationIcon.SetResource(theme.ConfirmIcon())
-					validationLabel.SetText(messages.Text("settings.openttd_cfg_found"))
+					validationIcon.Show()
+					validationLabel.Show()
+					noCfgHint.Hide()
 				} else {
-					validationIcon.SetResource(theme.CancelIcon())
-					validationLabel.SetText(messages.Text("settings.no_openttd_cfg_here"))
+					validationIcon.Hide()
+					validationLabel.Hide()
+					noCfgHint.Show()
 				}
-				validationIcon.Show()
-				validationLabel.Show()
 			})
 		})
 	}
@@ -234,6 +238,7 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 			messages.Text("settings.docs_folder_description"),
 			container.NewBorder(nil, nil, nil, container.NewHBox(validationIcon, validationLabel, docsBasePathBtn), docsBasePathEntry),
 		),
+		noCfgHint,
 		NewSectionHeader(messages.Text("onboarding.preferences")),
 		NewLabeledField(
 			messages.Text("onboarding.default_client_required"),
