@@ -163,6 +163,10 @@ func (um *UIManager) showThemeCustomizer(pos fyne.Position) {
 	)
 
 	pop = widget.NewPopUp(container.NewPadded(content), um.Window.Canvas())
-	pop.Resize(pop.MinSize()) // a popover never sized takes every tap as one outside it
+	// Fyne tells a tap inside from one outside by the size and position given here, not
+	// by where it draws the menu to fit the window.
+	size := pop.MinSize()
+	pos.X = min(pos.X, um.Window.Canvas().Size().Width-size.Width)
+	pop.Resize(size)
 	pop.ShowAtPosition(pos)
 }
