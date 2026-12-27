@@ -17,6 +17,7 @@ import (
 // out only an idle body so a slow transfer can finish.
 var downloadClient = &http.Client{
 	Transport: &http.Transport{
+		Proxy: http.ProxyFromEnvironment,
 		DialContext: (&net.Dialer{
 			Timeout: 15 * time.Second,
 		}).DialContext,
