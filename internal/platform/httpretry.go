@@ -5,9 +5,11 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"runttd/internal/messages"
@@ -123,12 +125,20 @@ func isConnectionFailure(err error) bool {
 
 // doGETWithRetry GETs url, retrying only transport errors, 429 and 5xx with
 // context-aware backoff. Any other response, such as 404, is returned unchanged, and
-// an insecure URL or redirect fails at once. The caller must close the returned Body.
+// an insecure URL or redirect fails at once. So does a timeout before any connection:
+// a host that drops packets would cost every attempt its full wait. The caller must
+// close the returned Body.
 func doGETWithRetry(ctx context.Context, client *http.Client, url string) (*http.Response, error) {
 	var lastErr error
 	totalAttempts := len(retryBackoffs) + 1
 
 	var nextDelay time.Duration
+
+	var connected atomic.Bool
+	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
+		GetConn: func(string) { connected.Store(false) },
+		GotConn: func(httptrace.GotConnInfo) { connected.Store(true) },
+	})
 
 	for attempt := 0; attempt < totalAttempts; attempt++ {
 		if attempt > 0 {
@@ -157,6 +167,10 @@ func doGETWithRetry(ctx context.Context, client *http.Client, url string) (*http
 		if err != nil {
 			var insecure *insecureURLError
 			if errors.As(err, &insecure) {
+				return nil, err
+			}
+			var netErr net.Error
+			if errors.As(err, &netErr) && netErr.Timeout() && !connected.Load() {
 				return nil, err
 			}
 			lastErr = err
