@@ -17,7 +17,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          # Not ubuntu-latest: the binary needs the build machine's glibc or a newer one.
+          - os: ubuntu-22.04
             platform: linux-amd64
             goos: linux
             goarch: amd64
@@ -95,7 +96,7 @@ jobs:
           if [[ "${{ matrix.os }}" == "windows-latest" ]]; then
             RELEASE_FILE="RunTTD-${PLATFORM}.exe"
             cp "$BINARY" "$RELEASE_FILE"
-          elif [[ "${{ matrix.os }}" == "ubuntu-latest" ]]; then
+          elif [[ "${{ matrix.os }}" == "ubuntu-22.04" ]]; then
             RELEASE_FILE="RunTTD-${PLATFORM}.tar.gz"
             tar -czf "$RELEASE_FILE" "$BINARY"
           else
