@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"slices"
+	"sync"
 	"time"
 
 	"runttd/internal/messages"
@@ -15,7 +16,12 @@ func SaveChanges(path string, base, local *Config) (*Config, []int, error) {
 	return saveChanges(path, base, local, tryConfigLock)
 }
 
+// saveTurn keeps this window's own saves apart where files can't be locked.
+var saveTurn sync.Mutex
+
 func saveChanges(path string, base, local *Config, tryLock func(string) (*os.File, error)) (*Config, []int, error) {
+	saveTurn.Lock()
+	defer saveTurn.Unlock()
 	deadline := time.Now().Add(2 * time.Second)
 	for {
 		lock, err := tryLock(path + ".lock")
