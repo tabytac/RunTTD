@@ -80,6 +80,10 @@ func StartOpenTTD(
 		obs.LogImportant(messages.Text(missingGameMessage, messages.Values{"Folder": versionFolder}))
 		return neverStarted, errors.New(messages.Text("launch.no_executable", messages.Values{"Folder": versionFolder}))
 	}
+	exePath, err := filepath.Abs(exePath)
+	if err != nil {
+		return neverStarted, err
+	}
 
 	configPath := ResolveProfileConfigOverride(docsBasePath, profile.ConfigFilePath)
 
