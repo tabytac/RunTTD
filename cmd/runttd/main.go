@@ -342,7 +342,7 @@ func main() {
 			fmt.Print(usageText)
 			os.Exit(exitOK)
 		}
-		fmt.Fprint(os.Stderr, messages.Text("cli.invalid_usage", messages.Values{"Error": err, "Help": usageText}))
+		fmt.Fprint(os.Stderr, messages.Text("cli.invalid_usage", messages.Values{"Error": err}))
 		os.Exit(exitUsage)
 	}
 	if opts.showVersion {
