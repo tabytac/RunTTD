@@ -3,11 +3,8 @@
 package platform
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
-
-	"runttd/internal/messages"
 )
 
 // CreateShortcut writes an XDG .desktop entry into destDir and returns its path.
@@ -36,10 +33,7 @@ func CreateShortcut(destDir string, spec ShortcutSpec) (string, error) {
 	b.WriteString("Terminal=false\n")
 	b.WriteString("Categories=Game;\n")
 
-	if err := os.WriteFile(path, []byte(b.String()), 0o755); err != nil {
-		return "", messages.Wrap("shortcut.write_failed", err, messages.Values{"Path": path})
-	}
-	return path, nil
+	return writeShortcutFile(path, b.String(), spec.Replace)
 }
 
 // desktopValue escapes the characters the desktop-entry spec reserves inside a

@@ -3,11 +3,8 @@
 package platform
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
-
-	"runttd/internal/messages"
 )
 
 // CreateShortcut writes a double-clickable .command script into destDir and returns
@@ -34,10 +31,7 @@ func CreateShortcut(destDir string, spec ShortcutSpec) (string, error) {
 	}
 	b.WriteString("\n")
 
-	if err := os.WriteFile(path, []byte(b.String()), 0o755); err != nil {
-		return "", messages.Wrap("shortcut.write_failed", err, messages.Values{"Path": path})
-	}
-	return path, nil
+	return writeShortcutFile(path, b.String(), spec.Replace)
 }
 
 // posixQuote wraps s in single quotes, which the shell takes literally, closing

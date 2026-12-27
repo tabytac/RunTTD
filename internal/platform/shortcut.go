@@ -13,6 +13,10 @@ import (
 // disk image is ejected or the app quits.
 var ErrShortcutNeedsInstall = errors.New(messages.Text("shortcut.install_required"))
 
+// ErrShortcutExists means a file already has the shortcut's name and was left alone.
+// CreateShortcut returns that file's path with it.
+var ErrShortcutExists = errors.New(messages.Text("shortcut.exists"))
+
 // ShortcutDir returns the folder profile shortcuts go in: the Desktop for a macOS app
 // bundle, which must not be written to, else the executable's folder.
 func ShortcutDir(exePath string) (string, error) {
@@ -38,6 +42,7 @@ type ShortcutSpec struct {
 	Args        []string // arguments handed to ExePath
 	WorkDir     string   // working directory the shortcut launches in
 	Description string   // tooltip or comment; may be empty
+	Replace     bool     // overwrite a file of the same name instead of failing with ErrShortcutExists
 }
 
 // shortcutNameReplacer maps every character Windows forbids in a filename, plus

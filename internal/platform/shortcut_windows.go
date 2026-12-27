@@ -4,6 +4,8 @@ package platform
 
 import (
 	"errors"
+	"io/fs"
+	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -87,10 +89,42 @@ func CreateShortcut(destDir string, spec ShortcutSpec) (path string, err error) 
 		return "", messages.Wrap("shortcut.link_failed", err, nil)
 	}
 	defer file.Release()
-	if err := callWithText(&file.IUnknown, persistFileSave, lnkPath); err != nil {
+	save := func(path string) error { return callWithText(&file.IUnknown, persistFileSave, path) }
+	if spec.Replace {
+		err = save(lnkPath)
+	} else {
+		err = saveUnlessExists(lnkPath, save)
+	}
+	if errors.Is(err, fs.ErrExist) {
+		return lnkPath, ErrShortcutExists
+	}
+	if err != nil {
 		return "", messages.Wrap("shortcut.save_failed", err, messages.Values{"Path": lnkPath})
 	}
 	return lnkPath, nil
+}
+
+// saveUnlessExists saves under a spare name and moves the result into place, since
+// IPersistFile always overwrites. The move fails with fs.ErrExist when path is taken.
+func saveUnlessExists(path string, save func(string) error) error {
+	spare, err := os.CreateTemp(filepath.Dir(path), "*.lnk")
+	if err != nil {
+		return err
+	}
+	spare.Close()
+	defer os.Remove(spare.Name())
+	if err := save(spare.Name()); err != nil {
+		return err
+	}
+	from, err := windows.UTF16PtrFromString(spare.Name())
+	if err != nil {
+		return err
+	}
+	to, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return err
+	}
+	return windows.MoveFileEx(from, to, 0)
 }
 
 // callWithText calls the COM method at a vtable index that takes a string, passing 0

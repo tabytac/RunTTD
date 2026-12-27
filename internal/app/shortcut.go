@@ -18,8 +18,9 @@ func ProfileShortcutArgs(profileName string) []string {
 
 // GenerateProfileShortcut writes a desktop shortcut for one profile, in the folder
 // platform.ShortcutDir picks, and returns the file it wrote. An empty title falls
-// back to the profile name.
-func GenerateProfileShortcut(profile domain.Profile, title string) (string, error) {
+// back to the profile name. Without replace, a taken file name returns that file's path
+// and platform.ErrShortcutExists.
+func GenerateProfileShortcut(profile domain.Profile, title string, replace bool) (string, error) {
 	exePath, err := runningExecutable()
 	if err != nil {
 		return "", messages.Wrap("shortcut.exe_lookup_failed", err, nil)
@@ -39,6 +40,7 @@ func GenerateProfileShortcut(profile domain.Profile, title string) (string, erro
 		ExePath: exePath,
 		Args:    ProfileShortcutArgs(profile.Name),
 		WorkDir: exeDir,
+		Replace: replace,
 		// The title is free text, so record the profile name here.
 		Description: messages.Text("shortcut.description", messages.Values{"Profile": profile.Name}),
 	})
