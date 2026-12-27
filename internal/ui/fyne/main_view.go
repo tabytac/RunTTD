@@ -30,6 +30,9 @@ type mainView struct {
 	// Quick-launch uses the real index, so filtering only changes the display.
 	visibleIdx []int
 	filterText string
+	// enterSelects makes Enter in the search field pick the first match, until
+	// the user has picked a profile since typing.
+	enterSelects bool
 
 	// Launch-band state.
 	launchInProgress bool
@@ -122,6 +125,7 @@ func (mv *mainView) selectProfile(idx int) {
 
 func (mv *mainView) handleRowTap(idx int) {
 	um := mv.um
+	mv.enterSelects = false
 	now := time.Now()
 	if idx == mv.selectedIdx && idx == um.LastListSelectID && now.Sub(um.LastListSelectAt) < 450*time.Millisecond {
 		um.LastListSelectAt = time.Time{}
@@ -378,6 +382,7 @@ func (mv *mainView) stepSelection(delta int) {
 	if len(mv.visibleIdx) == 0 {
 		return
 	}
+	mv.enterSelects = false
 	d := mv.displayPos(mv.selectedIdx)
 	switch {
 	case d < 0 && delta > 0:
@@ -554,6 +559,7 @@ func (mv *mainView) buildProfileList() {
 				mv.launchIndex(idx)
 			}
 			btn.onSelect = func() {
+				mv.enterSelects = false
 				if d := mv.displayPos(idx); d >= 0 {
 					mv.profileList.Select(widget.ListItemID(d))
 				}
@@ -722,6 +728,7 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 
 	mv.searchEntry.OnChanged = func(s string) {
 		mv.filterText = s
+		mv.enterSelects = strings.TrimSpace(s) != ""
 		mv.recomputeVisible()
 		// Reordering a filtered subset is ambiguous, so drag works only with no filter.
 		mv.profileList.EnableDragging = strings.TrimSpace(s) == ""
@@ -739,9 +746,13 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 	// clearSearch unfocuses the Entry so quick-launch keys reach the canvas again.
 	mv.searchEntry.onEscape = mv.clearSearch
 	mv.searchEntry.onStep = mv.stepSelection
-	// The hint under the list promises Enter runs the selection, so it must work while filtering too.
 	mv.searchEntry.onEnter = func() {
-		if mv.selectionSurvivesFilter() {
+		switch {
+		case len(mv.visibleIdx) == 0:
+		case mv.enterSelects:
+			mv.enterSelects = false
+			mv.profileList.Select(0)
+		case mv.selectionSurvivesFilter():
 			mv.runSelected()
 		}
 	}
