@@ -118,11 +118,17 @@ func statusSentence(p domain.Profile, st profileStatus) string {
 		if st.client == "custom" {
 			return messages.Text("status.the_custom_executable_folder_was_not")
 		}
+		if st.checkFailed {
+			return messages.Text("status.check_failed_not_installed", messages.Values{"Build": build})
+		}
 		if v := targetVersion(p, st); v != "" {
 			return messages.Text("status.download_version", messages.Values{"Build": build, "Version": v})
 		}
 		return messages.Text("status.download_latest", messages.Values{"Build": build})
 	default:
+		if st.checkFailed && st.installed != "" {
+			return messages.Text("status.check_failed_using_installed", messages.Values{"Build": build, "Installed": st.installed})
+		}
 		return messages.Text("status.checking_what_is_installed")
 	}
 }

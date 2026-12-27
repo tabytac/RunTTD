@@ -232,6 +232,8 @@ type profileStatus struct {
 	client    string // effective client ID
 	installed string // version of the folder a launch would use
 	upstream  string // newest upstream tag on a "latest" profile's track
+
+	checkFailed bool // the last lookup of a "latest" profile's newest version failed
 }
 
 // resolveDotState is resolveProfileStatus for callers that only need the dot.
@@ -322,6 +324,7 @@ func (um *UIManager) resolveProfileStatus(profile domain.Profile) profileStatus 
 	ukey := upstreamKey(client, track)
 	if e, fresh := um.upstream.get(ukey); fresh {
 		in.cacheState = e.state
+		st.checkFailed = e.state == failedUpstream
 		if e.state == okUpstream && e.tag != "" {
 			st.upstream = e.tag
 			tag := e.tag
