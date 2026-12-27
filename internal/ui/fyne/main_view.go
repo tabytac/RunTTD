@@ -95,13 +95,16 @@ func (mv *mainView) digitLaunchIndex(digit byte) int {
 }
 
 func (mv *mainView) recomputeVisible() {
-	needle := strings.ToLower(strings.TrimSpace(mv.filterText))
 	mv.visibleIdx = mv.visibleIdx[:0]
 	for i, p := range mv.um.Config.Profiles {
-		if needle == "" || strings.Contains(strings.ToLower(p.Name), needle) {
+		if mv.matchesFilter(p.Name) {
 			mv.visibleIdx = append(mv.visibleIdx, i)
 		}
 	}
+}
+
+func (mv *mainView) matchesFilter(name string) bool {
+	return strings.Contains(strings.ToLower(name), strings.ToLower(strings.TrimSpace(mv.filterText)))
 }
 
 func (mv *mainView) selectProfile(idx int) {

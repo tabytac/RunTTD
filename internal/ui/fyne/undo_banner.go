@@ -48,7 +48,11 @@ func (mv *mainView) performDelete() {
 		next.AutoLaunchProfile = ""
 	}
 	neighbour := next.Profiles[min(deletedIdx, len(next.Profiles)-1)].Name
+	if !mv.matchesFilter(neighbour) {
+		neighbour = "" // a hidden selection could be run or deleted unseen
+	}
 	um.saveConfigOrWarn(next, neighbour, func() {
+		mv.lastDelete = time.Now() // key repeats during the save never reached deleteSelected
 		if indexOfProfileByName(um.Config.Profiles, deleted.Name) >= 0 {
 			return
 		}
