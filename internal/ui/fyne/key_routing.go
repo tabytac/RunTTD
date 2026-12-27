@@ -17,6 +17,8 @@ func (um *UIManager) escapeOverlayAction(top fyne.CanvasObject) func() {
 	switch {
 	case top == nil:
 		return nil
+	case top == um.saveOverlay:
+		return func() {}
 	case top == um.settingsOverlay && um.settingsOnEscape != nil:
 		return um.settingsOnEscape
 	case top == um.editorOverlay && um.editorOnEscape != nil:

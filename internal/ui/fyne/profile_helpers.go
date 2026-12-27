@@ -86,11 +86,7 @@ func restoredProfileName(profiles []domain.Profile, base string) string {
 
 // uniqueProfileName returns "base Copy", or "base Copy (n)" with the lowest free n, compared case-insensitively.
 func uniqueProfileName(profiles []domain.Profile, base string) string {
-	candidate := messages.English("profile.copy_name", messages.Values{"Name": base})
-	for n := 2; indexOfProfileByName(profiles, candidate) >= 0; n++ {
-		candidate = messages.English("profile.copy_numbered_name", messages.Values{"Name": base, "Number": n})
-	}
-	return candidate
+	return domain.CopyName(profiles, base)
 }
 
 func profileIntent(p domain.Profile, marker string) (caption, target string) {

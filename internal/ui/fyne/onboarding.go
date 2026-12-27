@@ -10,7 +10,6 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
-	"runttd/internal/domain"
 	"runttd/internal/messages"
 )
 
@@ -96,25 +95,20 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 			return
 		}
 
-		um.Config.ParentDir = typedPath(parentDirEntry.Text)
-		um.Config.DocsBasePath = typedPath(docsBasePathEntry.Text)
-		um.Config.SubfolderPerClient = subfolderCheck.Checked
-		um.Config.AutoCloseOnStart = autoCloseCheck.Checked
+		next := um.snapshotConfig()
+		next.ParentDir = typedPath(parentDirEntry.Text)
+		next.DocsBasePath = typedPath(docsBasePathEntry.Text)
+		next.SubfolderPerClient = subfolderCheck.Checked
+		next.AutoCloseOnStart = autoCloseCheck.Checked
 		// validate() guarantees a selection, so this lookup always hits.
 		if mapped, ok := clients.code(defaultClientSelect.Selected); ok {
-			um.Config.DefaultClient = mapped
+			next.DefaultClient = mapped
 		}
-		// First write of the config; a failure here means setup runs again next launch.
-		if err := domain.SaveConfig(um.ConfigPath, um.Config); err != nil {
-			// Stay on setup with FirstRun intact; clearing it before a failed save
-			// would let a later window-close write skip setup for good.
-			um.showErrorDialog(messages.Wrap("settings.save_initial_failed", err, messages.Values{"Path": um.ConfigPath}))
-			return
-		}
-		um.Config.FirstRun = false
-
-		um.setView(um.makeMainView())
-		um.runPendingLaunch()
+		next.FirstRun = false
+		um.saveConfigOrWarn(next, um.SelectedProfileName, func() {
+			um.setView(um.makeMainView())
+			um.runPendingLaunch()
+		})
 	}, nil)
 	continueBtn.Importance = widget.HighImportance
 	// The canvas handler makes Enter work with nothing focused, which is how the view opens.
@@ -127,6 +121,9 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 		// A dialog on top, such as the failed-save error, takes the keys. Enter
 		// answers it rather than re-running the save and stacking a second dialog.
 		if top := um.activeOverlay(); top != nil {
+			if top == um.saveOverlay {
+				return
+			}
 			switch ev.Name {
 			case fyne.KeyReturn, fyne.KeyEnter:
 				if action := um.enterAction(); action != nil {

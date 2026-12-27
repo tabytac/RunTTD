@@ -2,6 +2,7 @@ package fyne
 
 import (
 	_ "embed"
+	"os"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
@@ -29,6 +30,12 @@ type UIManager struct {
 	Defaults              *domain.Config // factory defaults for Reset, set by cmd/runttd
 	Logger                *platform.Logger
 	ConfigPath            string
+	agreed                *domain.Config
+	lastStat              os.FileInfo
+	saveOverlay           *fyne.Container
+	afterSaveQuestion     func()
+	runSave               func(func() func())
+	refreshAppearance     func()
 	SetupReason           string // why a config that has its folders is back in setup, set by cmd/runttd
 	Version               string
 	updateChecked         bool            // set once the GitHub update check resolves
@@ -90,9 +97,7 @@ type UIManager struct {
 	verbose               atomic.Bool               // mirrors Config.Verbose for LogVerbose, which the game's output scanners call off the UI thread
 }
 
-// snapshotConfig returns a copy for background goroutines. Settings and editor
-// saves write *um.Config on the UI thread with no mutex, including elements of
-// Profiles, so that slice is copied too; Profile holds only values.
+// The UI and any pending save must have separate profile slices.
 func (um *UIManager) snapshotConfig() *domain.Config {
 	cfg := *um.Config
 	cfg.Profiles = append([]domain.Profile(nil), um.Config.Profiles...)
@@ -124,13 +129,7 @@ func NewUIManager(config *domain.Config, configPath string, version string) *UIM
 	um.verbose.Store(config.Verbose)
 	um.Logger.Append(messages.Text("logs.ui_started", messages.Values{"Version": versionCaption(version)}))
 
-	if um.Config.ThemeVariant == "" {
-		um.Config.ThemeVariant = "dark"
-	}
-	if um.Config.AccentPreset < 0 || um.Config.AccentPreset >= len(ThemePresets) {
-		um.Config.AccentPreset = 0
-	}
-
+	normaliseTheme(um.Config)
 	preset := ThemePresets[um.Config.AccentPreset]
 	light, _ := ParseHexColor(preset.LightHex)
 	dark, _ := ParseHexColor(preset.DarkHex)
@@ -149,14 +148,10 @@ func NewUIManager(config *domain.Config, configPath string, version string) *UIM
 		pt.OverrideVariant = &v
 	}
 
+	um.agreed = um.snapshotConfig()
+	um.App.Lifecycle().SetOnEnteredForeground(um.refreshConfig)
 	um.quit = um.App.Quit
 	um.App.Settings().SetTheme(pt)
-
-	// Canvas size is the content size; WindowSize swaps a too-small saved size for the default.
-	window.SetOnClosed(func() {
-		sz := window.Canvas().Size()
-		um.persistWindowSize(int(sz.Width), int(sz.Height))
-	})
 
 	return um
 }
@@ -179,15 +174,10 @@ func (um *UIManager) persistWindowSize(w, h int) {
 	if um.Config.FirstRun || (w == um.Config.WindowWidth && h == um.Config.WindowHeight) {
 		return
 	}
+	before := *um.Config
 	um.Config.WindowWidth = w
 	um.Config.WindowHeight = h
-	// Log only; the window is closing, so no one would see a dialog.
-	onDisk, err := domain.LoadConfig(um.ConfigPath)
-	if err == nil {
-		onDisk.WindowWidth = w
-		onDisk.WindowHeight = h
-		err = domain.SaveConfig(um.ConfigPath, onDisk)
-	}
+	_, _, err := domain.SaveChanges(um.ConfigPath, &before, um.Config)
 	if err != nil {
 		um.Logger.Append(messages.Text("logs.window_size_save_failed", messages.Values{"Cause": err}))
 	}
@@ -277,7 +267,20 @@ func (um *UIManager) Show() {
 	if um.initialFocus != nil {
 		um.Window.Canvas().Focus(um.initialFocus)
 	}
+	// A size-only save can wait on another process. Let the window close first.
+	initial := um.Window.Canvas().Size()
+	var size fyne.Size
+	um.Window.SetOnClosed(func() { size = um.Window.Canvas().Size() })
 	um.Window.ShowAndRun()
+	if size.Width > 0 && size.Height > 0 && size != initial {
+		if size.Width == initial.Width && um.Config.WindowWidth > 0 {
+			size.Width = float32(um.Config.WindowWidth)
+		}
+		if size.Height == initial.Height && um.Config.WindowHeight > 0 {
+			size.Height = float32(um.Config.WindowHeight)
+		}
+		um.persistWindowSize(int(size.Width), int(size.Height))
+	}
 }
 
 func (um *UIManager) showFirstView() {
@@ -306,7 +309,7 @@ func (um *UIManager) OnOpenTTDStarted() {
 }
 
 func (um *UIManager) tryAutoClose() {
-	if um.autoClosePending && (um.editsPending == nil || !um.editsPending()) {
+	if um.saveOverlay == nil && um.autoClosePending && (um.editsPending == nil || !um.editsPending()) {
 		um.autoClosePending = false
 		um.quit()
 	}

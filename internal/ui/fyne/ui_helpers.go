@@ -11,7 +11,6 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
-	"runttd/internal/domain"
 	"runttd/internal/messages"
 )
 
@@ -157,17 +156,6 @@ func containsObject(root, target fyne.CanvasObject) bool {
 		return containsObject(o.Content, target)
 	}
 	return false
-}
-
-// saveConfigOrWarn writes the config and shows a dialog on failure. It reports
-// success, so a modal Save can revert its in-memory change and stay open; a
-// caller with nothing to revert may ignore it, as the dialog told the user.
-func (um *UIManager) saveConfigOrWarn() bool {
-	if err := domain.SaveConfig(um.ConfigPath, um.Config); err != nil {
-		um.showErrorDialog(messages.Wrap("settings.save_failed", err, messages.Values{"Path": um.ConfigPath}))
-		return false
-	}
-	return true
 }
 
 func NewSectionTitle(title string) *widget.Label {

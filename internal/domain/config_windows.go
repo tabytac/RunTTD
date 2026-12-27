@@ -18,6 +18,21 @@ var renameRetryDelays = []time.Duration{
 	100 * time.Millisecond, 100 * time.Millisecond, 100 * time.Millisecond,
 }
 
+func tryConfigLock(path string) (*os.File, error) {
+	name, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return nil, err
+	}
+	h, err := windows.CreateFile(name, windows.GENERIC_WRITE, 0, nil, windows.OPEN_ALWAYS, windows.FILE_ATTRIBUTE_NORMAL, 0)
+	if err == windows.ERROR_SHARING_VIOLATION {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return os.NewFile(uintptr(h), path), nil
+}
+
 // renameConfig retries a rename that fails because another process, such as a
 // second RunTTD, an editor, an antivirus scanner or a sync client, briefly has
 // the config open. Windows refuses to replace an open file.

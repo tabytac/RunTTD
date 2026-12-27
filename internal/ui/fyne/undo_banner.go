@@ -37,41 +37,24 @@ func (mv *mainView) deleteSelected() {
 	mv.performDelete()
 }
 
-// performDelete removes the selected profile, selects a neighbour, and arms the
-// undo offer. A delete that can't be saved is rolled back, so memory matches disk.
 // Deleting the startup profile turns startup off, or a later namesake would inherit it.
 func (mv *mainView) performDelete() {
 	um := mv.um
 	deleted, deletedIdx := um.Config.Profiles[mv.selectedIdx], mv.selectedIdx
-	before, beforeStartup := um.Config.Profiles, um.Config.AutoLaunchProfile
-	wasStartup := beforeStartup != "" && deleted.Name == beforeStartup
-	um.Config.Profiles = slices.Concat(before[:deletedIdx], before[deletedIdx+1:]) // a copy, so before stays intact
+	next := um.snapshotConfig()
+	wasStartup := next.AutoLaunchProfile != "" && deleted.Name == next.AutoLaunchProfile
+	next.Profiles = slices.Delete(next.Profiles, deletedIdx, deletedIdx+1)
 	if wasStartup {
-		um.Config.AutoLaunchProfile = ""
+		next.AutoLaunchProfile = ""
 	}
-	if !um.saveConfigOrWarn() {
-		um.Config.Profiles, um.Config.AutoLaunchProfile = before, beforeStartup
-		return
-	}
-
-	nextIdx := mv.selectedIdx
-	if nextIdx >= len(um.Config.Profiles) {
-		nextIdx = len(um.Config.Profiles) - 1
-	}
-
-	mv.selectedIdx = nextIdx
-	um.SelectedProfileName = um.Config.Profiles[mv.selectedIdx].Name
-	mv.recomputeVisible()
-	mv.profileList.Refresh()
-	if d := mv.displayPos(mv.selectedIdx); d >= 0 {
-		mv.profileList.Select(widget.ListItemID(d))
-	} else {
-		mv.profileList.UnselectAll()
-	}
-	mv.refreshDetails()
-	mv.updateEmptyState()
-	um.armUndo(deleted, deletedIdx, wasStartup)
-	mv.refreshUndoBanner()
+	neighbour := next.Profiles[min(deletedIdx, len(next.Profiles)-1)].Name
+	um.saveConfigOrWarn(next, neighbour, func() {
+		if indexOfProfileByName(um.Config.Profiles, deleted.Name) >= 0 {
+			return
+		}
+		um.armUndo(deleted, deletedIdx, wasStartup)
+		mv.refreshUndoBanner()
+	})
 }
 
 func (um *UIManager) armUndo(deleted domain.Profile, idx int, wasStartup bool) {
@@ -110,9 +93,7 @@ func (mv *mainView) refreshUndoBanner() {
 	mv.undoBand.Refresh()
 }
 
-// undoDelete puts the pending profile back at its old index and reselects it. A
-// failed save rolls the restore back, so memory matches disk while the banner
-// still offers the undo. It rearms startup only while no other choice replaced it.
+// A newer choice of startup profile takes precedence over Undo.
 func (mv *mainView) undoDelete() {
 	um := mv.um
 	if !um.canUndo() {
@@ -120,39 +101,26 @@ func (mv *mainView) undoDelete() {
 	}
 	restored := *um.undoProfile
 	restored.Name = restoredProfileName(um.Config.Profiles, restored.Name)
-	before := um.Config.Profiles
-	um.Config.Profiles = restoreProfileAt(before, restored, um.undoIdx)
-	rearm := um.undoStartup && um.Config.AutoLaunchProfile == ""
-	if rearm {
-		um.Config.AutoLaunchProfile = restored.Name
+	next := um.snapshotConfig()
+	next.Profiles = restoreProfileAt(next.Profiles, restored, um.undoIdx)
+	if um.undoStartup && next.AutoLaunchProfile == "" {
+		next.AutoLaunchProfile = restored.Name
 	}
-	if !um.saveConfigOrWarn() {
-		um.Config.Profiles = before
-		if rearm {
-			um.Config.AutoLaunchProfile = ""
+	um.saveConfigOrWarn(next, restored.Name, func() {
+		um.undoProfile = nil
+		mv.undoBand.Hide()
+		if mv.displayPos(mv.selectedIdx) < 0 {
+			name := um.SelectedProfileName
+			mv.filterText = ""
+			mv.searchEntry.SetText("")
+			mv.recomputeVisible()
+			mv.selectProfile(indexOfProfileByName(um.Config.Profiles, name))
+			if d := mv.displayPos(mv.selectedIdx); d >= 0 {
+				mv.profileList.Select(widget.ListItemID(d))
+			}
+			mv.updateEmptyState()
 		}
-		return
-	}
-	um.undoProfile = nil
-	mv.undoBand.Hide()
-
-	um.SelectedProfileName = restored.Name
-	mv.selectedIdx = indexOfProfileByName(um.Config.Profiles, restored.Name)
-	mv.recomputeVisible()
-	// The filter may have changed since the delete; clear it so the restored profile is visible.
-	if mv.displayPos(mv.selectedIdx) < 0 {
-		mv.filterText = ""
-		mv.searchEntry.SetText("")
-		mv.recomputeVisible()
-	}
-	mv.profileList.Refresh()
-	if d := mv.displayPos(mv.selectedIdx); d >= 0 {
-		mv.profileList.Select(widget.ListItemID(d))
-	} else {
-		mv.profileList.UnselectAll()
-	}
-	mv.refreshDetails()
-	mv.updateEmptyState()
+	})
 }
 
 // restoreProfileAt returns a new slice with p inserted at idx, clamped to the ends.

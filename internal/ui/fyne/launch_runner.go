@@ -138,7 +138,6 @@ func (um *UIManager) finishLaunch(result apppkg.LaunchResult, profileName string
 		outcome.status = messages.Text("launch.launched_profile", messages.Values{"Name": profileName})
 	} else {
 		um.suppressAutoCloseOnce = false // no game start will consume it
-		// Saving in the editor replaces the covered view before the user sees it.
 		if um.mainView == nil || um.shownView() != um.mainView.content || um.editorOverlay != nil {
 			um.unseenLaunch = &outcome
 		}

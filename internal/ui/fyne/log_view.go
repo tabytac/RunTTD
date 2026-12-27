@@ -180,7 +180,7 @@ func (um *UIManager) launchProfile(ctx context.Context, cfg *domain.Config, prof
 // fyne.Do raises the dialog.
 func (um *UIManager) confirmVeryOldVersion(message string) bool {
 	proceed := make(chan bool, 1)
-	fyne.Do(func() {
+	show := func() {
 		confirm := um.newConfirmDialog(messages.Text("logs.very_old_openttd_version"), messages.Text("action.continue"), messages.Text("action.cancel"), message, func(ok bool) {
 			um.blockingConfirm, um.blockingConfirmHide = nil, nil
 			proceed <- ok
@@ -192,6 +192,13 @@ func (um *UIManager) confirmVeryOldVersion(message string) bool {
 			um.blockingConfirm = top
 			um.blockingConfirmHide = confirm.Hide
 		}
+	}
+	fyne.Do(func() {
+		if um.saveOverlay != nil {
+			um.afterSaveQuestion = show
+			return
+		}
+		show()
 	})
 	return <-proceed
 }

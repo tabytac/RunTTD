@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -79,9 +80,10 @@ var inviteCodeRe = regexp.MustCompile(`^\+[0-9A-Za-z]+$`)
 
 // showProfileEditor opens the editor modal; isNew creates a profile instead of editing profileIdx.
 func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
+	opened := um.snapshotConfig()
 	var profile domain.Profile
 	if !isNew {
-		profile = um.Config.Profiles[profileIdx]
+		profile = opened.Profiles[profileIdx]
 	}
 
 	// cancelOrConfirm and commitSave need widgets built below, but the dialog wrappers
@@ -513,7 +515,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 			return false, messages.Text("editor.profile_name_is_required")
 		}
 
-		for i, p := range um.Config.Profiles {
+		for i, p := range opened.Profiles {
 			if i != profileIdx && strings.EqualFold(strings.TrimSpace(p.Name), name) {
 				return false, messages.Text("editor.a_profile_with_this_name_already")
 			}
@@ -593,7 +595,6 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	var saveBtn *dialogButton
 	var saveAndRunBtn *dialogButton
 
-	oldProfileName := profile.Name
 	saveProfile := func(runAfter bool) {
 		if ok, message := validate(); !ok {
 			showStatus(message)
@@ -644,44 +645,31 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 			profile.ServerIpPort = ""
 		}
 
-		// Snapshot what the save overwrites so a failed write can be undone in full;
-		// otherwise a later, unrelated save would persist the discarded edit.
-		var prevProfile domain.Profile
-		if !isNew {
-			prevProfile = um.Config.Profiles[profileIdx]
-		}
-		prevAutoLaunch := um.Config.AutoLaunchProfile
-		prevSelected := um.SelectedProfileName
-
+		// Focus can refresh the list while this form still refers to its original row.
+		next := *opened
+		next.Profiles = slices.Clone(opened.Profiles)
 		savedIdx := profileIdx
 		if isNew {
-			um.Config.Profiles = append(um.Config.Profiles, profile)
-			savedIdx = len(um.Config.Profiles) - 1
-		} else {
-			um.Config.Profiles[profileIdx] = profile
+			savedIdx = len(next.Profiles)
+			next.Profiles = append(next.Profiles, profile)
+		} else if um.editsPending() {
+			next.AutoLaunchProfile = carryForwardAutoLaunch(next.Profiles[profileIdx].Name, profile.Name, next.AutoLaunchProfile)
+			next.Profiles[profileIdx] = profile
 		}
-		um.Config.AutoLaunchProfile = carryForwardAutoLaunch(oldProfileName, profile.Name, um.Config.AutoLaunchProfile)
-		um.SelectedProfileName = profile.Name
-
-		if !um.saveConfigOrWarn() {
-			if isNew {
-				um.Config.Profiles = um.Config.Profiles[:savedIdx]
-			} else {
-				um.Config.Profiles[profileIdx] = prevProfile
+		changes, positions := domain.MergeConfig(opened, &next, um.Config)
+		selected := ""
+		if idx := positions[savedIdx]; idx >= 0 {
+			selected = changes.Profiles[idx].Name
+		}
+		um.saveConfigOrWarn(changes, selected, func() {
+			hideEditor()
+			um.unseenLaunch = nil
+			if runAfter {
+				um.pendingLaunchIdx = indexOfProfileByName(um.Config.Profiles, um.SelectedProfileName)
+				um.runPendingLaunch()
 			}
-			um.Config.AutoLaunchProfile = prevAutoLaunch
-			um.SelectedProfileName = prevSelected
-			return
-		}
-		hideEditor()
-		if runAfter {
-			// Launch through the rebuilt main view so it honours AutoOpenLog and shows the launch band.
-			um.pendingLaunchIdx = savedIdx
-		}
-		um.setView(um.makeMainView())
-		um.runPendingLaunch()
-		// Save & run gives the new launch its own auto-close decision.
-		um.tryAutoClose()
+			um.tryAutoClose()
+		})
 	}
 	commitSave = func() { saveProfile(false) }
 

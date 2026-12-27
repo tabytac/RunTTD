@@ -3,6 +3,7 @@ package domain
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -97,11 +98,14 @@ func LoadConfig(filename string) (*Config, error) {
 	// Windows PowerShell 5.1 and some editors save UTF-8 with a byte order mark.
 	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
 
-	var config Config
+	var config *Config
 	if err := json.Unmarshal(data, &config); err != nil {
 		return nil, &ConfigParseError{err: err}
 	}
 
+	if config == nil {
+		return nil, &ConfigParseError{err: errors.New(messages.Text("config.expected_object"))}
+	}
 	if len(config.Profiles) == 0 {
 		config.Profiles = []Profile{{Name: messages.English("profile.default_name"), Version: "latest"}}
 	}
@@ -110,7 +114,7 @@ func LoadConfig(filename string) (*Config, error) {
 	config.FirstRun = strings.TrimSpace(config.ParentDir) == "" || strings.TrimSpace(config.DocsBasePath) == ""
 
 	config.sanitizeURLs()
-	return &config, nil
+	return config, nil
 }
 
 // sanitizeURLs resets each mirror and API endpoint to its official default

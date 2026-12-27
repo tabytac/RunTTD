@@ -224,9 +224,7 @@ func (mv *mainView) refreshDetails() {
 		if isStartup {
 			next = ""
 		}
-		if um.setAutoLaunchProfile(next) {
-			mv.refreshDetails() // the list marker is refreshed by the helper
-		}
+		um.setAutoLaunchProfile(next)
 	})
 	mv.startupBtn.Importance = widget.LowImportance
 	mv.startupBtn.Alignment = widget.ButtonAlignLeading
@@ -348,24 +346,10 @@ func (mv *mainView) applyReorder(from, to int) {
 	if from == to {
 		return
 	}
-	before := um.Config.Profiles
-	um.Config.Profiles = reorderProfiles(before, from, to)
-	if !um.saveConfigOrWarn() {
-		um.Config.Profiles = before
-		mv.profileList.Refresh() // a drag has already moved the row on screen
-		return
-	}
-
-	// Re-resolve by name, since a drag across the selection shifts its index.
-	mv.selectedIdx = indexOfProfileByName(um.Config.Profiles, um.SelectedProfileName)
-	mv.recomputeVisible()
+	next := um.snapshotConfig()
+	next.Profiles = reorderProfiles(next.Profiles, from, to)
 	mv.profileList.Refresh()
-	if d := mv.displayPos(mv.selectedIdx); d >= 0 {
-		mv.profileList.Select(widget.ListItemID(d))
-	} else {
-		mv.profileList.UnselectAll()
-	}
-	mv.refreshDetails()
+	um.saveConfigOrWarn(next, um.SelectedProfileName, nil)
 }
 
 // moveSelected is the keyboard form of drag-to-reorder. Like dragging, it does
@@ -439,24 +423,9 @@ func (mv *mainView) duplicateSelected() {
 	}
 	dup := um.Config.Profiles[mv.selectedIdx]
 	dup.Name = uniqueProfileName(um.Config.Profiles, dup.Name)
-	before := um.Config.Profiles
-	um.Config.Profiles = append(before, dup)
-	if !um.saveConfigOrWarn() {
-		um.Config.Profiles = before
-		return
-	}
-
-	mv.selectedIdx = len(um.Config.Profiles) - 1
-	um.SelectedProfileName = um.Config.Profiles[mv.selectedIdx].Name
-	mv.recomputeVisible()
-	mv.profileList.Refresh()
-	if d := mv.displayPos(mv.selectedIdx); d >= 0 {
-		mv.profileList.Select(widget.ListItemID(d))
-	} else {
-		mv.profileList.UnselectAll()
-	}
-	mv.refreshDetails()
-	mv.updateEmptyState()
+	next := um.snapshotConfig()
+	next.Profiles = append(next.Profiles, dup)
+	um.saveConfigOrWarn(next, dup.Name, nil)
 }
 
 // startupMarkerSVG and setupWarningSVG are drawn SVGs because Windows renders

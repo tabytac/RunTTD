@@ -62,28 +62,21 @@ func (um *UIManager) addUpdatePill(headerRight *fyne.Container, tag, releaseURL 
 // applyAppearance saves and applies the theme variant and accent preset. The
 // header palette popover and the settings Appearance tab both call it.
 func (um *UIManager) applyAppearance(variant string, presetIdx int) {
+	if um.agreed == nil {
+		um.agreed = um.snapshotConfig()
+	}
 	um.Config.ThemeVariant = variant
 	um.Config.AccentPreset = presetIdx
 	if pt, ok := um.App.Settings().Theme().(*LauncherTheme); ok {
 		pt.UpdateAccent(presetIdx, variant)
 	}
-	um.saveConfigOrWarn()
+	um.saveConfigOrWarn(um.snapshotConfig(), um.SelectedProfileName, nil)
 }
 
-// setAutoLaunchProfile saves the startup profile, empty for off, and refreshes
-// the list so the marker moves. A failed save restores the old name and returns
-// false. The main-view toggle uses it; the settings dialog saves the field itself.
-func (um *UIManager) setAutoLaunchProfile(name string) bool {
-	prev := um.Config.AutoLaunchProfile
-	um.Config.AutoLaunchProfile = name
-	if !um.saveConfigOrWarn() {
-		um.Config.AutoLaunchProfile = prev
-		return false
-	}
-	if um.profileListRefresh != nil {
-		um.profileListRefresh()
-	}
-	return true
+func (um *UIManager) setAutoLaunchProfile(name string) {
+	next := um.snapshotConfig()
+	next.AutoLaunchProfile = name
+	um.saveConfigOrWarn(next, um.SelectedProfileName, nil)
 }
 
 // The option codes are the values persisted in ThemeVariant.
@@ -102,7 +95,6 @@ func themeModeLabel(variant string) string {
 
 // showThemeCustomizer opens the header popover for theme mode and accent colour.
 func (um *UIManager) showThemeCustomizer(pos fyne.Position) {
-	apply := um.applyAppearance
 
 	currentMode := themeModeLabel(um.Config.ThemeVariant)
 
@@ -110,8 +102,7 @@ func (um *UIManager) showThemeCustomizer(pos fyne.Position) {
 	var updateButtons func()
 	modeSelect := NewSegmentedRadio(themeModeOptions.labels(), currentMode, func(s string) {
 		variant, _ := themeModeOptions.code(s)
-		apply(variant, um.Config.AccentPreset)
-		updateButtons()
+		um.applyAppearance(variant, um.Config.AccentPreset)
 	}, func() { pop.Hide() })
 
 	colorGrid := container.NewGridWithColumns(4)
@@ -145,8 +136,7 @@ func (um *UIManager) showThemeCustomizer(pos fyne.Position) {
 		colorButtons[idx] = rect
 
 		btn := um.newViewButton("", func() {
-			apply(um.Config.ThemeVariant, idx)
-			updateButtons()
+			um.applyAppearance(um.Config.ThemeVariant, idx)
 		})
 		btn.Importance = widget.LowImportance
 
@@ -168,5 +158,13 @@ func (um *UIManager) showThemeCustomizer(pos fyne.Position) {
 	size := pop.MinSize()
 	pos.X = min(pos.X, um.Window.Canvas().Size().Width-size.Width)
 	pop.Resize(size)
+	um.refreshAppearance = func() {
+		if !pop.Visible() {
+			um.refreshAppearance = nil
+			return
+		}
+		modeSelect.SetSelected(themeModeLabel(um.Config.ThemeVariant))
+		updateButtons()
+	}
 	pop.ShowAtPosition(pos)
 }

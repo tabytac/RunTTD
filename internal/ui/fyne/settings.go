@@ -129,7 +129,6 @@ func (um *UIManager) buildAppearanceTab() (fyne.CanvasObject, func()) {
 	modeSelect := NewSegmentedRadio(themeModeOptions.labels(), currentMode, func(s string) {
 		variant, _ := themeModeOptions.code(s)
 		um.applyAppearance(variant, um.Config.AccentPreset)
-		updateButtons()
 	}, func() {
 		// No local onEscape here; settingsOnEscape is set before Show and nil-checked.
 		if um.settingsOnEscape != nil {
@@ -170,7 +169,6 @@ func (um *UIManager) buildAppearanceTab() (fyne.CanvasObject, func()) {
 		// A bare button would swallow Escape while focused.
 		btn := newDialogButton("", func() {
 			um.applyAppearance(um.Config.ThemeVariant, idx)
-			updateButtons()
 		}, func() {
 			if um.settingsOnEscape != nil {
 				um.settingsOnEscape()
@@ -369,6 +367,7 @@ func (um *UIManager) showSettingsView() {
 		um.Config.Verbose, onEscape, onEnter,
 	)
 
+	opened := um.snapshotConfig()
 	autoLaunchOpts, autoLaunchLabelToIdx := autoLaunchOptions(um.Config.Profiles)
 	autoLaunchSelect := newDialogSelect(autoLaunchOpts, func(string) {}, onEscape, onEnter)
 	autoLaunchSelect.SetSelected(autoLaunchSelectedLabel(um.Config.Profiles, um.Config.AutoLaunchProfile))
@@ -453,6 +452,7 @@ func (um *UIManager) showSettingsView() {
 	networkBody := container.NewBorder(nil, nil, nil, nil, container.NewVScroll(networkContent))
 
 	appearanceBody, refreshAppearance := um.buildAppearanceTab()
+	um.refreshAppearance = refreshAppearance
 	tabs := newDialogTabs([]dialogTab{
 		{messages.Text("settings.files_storage"), theme.FolderIcon(), filesBody},
 		{messages.Text("launch.title"), theme.MediaPlayIcon(), launchingBody},
@@ -472,6 +472,7 @@ func (um *UIManager) showSettingsView() {
 		docsCheckGuard.next()
 		folders.stop()
 		um.settingsOverlay = nil
+		um.refreshAppearance = nil
 		um.settingsOnEscape = nil
 		um.editsPending = nil
 		settingsDialog.Hide()
@@ -499,76 +500,74 @@ func (um *UIManager) showSettingsView() {
 			statusLabel.SetText(messages.Text("settings.checking_the_folders"))
 			return
 		}
-		// A failed save reverts to this copy, including what sanitizeURLs rewrites in
-		// place. The shared Profiles slice is safe, since this handler never writes it.
+		next := *opened
 		prevConfig := *um.Config
 		prevSubfolderPerClient := um.Config.SubfolderPerClient
 		preVanilla, preNightly, preJgrpp := vanillaMirrorEntry.Text, nightlyMirrorEntry.Text, jgrppApiUrlEntry.Text
 
-		um.Config.ParentDir = typedPath(parentDirEntry.Text)
-		um.Config.DocsBasePath = typedPath(docsBasePathEntry.Text)
-		um.Config.JgrppApiUrl = jgrppApiUrlEntry.Text
-		um.Config.OSType = osTypeLabelToValue(osDetected, osTypeSelect.Selected)
-		um.Config.AutoCloseOnStart = autoCloseCheck.Checked
-		um.Config.AutoOpenLog = autoOpenLogCheck.Checked
-		um.Config.Verbose = verboseCheck.Checked
-		um.Config.SubfolderPerClient = subfolderCheck.Checked
-		um.Config.VanillaMirror = vanillaMirrorEntry.Text
-		um.Config.NightlyMirror = nightlyMirrorEntry.Text
+		next.ParentDir = typedPath(parentDirEntry.Text)
+		next.DocsBasePath = typedPath(docsBasePathEntry.Text)
+		next.JgrppApiUrl = jgrppApiUrlEntry.Text
+		next.OSType = osTypeLabelToValue(osDetected, osTypeSelect.Selected)
+		next.AutoCloseOnStart = autoCloseCheck.Checked
+		next.AutoOpenLog = autoOpenLogCheck.Checked
+		next.Verbose = verboseCheck.Checked
+		next.SubfolderPerClient = subfolderCheck.Checked
+		next.VanillaMirror = vanillaMirrorEntry.Text
+		next.NightlyMirror = nightlyMirrorEntry.Text
 
 		if sel := defaultClientSelect.Selected; sel != "" {
 			if mapped, ok := clients.code(sel); ok {
-				um.Config.DefaultClient = mapped
+				next.DefaultClient = mapped
 			}
 		}
 
 		if sel := autoLaunchSelect.Selected; sel == autoLaunchOffLabel || sel == "" {
-			um.Config.AutoLaunchProfile = ""
+			next.AutoLaunchProfile = ""
 		} else if idx, ok := autoLaunchLabelToIdx[sel]; ok {
-			um.Config.AutoLaunchProfile = um.Config.Profiles[idx].Name
+			next.AutoLaunchProfile = next.Profiles[idx].Name
 		}
 
-		if !um.saveConfigOrWarn() {
-			*um.Config = prevConfig
-			return // keep the dialog open so the user can retry
-		}
-		um.verbose.Store(um.Config.Verbose)
-		// The folder settings move where installs are searched, and a URL change
-		// stales the cached upstream tags, so invalidate everything.
-		um.diskLookups.invalidate()
-		um.upstream.invalidate()
-		um.versionLists.invalidate()
-		if um.profileListRefresh != nil {
-			um.profileListRefresh() // moves the startup marker if AutoLaunchProfile changed
-		}
-		if settingsDialog != nil {
-			hideSettings()
-		}
-		if um.detailsRefresh != nil && (um.Config.AutoLaunchProfile != prevConfig.AutoLaunchProfile ||
-			um.Config.DefaultClient != prevConfig.DefaultClient) {
-			um.detailsRefresh()
-		}
+		// An appearance click can have merged new settings since this form opened.
+		changes, _ := domain.MergeConfig(opened, &next, um.Config)
+		um.saveConfigOrWarn(changes, um.SelectedProfileName, func() {
+			// The folder settings move where installs are searched, and a URL change
+			// stales the cached upstream tags, so invalidate everything.
+			um.diskLookups.invalidate()
+			um.upstream.invalidate()
+			um.versionLists.invalidate()
+			if um.profileListRefresh != nil {
+				um.profileListRefresh() // moves the startup marker if AutoLaunchProfile changed
+			}
+			if settingsDialog != nil {
+				hideSettings()
+			}
+			if um.detailsRefresh != nil && (um.Config.AutoLaunchProfile != prevConfig.AutoLaunchProfile ||
+				um.Config.DefaultClient != prevConfig.DefaultClient) {
+				um.detailsRefresh()
+			}
 
-		if um.Config.SubfolderPerClient != prevSubfolderPerClient {
-			um.showInfo(
-				messages.Text("settings.install_location_changed"),
-				messages.Text("settings.runttd_now_looks_for_clients_in"),
-			)
-		}
+			if um.Config.SubfolderPerClient != prevSubfolderPerClient {
+				um.showInfo(
+					messages.Text("settings.install_location_changed"),
+					messages.Text("settings.runttd_now_looks_for_clients_in"),
+				)
+			}
 
-		// SaveConfig's sanitizeURLs resets invalid URLs and reports nothing, so tell the user.
-		reset := mirrorResetDiff([]mirrorField{
-			{messages.Text("settings.vanilla_releases_cdn_base_url"), preVanilla, um.Config.VanillaMirror},
-			{messages.Text("settings.vanilla_nightly_cdn_base_url"), preNightly, um.Config.NightlyMirror},
-			{messages.Text("settings.jgrpp_github_api_url"), preJgrpp, um.Config.JgrppApiUrl},
+			// SaveConfig's sanitizeURLs resets invalid URLs and reports nothing, so tell the user.
+			reset := mirrorResetDiff([]mirrorField{
+				{messages.Text("settings.vanilla_releases_cdn_base_url"), preVanilla, um.Config.VanillaMirror},
+				{messages.Text("settings.vanilla_nightly_cdn_base_url"), preNightly, um.Config.NightlyMirror},
+				{messages.Text("settings.jgrpp_github_api_url"), preJgrpp, um.Config.JgrppApiUrl},
+			})
+			if len(reset) > 0 {
+				vanillaMirrorEntry.SetText(um.Config.VanillaMirror)
+				nightlyMirrorEntry.SetText(um.Config.NightlyMirror)
+				jgrppApiUrlEntry.SetText(um.Config.JgrppApiUrl)
+				um.showInfo(messages.Text("settings.download_sources_reset"),
+					messages.Text("settings.sources_reset_detail", messages.Values{"Sources": strings.Join(reset, "\n  - ")}))
+			}
 		})
-		if len(reset) > 0 {
-			vanillaMirrorEntry.SetText(um.Config.VanillaMirror)
-			nightlyMirrorEntry.SetText(um.Config.NightlyMirror)
-			jgrppApiUrlEntry.SetText(um.Config.JgrppApiUrl)
-			um.showInfo(messages.Text("settings.download_sources_reset"),
-				messages.Text("settings.sources_reset_detail", messages.Values{"Sources": strings.Join(reset, "\n  - ")}))
-		}
 	}
 	commitSave = saveSettings
 	saveBtn := newDialogButton(messages.Text("settings.save_settings"), saveSettings, onEscape)
@@ -628,7 +627,6 @@ func (um *UIManager) showSettingsView() {
 				autoLaunchSelect.SetSelected(autoLaunchOffLabel)
 				// DefaultClient keeps its value.
 				um.applyAppearance("dark", 0) // saves immediately
-				refreshAppearance()
 				updateState("")
 				refreshDirty()
 			}).Show()
