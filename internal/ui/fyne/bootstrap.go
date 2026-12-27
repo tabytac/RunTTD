@@ -36,6 +36,7 @@ type UIManager struct {
 	afterSaveQuestion     func()
 	runSave               func(func() func())
 	refreshAppearance     func()
+	accentChange          debounceGuard
 	SetupReason           string // why a config that has its folders is back in setup, set by cmd/runttd
 	Version               string
 	updateChecked         bool            // set once the GitHub update check resolves

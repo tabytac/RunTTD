@@ -4,6 +4,7 @@ import (
 	"context"
 	"image/color"
 	neturl "net/url"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
@@ -65,10 +66,28 @@ func (um *UIManager) applyAppearance(variant string, presetIdx int) {
 	if um.agreed == nil {
 		um.agreed = um.snapshotConfig()
 	}
+	sameVariant := um.Config.ThemeVariant == variant
 	um.Config.ThemeVariant = variant
 	um.Config.AccentPreset = presetIdx
 	if pt, ok := um.App.Settings().Theme().(*LauncherTheme); ok {
-		pt.UpdateAccent(presetIdx, variant)
+		gen := um.accentChange.next()
+		if sameVariant {
+			// A full theme redraw can stall input for several clicks. Save each
+			// swatch immediately and redraw once the user pauses.
+			um.startDebounce(180*time.Millisecond, func() {
+				fyne.Do(func() {
+					if !um.accentChange.current(gen) {
+						return
+					}
+					pt.UpdateAccent(um.Config.AccentPreset, um.Config.ThemeVariant)
+					if um.refreshAppearance != nil {
+						um.refreshAppearance()
+					}
+				})
+			})
+		} else {
+			pt.UpdateAccent(presetIdx, variant)
+		}
 	}
 	um.saveConfigOrWarn(um.snapshotConfig(), um.SelectedProfileName, nil)
 }
