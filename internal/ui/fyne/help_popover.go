@@ -18,6 +18,23 @@ func modifierName(m fyne.KeyModifier) string {
 	return messages.Text("key.control")
 }
 
+// onCanvasResize is the layout of an empty container inside a popover. Fyne reports a
+// window resize to a popover only by refreshing its content, which lays this out.
+type onCanvasResize struct {
+	canvas fyne.Canvas
+	size   fyne.Size
+	run    func()
+}
+
+func (r *onCanvasResize) MinSize([]fyne.CanvasObject) fyne.Size { return fyne.Size{} }
+
+func (r *onCanvasResize) Layout([]fyne.CanvasObject, fyne.Size) {
+	if size := r.canvas.Size(); r.run != nil && size != r.size {
+		r.size = size // first, because run lays this out again
+		r.run()
+	}
+}
+
 // showHelp opens the status legend and shortcut list in a popover with its top
 // left at pos.
 func (um *UIManager) showHelp(pos fyne.Position) {
@@ -62,20 +79,28 @@ func (um *UIManager) showHelp(pos fyne.Position) {
 	)
 	scroll := container.NewVScroll(container.NewVBox(columns, mutedLabel(messages.Text("help.right_click_a_profile_to_edit"))))
 	c := um.Window.Canvas()
-	pop := widget.NewPopUp(container.NewPadded(scroll), c)
+	refit := &onCanvasResize{canvas: c}
+	pop := widget.NewPopUp(container.NewStack(container.NewPadded(scroll), container.New(refit)), c)
 	// Keep it inside the window: it opens under a button at the far right.
-	pad := theme.Padding()
-	limit := c.Size().Subtract(fyne.NewSquareSize(2 * pad))
-	if pop.MinSize().Width > limit.Width {
-		columns.Layout = layout.NewVBoxLayout()
+	fit := func() {
+		pad := theme.Padding()
+		limit := c.Size().Subtract(fyne.NewSquareSize(2 * pad))
+		columns.Layout = layout.NewGridLayoutWithColumns(2)
+		if pop.MinSize().Width > limit.Width {
+			columns.Layout = layout.NewVBoxLayout()
+		}
+		size := pop.MinSize()
+		size.Height += scroll.Content.MinSize().Height - scroll.MinSize().Height
+		size = size.Min(limit)
+		pop.Resize(size)
+		pop.Move(fyne.NewPos(
+			max(pad, min(pos.X, c.Size().Width-size.Width-pad)),
+			max(pad, min(pos.Y, c.Size().Height-size.Height-pad)),
+		))
 	}
-	size := pop.MinSize()
-	size.Height += scroll.Content.MinSize().Height - scroll.MinSize().Height
-	size = size.Min(limit)
-	pop.Resize(size)
-	pos.X = max(pad, min(pos.X, c.Size().Width-size.Width-pad))
-	pos.Y = max(pad, min(pos.Y, c.Size().Height-size.Height-pad))
-	pop.ShowAtPosition(pos)
+	fit()
+	refit.size, refit.run = c.Size(), fit
+	pop.Show()
 
 	um.viewScroll = func(ev *fyne.KeyEvent) bool {
 		if um.activeOverlay() != pop {
