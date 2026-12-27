@@ -1,6 +1,8 @@
 package fyne
 
 import (
+	"slices"
+
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/layout"
@@ -73,12 +75,29 @@ func (l *logList) Resize(s fyne.Size) {
 // unless the user has scrolled up to read. Clear resumes following.
 func (l *logList) setLines(lines []string) {
 	follow := l.atBottom() || len(lines) == 0
+	offset, dropped := l.GetScrollOffset(), l.droppedHeight(lines)
 	l.lines = lines
 	l.measure()
 	l.Refresh()
 	if follow {
 		l.ScrollToBottom()
+	} else if dropped > 0 {
+		l.ScrollToOffset(offset - dropped)
 	}
+}
+
+// droppedHeight is the space taken by the oldest shown lines that lines no longer
+// holds, because the logger drops one for each new line once it is full.
+func (l *logList) droppedHeight(lines []string) float32 {
+	var height float32
+	gap := l.Theme().Size(theme.SizeNamePadding)
+	for i, line := range l.lines {
+		if kept := l.lines[i:]; len(kept) <= len(lines) && slices.Equal(kept, lines[:len(kept)]) {
+			break
+		}
+		height += l.byText[line] + gap
+	}
+	return height
 }
 
 func (l *logList) atBottom() bool {
