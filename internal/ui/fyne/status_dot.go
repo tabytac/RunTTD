@@ -76,9 +76,9 @@ const (
 type dotInput struct {
 	clientKnown bool
 
-	isCustom         bool
-	customPathKnown  bool
-	customPathExists bool
+	isCustom        bool
+	customPathKnown bool
+	customExeFound  bool
 
 	isLatest             bool
 	installedFolderKnown bool
@@ -99,7 +99,7 @@ func dotState(in dotInput) DotState {
 		if !in.customPathKnown {
 			return DotGrey
 		}
-		if in.customPathExists {
+		if in.customExeFound {
 			return DotGreen
 		}
 		return DotRed
@@ -233,6 +233,8 @@ type profileStatus struct {
 	installed string // version of the folder a launch would use
 	upstream  string // newest upstream tag on a "latest" profile's track
 
+	customExeMissing bool // the custom path exists but holds no executable
+
 	checkFailed bool // the last lookup of a "latest" profile's newest version failed
 }
 
@@ -271,9 +273,13 @@ func (um *UIManager) resolveProfileStatus(profile domain.Profile) profileStatus 
 		key := "custom|" + p
 		if folder, known := um.diskLookups.lookup(key); known {
 			in.customPathKnown = true
-			in.customPathExists = folder != ""
+			st.customExeMissing = folder == p
+			in.customExeFound = folder != "" && !st.customExeMissing
 		} else {
 			um.startDiskLookup(key, func() string {
+				if exe := platform.FindGameExecutable(p); exe != "" {
+					return exe
+				}
 				if _, err := os.Stat(p); err == nil {
 					return p
 				}

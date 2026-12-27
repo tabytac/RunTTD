@@ -77,6 +77,9 @@ func runLabel(p domain.Profile, st profileStatus) string {
 // words, so a row reads correctly without its colour.
 func rowCaption(p domain.Profile, st profileStatus, defaultClient string) string {
 	if st.client == "custom" {
+		if st.customExeMissing {
+			return messages.Text("status.custom_client_executable_not_found")
+		}
 		if st.state == DotRed {
 			return messages.Text("status.custom_client_folder_not_found")
 		}
@@ -109,12 +112,15 @@ func statusSentence(p domain.Profile, st profileStatus) string {
 	switch st.state {
 	case DotGreen:
 		if st.client == "custom" {
-			return messages.Text("status.ready_the_custom_executable_folder_exists")
+			return messages.Text("status.ready_custom")
 		}
 		return messages.Text("status.ready", messages.Values{"Build": build, "Installed": st.installed})
 	case DotOrange:
 		return messages.Text("status.update", messages.Values{"Build": build, "Available": displayTag(st.client, st.upstream), "Installed": st.installed})
 	case DotRed:
+		if st.customExeMissing {
+			return messages.Text("status.custom_executable_missing")
+		}
 		if st.client == "custom" {
 			return messages.Text("status.the_custom_executable_folder_was_not")
 		}

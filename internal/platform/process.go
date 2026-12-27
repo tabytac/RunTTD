@@ -29,6 +29,28 @@ type ProcessObserver interface {
 // started, such as a browser, can inherit its pipes and hold them open for hours.
 var outputDrainTimeout = 5 * time.Second
 
+// FindGameExecutable returns the OpenTTD executable a launch from folder would run,
+// or "" when it holds none.
+func FindGameExecutable(folder string) string {
+	exeName := "openttd"
+	if runtime.GOOS == "windows" {
+		exeName = "openttd.exe"
+	}
+	exePath := filepath.Join(folder, exeName)
+	// A folder of the same name, such as the Linux user-data folder, is not the game.
+	if info, err := os.Stat(exePath); err == nil && !info.IsDir() {
+		return exePath
+	}
+	// macOS keeps the binary inside an .app bundle.
+	if runtime.GOOS == "darwin" {
+		appGlob, _ := filepath.Glob(filepath.Join(folder, "*.app", "Contents", "MacOS", "openttd"))
+		if len(appGlob) > 0 {
+			return appGlob[0]
+		}
+	}
+	return ""
+}
+
 // neverStarted is the wait function handed back for a game that never ran.
 func neverStarted() int { return -1 }
 
@@ -63,25 +85,14 @@ func StartOpenTTD(
 		}
 	}
 
-	exeName := "openttd"
-	if runtime.GOOS == "windows" {
-		exeName = "openttd.exe"
-	}
-	exePath := filepath.Join(versionFolder, exeName)
-	if _, err := os.Stat(exePath); err != nil {
-		// macOS keeps the binary inside an .app bundle.
+	exePath := FindGameExecutable(versionFolder)
+	if exePath == "" {
+		id := "logs.executable_missing"
 		if runtime.GOOS == "darwin" {
-			appGlob, _ := filepath.Glob(filepath.Join(versionFolder, "*.app", "Contents", "MacOS", "openttd"))
-			if len(appGlob) > 0 {
-				exePath = appGlob[0]
-			} else {
-				obs.LogImportant(messages.Text("logs.executable_missing_mac", messages.Values{"Folder": versionFolder}))
-				return false, neverStarted
-			}
-		} else {
-			obs.LogImportant(messages.Text("logs.executable_missing", messages.Values{"Folder": versionFolder}))
-			return false, neverStarted
+			id = "logs.executable_missing_mac"
 		}
+		obs.LogImportant(messages.Text(id, messages.Values{"Folder": versionFolder}))
+		return false, neverStarted
 	}
 
 	configPath := ResolveProfileConfigOverride(docsBasePath, profile.ConfigFilePath)

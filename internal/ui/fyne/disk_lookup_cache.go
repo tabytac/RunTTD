@@ -2,7 +2,8 @@ package fyne
 
 import "sync"
 
-// diskLookupEntry caches one key's resolved folder; "" means not installed.
+// diskLookupEntry caches one key's resolved folder; "" means not installed. A custom
+// path resolves to its executable instead, or to itself when it holds none.
 type diskLookupEntry struct {
 	folder  string
 	pending bool
