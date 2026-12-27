@@ -29,7 +29,8 @@ func (um *UIManager) hideLaunchCancel() {
 	}
 }
 
-// showLogView shows live logs, and launches the profile when profileIdx is not negative.
+// showLogView shows live logs with the status and Cancel of any running profile launch,
+// and launches the profile when profileIdx is not negative.
 func (um *UIManager) showLogView(profileIdx int) {
 	um.hideLaunchCancel()
 	um.launchLogStatus = nil
@@ -116,8 +117,6 @@ func (um *UIManager) showLogView(profileIdx int) {
 	top := container.NewVBox()
 	if hasProfile {
 		top.Add(summaryObj)
-	}
-	if isLaunch {
 		top.Add(statusObj)
 	}
 
@@ -151,10 +150,12 @@ func (um *UIManager) showLogView(profileIdx int) {
 	}
 	um.setView(content)
 
-	if isLaunch {
+	if hasProfile {
 		um.launchLogStatus = statusLabel
 		um.launchCancelBtn = cancelBtn
-		if !um.startLaunch(profileIdx) {
+		if !isLaunch {
+			um.refreshLaunchFeedback()
+		} else if !um.startLaunch(profileIdx) {
 			um.refreshLaunchFeedback()
 			um.showToast(messages.Text("launch.already_running"))
 		}
