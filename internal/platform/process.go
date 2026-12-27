@@ -261,7 +261,8 @@ func splitExtraArgs(text string) []string {
 }
 
 // dedicatedConfigFlags maps each flag stripped from extra args to whether it also
-// consumes the next argument, as -c does.
+// consumes the next argument, as -c does. They match in any case, except that -X is
+// OpenTTD's own option to skip the global folders, not a second -x.
 var dedicatedConfigFlags = map[string]bool{
 	"-x":  false,
 	"-c":  true,
@@ -280,7 +281,7 @@ func stripDedicatedConfigArgs(fields []string) []string {
 		}
 
 		lower := strings.ToLower(field)
-		if takesValue, drop := dedicatedConfigFlags[lower]; drop {
+		if takesValue, drop := dedicatedConfigFlags[lower]; drop && field != "-X" {
 			skipNext = takesValue
 			continue
 		}
