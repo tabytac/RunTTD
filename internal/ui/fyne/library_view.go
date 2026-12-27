@@ -469,6 +469,7 @@ func (um *UIManager) launchInstalledEntry(e domain.LibraryEntry, busy func(bool)
 		return
 	}
 	um.launchInProgress = true
+	um.autoClosePending = false
 	busy(true)
 	title := e.Version
 	if title == "" {

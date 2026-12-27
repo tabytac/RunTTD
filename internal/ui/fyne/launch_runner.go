@@ -22,6 +22,7 @@ func (um *UIManager) startLaunch(idx int) bool {
 		return false
 	}
 	um.launchInProgress = true
+	um.autoClosePending = false
 	um.unseenLaunch = nil
 	// Set here, past the guard, so a refused launch cannot touch the running one's flag.
 	um.suppressAutoCloseOnce = um.suppressNextAutoClose

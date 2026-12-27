@@ -680,6 +680,8 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		}
 		um.setView(um.makeMainView())
 		um.runPendingLaunch()
+		// Save & run gives the new launch its own auto-close decision.
+		um.tryAutoClose()
 	}
 	commitSave = func() { saveProfile(false) }
 
@@ -760,11 +762,13 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		pathCheckGuard.next()
 		um.editorOverlay = nil
 		um.editorOnEscape = nil
+		um.editsPending = nil
 		editDialog.Hide()
 	}
 	cancelEdit := func() {
 		hideEditor()
 		um.unseenLaunch = nil // cancelling reveals the settled band without rebuilding the view
+		um.tryAutoClose()
 	}
 	cancelOrConfirm = func() {
 		if !isDirty() {
@@ -818,6 +822,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	// Scope the Escape handler to this overlay by identity; hideEditor clears it.
 	um.editorOverlay = editDialog
 	um.editorOnEscape = cancelOrConfirm
+	um.editsPending = isDirty
 
 	titleLabel := findTitleLabel(editDialog.Content, dialogTitle)
 	refreshDirty = func() {

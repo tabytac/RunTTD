@@ -473,7 +473,9 @@ func (um *UIManager) showSettingsView() {
 		folders.stop()
 		um.settingsOverlay = nil
 		um.settingsOnEscape = nil
+		um.editsPending = nil
 		settingsDialog.Hide()
+		um.tryAutoClose()
 	}
 
 	statusLabel := widget.NewLabel("")
@@ -641,6 +643,7 @@ func (um *UIManager) showSettingsView() {
 
 	um.settingsOverlay = settingsDialog
 	um.settingsOnEscape = cancelOrConfirm
+	um.editsPending = isDirty
 
 	titleLabel := findTitleLabel(settingsDialog.Content, messages.Text("settings.global_settings"))
 	refreshDirty = func() {

@@ -42,6 +42,8 @@ type UIManager struct {
 	pendingLaunchIdx      int
 	suppressNextAutoClose bool // armed with pendingLaunchIdx; startLaunch moves it to suppressAutoCloseOnce
 	suppressAutoCloseOnce bool // skips auto-close for the running launch; set only for the startup auto-launch
+	editsPending          func() bool
+	autoClosePending      bool
 	quit                  func()
 	upstream              *upstreamCache
 	setupIssues           *setupIssueCache
@@ -297,7 +299,15 @@ func (um *UIManager) OnOpenTTDStarted() {
 			return
 		}
 		if um.Config.AutoCloseOnStart {
-			um.quit()
+			um.autoClosePending = true
+			um.tryAutoClose()
 		}
 	})
+}
+
+func (um *UIManager) tryAutoClose() {
+	if um.autoClosePending && (um.editsPending == nil || !um.editsPending()) {
+		um.autoClosePending = false
+		um.quit()
+	}
 }
