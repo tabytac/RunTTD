@@ -33,6 +33,18 @@ func renameConfig(from, to string) error {
 	return err
 }
 
+// readConfig retries for up to a second, since Windows refuses to open the config while
+// another RunTTD's save is replacing it.
+func readConfig(filename string) ([]byte, error) {
+	deadline := time.Now().Add(time.Second)
+	data, err := os.ReadFile(filename)
+	for isSharingError(err) && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+		data, err = os.ReadFile(filename)
+	}
+	return data, err
+}
+
 func isSharingError(err error) bool {
 	return errors.Is(err, windows.ERROR_ACCESS_DENIED) ||
 		errors.Is(err, windows.ERROR_SHARING_VIOLATION) ||

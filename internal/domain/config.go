@@ -89,7 +89,7 @@ func (e *ConfigParseError) Unwrap() error { return e.err }
 // LoadConfig reads a config file. Invalid JSON returns a *ConfigParseError, and a
 // config missing either folder comes back as FirstRun so setup fills them in.
 func LoadConfig(filename string) (*Config, error) {
-	data, err := os.ReadFile(filename)
+	data, err := readConfig(filename)
 	if err != nil {
 		return nil, messages.Wrap("config.read_failed", err, nil)
 	}
