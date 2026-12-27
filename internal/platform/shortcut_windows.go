@@ -77,7 +77,7 @@ func CreateShortcut(destDir string, spec ShortcutSpec) (path string, err error) 
 		{"TargetPath", spec.ExePath, linkSetPath},
 		{"Arguments", windowsArgString(spec.Args), linkSetArguments},
 		{"WorkingDirectory", spec.WorkDir, linkSetWorkingDirectory},
-		{"Description", spec.Description, linkSetDescription},
+		{"Description", cutUTF16(spec.Description, maxLinkText), linkSetDescription},
 		{"IconLocation", spec.ExePath, linkSetIconLocation},
 	} {
 		if err := callWithText(link, prop.method, prop.value); err != nil {
@@ -105,16 +105,23 @@ func CreateShortcut(destDir string, spec ShortcutSpec) (path string, err error) 
 	return lnkPath, nil
 }
 
-// fitShortcutStem cuts stem so that Windows can open the shortcut. It can write a path
-// of MAX_PATH or more, but a double-click on that file only shows an error.
+// maxLinkText limits a shortcut's path and description. Windows writes longer ones, but
+// can't open the path, and misreads the arguments that follow the description.
+const maxLinkText = windows.MAX_PATH - 1
+
 func fitShortcutStem(destDir, stem string) string {
-	room := windows.MAX_PATH - 1 - len(utf16.Encode([]rune(destDir))) - len(`\.lnk`)
-	for i, r := range stem {
-		if room -= utf16.RuneLen(r); room < 0 {
-			return strings.TrimRight(stem[:i], " .")
+	room := maxLinkText - len(utf16.Encode([]rune(destDir))) - len(`\.lnk`)
+	return strings.TrimRight(cutUTF16(stem, room), " .")
+}
+
+// cutUTF16 cuts s to at most units UTF-16 units, without splitting a character.
+func cutUTF16(s string, units int) string {
+	for i, r := range s {
+		if units -= utf16.RuneLen(r); units < 0 {
+			return s[:i]
 		}
 	}
-	return stem
+	return s
 }
 
 // saveUnlessExists saves under a spare name and moves the result into place, since
