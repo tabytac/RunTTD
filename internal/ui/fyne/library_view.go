@@ -4,6 +4,7 @@ import (
 	"context"
 	"image/color"
 	"path/filepath"
+	"runtime/debug"
 	"sort"
 	"strings"
 
@@ -469,19 +470,25 @@ func (um *UIManager) launchInstalledEntry(e domain.LibraryEntry, busy func(bool)
 	}
 	cfg := um.snapshotConfig()
 	um.startAsync(func() {
-		result := apppkg.LaunchInstalledFolder(e.Path, e.Client, apppkg.LaunchDeps{
+		result := apppkg.LaunchStartError
+		defer func() {
+			if r := recover(); r != nil {
+				um.Logger.Append(messages.Text("logs.panic", messages.Values{"Error": r, "Stack": string(debug.Stack())}))
+			}
+			fyne.Do(func() {
+				um.launchInProgress = false
+				busy(false)
+				if result == apppkg.LaunchStarted {
+					um.showToast(messages.Text("launch.launched_profile", messages.Values{"Name": title}))
+				} else {
+					um.showError(messages.Text("library.start_failed", messages.Values{"Path": e.Path}))
+				}
+			})
+		}()
+		result = apppkg.LaunchInstalledFolder(e.Path, e.Client, apppkg.LaunchDeps{
 			Config:   cfg,
 			Logger:   um.Logger,
 			Observer: um,
-		})
-		fyne.Do(func() {
-			um.launchInProgress = false
-			busy(false)
-			if result == apppkg.LaunchStarted {
-				um.showToast(messages.Text("launch.launched_profile", messages.Values{"Name": title}))
-			} else {
-				um.showError(messages.Text("library.start_failed", messages.Values{"Path": e.Path}))
-			}
 		})
 	})
 }
