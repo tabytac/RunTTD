@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strings"
 	"syscall"
+	"unicode/utf16"
 	"unsafe"
 
 	ole "github.com/go-ole/go-ole"
@@ -42,7 +43,7 @@ func CreateShortcut(destDir string, spec ShortcutSpec) (path string, err error) 
 	if err != nil {
 		return "", err
 	}
-	lnkPath := filepath.Join(destDir, stem+".lnk")
+	lnkPath := filepath.Join(destDir, fitShortcutStem(destDir, stem)+".lnk")
 
 	// COM apartments are per-thread, and a goroutine can change threads between calls.
 	runtime.LockOSThread()
@@ -102,6 +103,18 @@ func CreateShortcut(destDir string, spec ShortcutSpec) (path string, err error) 
 		return "", messages.Wrap("shortcut.save_failed", err, messages.Values{"Path": lnkPath})
 	}
 	return lnkPath, nil
+}
+
+// fitShortcutStem cuts stem so that Windows can open the shortcut. It can write a path
+// of MAX_PATH or more, but a double-click on that file only shows an error.
+func fitShortcutStem(destDir, stem string) string {
+	room := windows.MAX_PATH - 1 - len(utf16.Encode([]rune(destDir))) - len(`\.lnk`)
+	for i, r := range stem {
+		if room -= utf16.RuneLen(r); room < 0 {
+			return strings.TrimRight(stem[:i], " .")
+		}
+	}
+	return stem
 }
 
 // saveUnlessExists saves under a spare name and moves the result into place, since
