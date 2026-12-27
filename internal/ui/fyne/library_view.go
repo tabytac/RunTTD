@@ -500,15 +500,38 @@ func (um *UIManager) launchInstalledEntry(e domain.LibraryEntry, busy func(bool)
 	})
 }
 
+func widestLine(text string) (widest float32) {
+	for line := range strings.SplitSeq(text, "\n") {
+		widest = max(widest, fyne.MeasureText(line, theme.TextSize(), fyne.TextStyle{}).Width)
+	}
+	return widest
+}
+
+// breakPath starts new lines at the separators of a path wider than width, since
+// Fyne wraps only at spaces and would split folder names anywhere.
+func breakPath(text string, width float32) string {
+	var done, line string
+	for _, part := range strings.SplitAfter(text, string(filepath.Separator)) {
+		if line != "" && widestLine(line+part) > width {
+			done += line + "\n"
+			line = "    "
+		}
+		line += part
+	}
+	return done + line
+}
+
 // confirmCleanup removes all orphan folders after a single confirm, off the UI thread.
 func (um *UIManager) confirmCleanup(orphans []domain.LibraryEntry, busy func(bool), afterChange func()) {
 	// The modal is clamped to the window, so a long list would push the buttons out of reach.
 	const maxListed = 8
+	room := min(confirmDialogMaxWidth, um.Window.Canvas().Size().Width) - confirmDialogChrome
 	var list string
 	var total int64
 	for i, e := range orphans {
 		if i < maxListed {
-			list += messages.Text("library.cleanup_item", messages.Values{"Path": e.Path, "Size": humanSize(e.SizeBytes)})
+			item := messages.Text("library.cleanup_item", messages.Values{"Path": e.Path, "Size": humanSize(e.SizeBytes)})
+			list += breakPath(item, room)
 		}
 		total += e.SizeBytes
 	}
@@ -543,5 +566,7 @@ func (um *UIManager) confirmCleanup(orphans []domain.LibraryEntry, busy func(boo
 		}()
 	})
 	confirmDlg.SetConfirmImportance(widget.DangerImportance)
+	confirmDlg.message.Alignment = fyne.TextAlignLeading
+	confirmDlg.Resize(fyne.NewSize(max(confirmDialogWidth, widestLine(msg)+confirmDialogChrome), 0))
 	confirmDlg.Show()
 }

@@ -88,6 +88,7 @@ func confirmWidthFor(msg string) float32 {
 // confirm buttons swallow Escape when focused and ignore Enter.
 type confirmDialog struct {
 	*dialog.CustomDialog
+	message    *widget.Label
 	confirmBtn *dialogButton
 	armEnter   func()
 }
@@ -133,7 +134,7 @@ func (um *UIManager) newConfirmDialog(title, confirm, dismiss, msg string, callb
 	d.SetOnClosed(no)
 	d.Resize(fyne.NewSize(confirmWidthFor(msg), 0))
 	arm := func() { overlay = um.armEnter(func() { respond(true) }) }
-	return &confirmDialog{CustomDialog: d, confirmBtn: confirmBtn, armEnter: arm}
+	return &confirmDialog{CustomDialog: d, message: msgLabel, confirmBtn: confirmBtn, armEnter: arm}
 }
 
 // containsObject reports whether target sits anywhere inside root, looking
