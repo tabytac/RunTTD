@@ -172,12 +172,12 @@ func downloadAndExtractTo(ctx context.Context, client *http.Client, url, archive
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return extractIntoVersionFolder(archivePath, downloadDir, osTag, logger)
+	return extractIntoVersionFolder(archivePath, downloadDir, osTag, cfg, logger)
 }
 
 // extractIntoVersionFolder extracts archivePath into downloadDir as one versioned
 // subfolder. Flat archives and folders for a different version use the archive name.
-func extractIntoVersionFolder(archivePath, downloadDir, osTag string, logger *Logger) error {
+func extractIntoVersionFolder(archivePath, downloadDir, osTag string, cfg *domain.Config, logger *Logger) error {
 	tmp, err := os.MkdirTemp(downloadDir, ".extract-")
 	if err != nil {
 		return err
@@ -209,7 +209,7 @@ func extractIntoVersionFolder(archivePath, downloadDir, osTag string, logger *Lo
 
 	name = ensureOSTag(name, osTag)
 	dst := filepath.Join(downloadDir, name)
-	return swapInVersionFolder(src, dst, downloadDir, os.Rename, logger)
+	return swapInVersionFolder(src, dst, cfg, os.Rename, logger)
 }
 
 func installVersion(name string) string {
@@ -222,7 +222,7 @@ func installVersion(name string) string {
 // swapInVersionFolder moves src to dst without losing an existing install. The old
 // folder moves to a dot-prefixed backup, which scans skip, and is restored if the move
 // fails or removed on success. rename is injectable for testing.
-func swapInVersionFolder(src, dst, downloadDir string, rename func(string, string) error, logger *Logger) error {
+func swapInVersionFolder(src, dst string, cfg *domain.Config, rename func(string, string) error, logger *Logger) error {
 	_, statErr := os.Stat(dst)
 	if os.IsNotExist(statErr) {
 		return rename(src, dst)
@@ -232,7 +232,10 @@ func swapInVersionFolder(src, dst, downloadDir string, rename func(string, strin
 		return messages.Wrap("download.check_install_failed", statErr, nil)
 	}
 
-	backupDir, err := os.MkdirTemp(downloadDir, ".bak-")
+	if _, err := deletableInstallPath(cfg, dst); err != nil {
+		return err
+	}
+	backupDir, err := os.MkdirTemp(filepath.Dir(dst), ".bak-")
 	if err != nil {
 		return err
 	}

@@ -98,14 +98,22 @@ func PathWithin(dir, target string) bool {
 // download root, never a root itself, anything deeper or outside one, or user data.
 // A deeper path could pass through a junction out of the root.
 func DeleteInstalledVersion(cfg *domain.Config, path string) error {
-	abs, err := managedChildPath(cfg, path)
+	abs, err := deletableInstallPath(cfg, path)
 	if err != nil {
 		return err
 	}
-	if isUserContent(cfg, abs) {
-		return errors.New(messages.Text("library.user_data_path", messages.Values{"Path": abs}))
-	}
 	return os.RemoveAll(abs)
+}
+
+func deletableInstallPath(cfg *domain.Config, path string) (string, error) {
+	abs, err := managedChildPath(cfg, path)
+	if err != nil {
+		return "", err
+	}
+	if isUserContent(cfg, abs) {
+		return "", errors.New(messages.Text("library.user_data_path", messages.Values{"Path": abs}))
+	}
+	return abs, nil
 }
 
 func managedChildPath(cfg *domain.Config, path string) (string, error) {
