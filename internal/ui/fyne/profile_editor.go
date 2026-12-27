@@ -545,7 +545,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		}
 
 		if strings.TrimSpace(companyNumEntry.Text) != "" {
-			if _, err := strconv.Atoi(strings.TrimSpace(companyNumEntry.Text)); err != nil {
+			if n, err := strconv.Atoi(strings.TrimSpace(companyNumEntry.Text)); err != nil || n < 0 {
 				return false, messages.Text("editor.company_number_must_be_a_number")
 			}
 		}
