@@ -29,6 +29,7 @@ type UIManager struct {
 	Defaults              *domain.Config // factory defaults for Reset, set by cmd/runttd
 	Logger                *platform.Logger
 	ConfigPath            string
+	SetupReason           string // why a config that has its folders is back in setup, set by cmd/runttd
 	Version               string
 	updateChecked         bool            // set once the GitHub update check resolves
 	updateCheckStarted    bool            // set while the check runs, so a rebuilt view doesn't start a second

@@ -6,6 +6,9 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+// foldsPathCase is whether the usual file systems ignore letter case in a path.
+const foldsPathCase = true
+
 // ResolveExistingPath resolves aliases and junctions for path comparisons.
 func ResolveExistingPath(path string) (string, error) {
 	file, err := os.Open(path)

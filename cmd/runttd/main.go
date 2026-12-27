@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"runtime/debug"
 	"strings"
+	"time"
 
 	"github.com/ncruces/zenity"
 
@@ -257,6 +258,35 @@ func fillBlankPaths(cfg, defaults *domain.Config) {
 	}
 }
 
+// folderCheckWait bounds how long an unreachable network drive can hold back the window.
+const folderCheckWait = 3 * time.Second
+
+// downloadsIntoDocs is platform.DownloadsIntoDocs for startup. A window opens anyway
+// when the disk takes too long; a headless run waits, since the launch needs the folders.
+func downloadsIntoDocs(cfg domain.Config, headless bool) bool {
+	if headless {
+		return platform.DownloadsIntoDocs(&cfg)
+	}
+	result := make(chan bool, 1)
+	go func() { result <- platform.DownloadsIntoDocs(&cfg) }()
+	select {
+	case into := <-result:
+		return into
+	case <-time.After(folderCheckWait):
+		return false
+	}
+}
+
+// askForNewParent sends a config that installs into the documents folder back to setup,
+// with only the parent folder blanked, and returns the reason for the window and for a
+// headless run. Nothing is saved until setup is completed.
+func askForNewParent(config *domain.Config) (window, headless string) {
+	folders := messages.Values{"Docs": config.DocsBasePath, "Parent": config.ParentDir}
+	config.ParentDir = ""
+	config.FirstRun = true
+	return messages.Text("onboarding.downloads_into_docs", folders), messages.Text("cli.downloads_into_docs", folders)
+}
+
 func recoverCorruptConfig(path string) (string, error) {
 	base := path + ".broken"
 	for n, backup := 1, base; ; n, backup = n+1, fmt.Sprintf("%s.%d", base, n) {
@@ -342,12 +372,15 @@ func main() {
 	// Load the config before logging starts, since it decides whether file logging is on.
 	config, err := domain.LoadConfig(configPath)
 	bootstrapFileLog := false
+	setupReason, cliSetupReason := "", messages.Text("cli.first_run_required")
 
 	var parseErr *domain.ConfigParseError
 	switch {
 	case err == nil:
 		if config.FirstRun {
 			fillBlankPaths(config, buildDefaultConfig())
+		} else if downloadsIntoDocs(*config, opts.headless) {
+			setupReason, cliSetupReason = askForNewParent(config)
 		}
 		bootstrapFileLog = config.LogToFile
 	case opts.headless && errors.As(err, &parseErr):
@@ -417,9 +450,9 @@ func main() {
 	}
 
 	// A first-run config holds only defaults. Launching from it would download a
-	// client and run with none of the user's settings.
+	// client and run with none of the user's settings, or into the user's saves.
 	if opts.headless && config.FirstRun {
-		opts.fatalProfile(messages.Text("cli.first_run_required"), bootstrapFileLog, logPath)
+		opts.fatalProfile(cliSetupReason, bootstrapFileLog, logPath)
 	}
 
 	if opts.headless {
@@ -430,6 +463,7 @@ func main() {
 	for _, err := range messages.CatalogErrors() {
 		ui.Logger.Append(err.Error())
 	}
+	ui.SetupReason = setupReason
 	ui.Defaults = domain.NewDefaultConfig(defaultConfigPaths())
 	if launchIdx >= 0 {
 		ui.ArmLaunchProfile(config.Profiles[launchIdx].Name, false)

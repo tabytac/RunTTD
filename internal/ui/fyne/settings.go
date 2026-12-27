@@ -218,6 +218,7 @@ func (um *UIManager) showSettingsView() {
 	// onEscape and onEnter close over the vars, so they resolve once assigned.
 	var cancelOrConfirm func()
 	var commitSave func()
+	var updateState func(string)
 	onEscape := func() {
 		if cancelOrConfirm != nil {
 			cancelOrConfirm()
@@ -398,11 +399,17 @@ func (um *UIManager) showSettingsView() {
 	baseline := current()
 	isDirty := func() bool { return current() != baseline }
 
+	folders := um.newFolderCheck(func() { updateState("") })
+	checkFolders := func() {
+		folders.start(parentDirEntry.Text, docsBasePathEntry.Text, subfolderCheck.Checked)
+	}
+
 	filesContent := container.NewVBox(
 		NewSectionHeader(messages.Text("settings.folders")),
 		NewLabeledField(messages.Text("settings.parent_folder_required"),
 			messages.Text("settings.parent_folder_description"),
 			container.NewBorder(nil, nil, nil, parentDirBtn, parentDirEntry)),
+		folders.warning,
 		NewLabeledField(messages.Text("settings.documents_folder_required"),
 			messages.Text("settings.docs_folder_description"),
 			container.NewBorder(nil, nil, nil, container.NewHBox(validationIcon, validationLabel, docsBasePathBtn), docsBasePathEntry)),
@@ -456,20 +463,32 @@ func (um *UIManager) showSettingsView() {
 	var refreshDirty func() // assigned once the dialog exists; resetBtn captures it first
 
 	// hideSettings clears the scoped Escape refs so a stale one can't misroute a
-	// later Escape, and drops the pending path check, whose dialog is gone.
+	// later Escape, and drops the pending path checks, whose dialog is gone.
 	hideSettings := func() {
 		if docsCheckTimer != nil {
 			docsCheckTimer.Stop()
 		}
 		docsCheckGuard.next()
+		folders.stop()
 		um.settingsOverlay = nil
 		um.settingsOnEscape = nil
 		settingsDialog.Hide()
 	}
 
+	statusLabel := widget.NewLabel("")
+	statusLabel.Wrapping = fyne.TextWrapWord
+	statusLabel.Importance = widget.LowImportance
+
 	saveSettings := func() {
-		if strings.TrimSpace(parentDirEntry.Text) == "" || strings.TrimSpace(docsBasePathEntry.Text) == "" {
+		if strings.TrimSpace(parentDirEntry.Text) == "" || strings.TrimSpace(docsBasePathEntry.Text) == "" || folders.same {
 			return // backstop; the disabled button is the main guard
+		}
+		now := current()
+		foldersChanged := now.parentDir != baseline.parentDir || now.docsBasePath != baseline.docsBasePath || now.subfolder != baseline.subfolder
+		// Unchanged folders don't wait, so an unreachable drive can't hold back other settings.
+		if foldersChanged && !folders.settled(commitSave) {
+			statusLabel.SetText(messages.Text("settings.checking_the_folders"))
+			return
 		}
 		// A failed save reverts to this copy, including what sanitizeURLs rewrites in
 		// place. The shared Profiles slice is safe, since this handler never writes it.
@@ -545,18 +564,17 @@ func (um *UIManager) showSettingsView() {
 	commitSave = saveSettings
 	saveBtn := newDialogButton(messages.Text("settings.save_settings"), saveSettings, onEscape)
 
-	statusLabel := widget.NewLabel("")
-	statusLabel.Wrapping = fyne.TextWrapWord
-	statusLabel.Importance = widget.LowImportance
-
 	// updateState gates Save; Fyne validates only Entry, so wire new required fields in here.
-	updateState := func(string) {
+	updateState = func(string) {
 		switch {
 		case strings.TrimSpace(parentDirEntry.Text) == "":
 			statusLabel.SetText(messages.Text("settings.enter_a_parent_folder_to_continue"))
 			saveBtn.Disable()
 		case strings.TrimSpace(docsBasePathEntry.Text) == "":
 			statusLabel.SetText(messages.Text("settings.enter_a_documents_folder_to_continue"))
+			saveBtn.Disable()
+		case folders.same:
+			statusLabel.SetText(messages.Text("settings.choose_a_different_parent_folder"))
 			saveBtn.Disable()
 		default:
 			statusLabel.SetText("")
@@ -568,6 +586,7 @@ func (um *UIManager) showSettingsView() {
 			hideSettings()
 			return
 		}
+		folders.retry = nil // a save still waiting for the folder check must not land behind the question
 		um.newConfirmDialog(messages.Text("dialog.discard.title"), messages.Text("action.discard"), messages.Text("action.keep_editing"),
 			messages.Text("settings.you_have_unsaved_changes_theme_and"),
 			func(discard bool) {
@@ -634,10 +653,15 @@ func (um *UIManager) showSettingsView() {
 		}
 	}
 
-	parentDirEntry.OnChanged = func(s string) { updateState(s); refreshDirty() }
-	docsBasePathEntry.OnChanged = func(s string) { updateDocsValidation(s); updateState(s); refreshDirty() }
+	parentDirEntry.OnChanged = func(s string) { checkFolders(); updateState(s); refreshDirty() }
+	docsBasePathEntry.OnChanged = func(s string) {
+		updateDocsValidation(s)
+		checkFolders()
+		updateState(s)
+		refreshDirty()
+	}
 	dirtyOnChanged := func(string) { refreshDirty() }
-	subfolderCheck.OnChanged = func(bool) { refreshDirty() }
+	subfolderCheck.OnChanged = func(bool) { checkFolders(); updateState(""); refreshDirty() }
 	autoCloseCheck.OnChanged = func(bool) { refreshDirty() }
 	autoOpenLogCheck.OnChanged = func(bool) { refreshDirty() }
 	verboseCheck.OnChanged = func(bool) { refreshDirty() }
@@ -647,6 +671,7 @@ func (um *UIManager) showSettingsView() {
 	vanillaMirrorEntry.OnChanged = dirtyOnChanged
 	nightlyMirrorEntry.OnChanged = dirtyOnChanged
 	jgrppApiUrlEntry.OnChanged = dirtyOnChanged
+	checkFolders()
 	updateState("")
 	refreshDirty()
 

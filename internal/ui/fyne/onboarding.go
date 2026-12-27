@@ -25,6 +25,7 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 
 	// Every field's Enter calls tryContinue, which is assigned once the widgets it reads exist.
 	var tryContinue func()
+	var updateState func(string)
 	onEnter := func() { tryContinue() }
 
 	parentDirEntry := newDialogEntry(nil, onEnter)
@@ -74,15 +75,25 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 	statusLabel := widget.NewLabel("")
 	statusLabel.Wrapping = fyne.TextWrapWord
 
+	folders := um.newFolderCheck(func() { updateState("") })
+	checkFolders := func() {
+		folders.start(parentDirEntry.Text, docsBasePathEntry.Text, subfolderCheck.Checked)
+	}
+
 	// validate backs up the Continue handler; updateState's disabled button and hint are the main guard.
 	validate := func() bool {
 		return strings.TrimSpace(parentDirEntry.Text) != "" &&
 			strings.TrimSpace(docsBasePathEntry.Text) != "" &&
+			!folders.same &&
 			defaultClientSelect.Selected != ""
 	}
 
 	continueBtn := newDialogButton(messages.Text("action.continue"), func() {
 		if !validate() {
+			return
+		}
+		if !folders.settled(tryContinue) {
+			statusLabel.SetText(messages.Text("settings.checking_the_folders"))
 			return
 		}
 
@@ -169,13 +180,16 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 	}
 
 	// updateState gates Continue on the required inputs, and the hint names what is missing.
-	updateState := func(_ string) {
+	updateState = func(_ string) {
 		switch {
 		case strings.TrimSpace(parentDirEntry.Text) == "":
 			statusLabel.SetText(messages.Text("settings.enter_a_parent_folder_to_continue"))
 			continueBtn.Disable()
 		case strings.TrimSpace(docsBasePathEntry.Text) == "":
 			statusLabel.SetText(messages.Text("settings.enter_a_documents_folder_to_continue"))
+			continueBtn.Disable()
+		case folders.same:
+			statusLabel.SetText(messages.Text("settings.choose_a_different_parent_folder"))
 			continueBtn.Disable()
 		case defaultClientSelect.Selected == "":
 			statusLabel.SetText(messages.Text("onboarding.choose_a_default_client_to_continue"))
@@ -185,24 +199,39 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 			continueBtn.Enable()
 		}
 	}
-	parentDirEntry.OnChanged = updateState
+	parentDirEntry.OnChanged = func(s string) {
+		checkFolders()
+		updateState(s)
+	}
+	subfolderCheck.OnChanged = func(bool) {
+		checkFolders()
+		updateState("")
+	}
 	docsBasePathEntry.OnChanged = func(s string) {
+		checkFolders()
 		updateState(s)
 		updateDocsValidation(s)
 	}
 	defaultClientSelect.OnChanged = updateState
+	checkFolders()
 	updateState("")
 	updateDocsValidation(docsBasePathEntry.Text)
 
+	var intro fyne.CanvasObject = subtitle
+	if um.SetupReason != "" {
+		intro = newWarningLine(um.SetupReason)
+	}
+
 	form := container.NewVBox(
 		welcomeLabel,
-		subtitle,
+		intro,
 		NewSectionHeader(messages.Text("settings.folders")),
 		NewLabeledField(
 			messages.Text("settings.parent_folder_required"),
 			messages.Text("settings.parent_folder_description"),
 			container.NewBorder(nil, nil, nil, parentDirBtn, parentDirEntry),
 		),
+		folders.warning,
 		NewLabeledField(
 			messages.Text("settings.documents_folder_required"),
 			messages.Text("settings.docs_folder_description"),
