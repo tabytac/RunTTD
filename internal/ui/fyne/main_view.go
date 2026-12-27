@@ -946,7 +946,8 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 			um.showSettingsView()
 		}
 	})
-	um.Window.Canvas().AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyZ, Modifier: fyne.KeyModifierShortcutDefault}, func(fyne.Shortcut) {
+	// Fyne sends this combo as its own type, never as a CustomShortcut.
+	um.Window.Canvas().AddShortcut(&fyne.ShortcutUndo{}, func(fyne.Shortcut) {
 		if mainViewGuard() {
 			mv.undoDelete()
 		}
