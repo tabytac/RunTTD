@@ -78,6 +78,21 @@ func holdsDocsBase(cfg *domain.Config, path string) bool {
 	return err == nil && PathWithin(resolved, resolvedDocs)
 }
 
+// isUserContent reports whether path is a folder of the user's own, such as save, when
+// the user-data folder doubles as a download root.
+func isUserContent(cfg *domain.Config, path string) bool {
+	name := filepath.Base(path)
+	if cfg == nil || classifyClientFolder(name, parseVersionFromName(name)) != "" {
+		return false
+	}
+	docs, err := os.Stat(strings.TrimSpace(cfg.DocsBasePath))
+	if err != nil {
+		return false
+	}
+	parent, err := os.Stat(filepath.Dir(path))
+	return err == nil && os.SameFile(docs, parent)
+}
+
 // PathWithin reports lexical containment of target in dir, including equality.
 func PathWithin(dir, target string) bool {
 	rel, err := filepath.Rel(dir, target)
@@ -85,12 +100,15 @@ func PathWithin(dir, target string) bool {
 }
 
 // DeleteInstalledVersion removes path only if it is a direct child of a managed
-// download root, never a root itself, anything deeper or outside one, or the
-// user-data folder. A deeper path could pass through a junction out of the root.
+// download root, never a root itself, anything deeper or outside one, or user data.
+// A deeper path could pass through a junction out of the root.
 func DeleteInstalledVersion(cfg *domain.Config, path string) error {
 	abs, err := managedChildPath(cfg, path)
 	if err != nil {
 		return err
+	}
+	if isUserContent(cfg, abs) {
+		return errors.New(messages.Text("library.user_data_path", messages.Values{"Path": abs}))
 	}
 	return os.RemoveAll(abs)
 }
@@ -230,7 +248,7 @@ func classifyClientFolder(name, version string) string {
 
 // ScanInstalledVersions returns one InstalledVersion per immediate subfolder of
 // the managed download directories, with Client empty when unrecognised. It skips
-// any folder holding DocsBasePath, so the library can never offer it for deletion.
+// user data, so the library can never offer it for deletion.
 func ScanInstalledVersions(cfg *domain.Config) []domain.InstalledVersion {
 	var out []domain.InstalledVersion
 	seen := map[string]bool{} // a path may appear under two roots
@@ -249,7 +267,7 @@ func ScanInstalledVersions(cfg *domain.Config) []domain.InstalledVersion {
 				continue
 			}
 			seen[path] = true
-			if holdsDocsBase(cfg, path) {
+			if holdsDocsBase(cfg, path) || isUserContent(cfg, path) {
 				continue
 			}
 			info, err := entry.Info()
