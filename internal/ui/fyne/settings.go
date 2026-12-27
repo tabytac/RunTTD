@@ -486,7 +486,13 @@ func (um *UIManager) showSettingsView() {
 		now := current()
 		foldersChanged := now.parentDir != baseline.parentDir || now.docsBasePath != baseline.docsBasePath || now.subfolder != baseline.subfolder
 		// Unchanged folders don't wait, so an unreachable drive can't hold back other settings.
-		if foldersChanged && !folders.settled(commitSave) {
+		if foldersChanged && !folders.settled(func() {
+			// Hiding Settings would also drop a dialog above it, and a launch may be
+			// waiting for that answer.
+			if um.activeOverlay() == settingsDialog {
+				commitSave()
+			}
+		}) {
 			statusLabel.SetText(messages.Text("settings.checking_the_folders"))
 			return
 		}
