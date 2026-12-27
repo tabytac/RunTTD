@@ -179,6 +179,9 @@ func (mv *mainView) finishLaunch(outcome launchOutcome) {
 	mv.launchBar.Hide()
 	mv.launchLogsBtn.Hide()
 	mv.updateButtonStates()
+	if um.profileListRefresh != nil {
+		um.profileListRefresh() // launchProfile already invalidated the disk cache on a fresh download
+	}
 	if outcome.result != apppkg.LaunchStarted {
 		if outcome.result != apppkg.LaunchCancelled {
 			mv.launchPhase.Importance = widget.DangerImportance
@@ -190,9 +193,6 @@ func (mv *mainView) finishLaunch(outcome launchOutcome) {
 	mv.launchPhase.Importance = widget.MediumImportance
 	mv.launchPhase.TextStyle = fyne.TextStyle{Bold: true}
 	mv.launchPhase.Refresh()
-	if um.profileListRefresh != nil {
-		um.profileListRefresh() // launchProfile already invalidated the disk cache on a fresh download
-	}
 	gen := mv.launchGen
 	um.startDebounce(6*time.Second, func() {
 		fyne.Do(func() {
