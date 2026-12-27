@@ -64,7 +64,7 @@ Each profile stores:
 | **Executable folder** | Custom client only. The folder that contains your own `openttd` executable. |
 | **Launch mode** | How the game starts: at the main menu, by loading a specific save file, by loading the newest save in a folder, or by joining a multiplayer server |
 | **Save path** | Relative path under your OpenTTD `save/` folder, for example `JGR-Saves/Japan-Game`. RunTTD loads the most recent save in that folder. It can also be an absolute path, or blank. |
-| **Server address or invite code** | The multiplayer server to join, either as an address like `play.example.com:3979` or as an invite code like `+Nh3bXk2Q`. Invite codes need OpenTTD 12.0 or later. |
+| **Server address or invite code** | The multiplayer server to join, either as an address like `play.example.com` or `play.example.com:3979`, or as an invite code like `+Nh3bXk2Q`. Invite codes need OpenTTD 12.0 or later. |
 | **Server password** | If the server requires one |
 | **Company number** | Which company slot to join |
 | **Company password** | If the company requires one |

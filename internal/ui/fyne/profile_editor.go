@@ -542,7 +542,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 			if !inviteCodeRe.MatchString(server) {
 				return false, messages.Text("editor.invite_code_invalid")
 			}
-		} else if server != "" && !strings.Contains(server, ":") {
+		} else if server != "" && !strings.ContainsAny(server, ".:") {
 			return false, messages.Text("editor.server_ip_port_should_look_like")
 		}
 
