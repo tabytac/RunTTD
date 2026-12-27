@@ -190,6 +190,7 @@ func (um *UIManager) showLibraryView() {
 	summary.TextStyle = fyne.TextStyle{Bold: true}
 
 	listBox := container.NewVBox()
+	scroll := container.NewVScroll(container.NewPadded(listBox))
 
 	scanGen := 0
 	busyCount := 0
@@ -267,6 +268,7 @@ func (um *UIManager) showLibraryView() {
 			cleanupBtn.Disable()
 		}
 		listBox.Refresh()
+		scroll.Refresh() // a shorter list would stay scrolled past its end
 	}
 
 	rescan = func() {
@@ -340,7 +342,7 @@ func (um *UIManager) showLibraryView() {
 		container.NewPadded(header),
 		container.NewPadded(footer),
 		nil, nil,
-		container.NewVScroll(container.NewPadded(listBox)),
+		scroll,
 	)
 	um.libraryRescan = func() {
 		if busyCount == 0 {
