@@ -79,9 +79,11 @@ type UIManager struct {
 	undoProfile           *domain.Profile
 	undoIdx               int
 	undoStartup           bool // the deleted profile was the startup profile
+	undoLast              bool // the deleted profile was the last one launched
 	undoGen               int  // a later deletion supersedes the previous offer and its timer
 	undoDeadline          time.Time
 	launchInProgress      bool // the cross-path launch guard; mainView.launchInProgress is a per-view mirror
+	launchSaves           sync.WaitGroup
 	launchCancel          func()
 	launchPhase           apppkg.LaunchPhase
 	launchPercent         int // -1 until transfer size is known
@@ -277,6 +279,7 @@ func (um *UIManager) Show() {
 	var size fyne.Size
 	um.Window.SetOnClosed(func() { size = um.Window.Canvas().Size() })
 	um.Window.ShowAndRun()
+	um.launchSaves.Wait()
 	if size.Width > 0 && size.Height > 0 && size != initial {
 		if size.Width == initial.Width && um.Config.WindowWidth > 0 {
 			size.Width = float32(um.Config.WindowWidth)
@@ -294,6 +297,10 @@ func (um *UIManager) showFirstView() {
 		return
 	}
 	um.armAutoLaunch()
+	um.SelectedProfileName = um.Config.LastProfile
+	if um.pendingLaunchIdx >= 0 {
+		um.SelectedProfileName = um.Config.Profiles[um.pendingLaunchIdx].Name
+	}
 	um.setView(um.makeMainView())
 	um.runPendingLaunch()
 }

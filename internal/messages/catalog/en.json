@@ -361,6 +361,7 @@
   "logs.jgrpp_lookup_failed": "Failed to look up JGRPP release {{.Version}}: {{.Cause}}",
   "logs.jgrpp_lookup_http_error": "Failed to look up JGRPP release {{.Version}}: HTTP {{.Status}}",
   "logs.jgrpp_parse_failed": "Failed to parse JGRPP release info: {{.Cause}}",
+  "logs.last_profile_save_failed": "could not remember the last launched profile: {{.Cause}}",
   "logs.latest_jgrpp_fetch_failed": "Failed to get latest release info: {{.Cause}}",
   "logs.latest_jgrpp_http_error": "Failed to get latest release info: HTTP {{.Status}}",
   "logs.latest_jgrpp_parse_failed": "Failed to parse latest release info: {{.Cause}}",

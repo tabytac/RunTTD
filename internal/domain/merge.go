@@ -64,15 +64,19 @@ func MergeConfig(base, local, disk *Config) (*Config, []int) {
 		profiles[diskKeys[last]] = disk.Profiles[last]
 	}
 
-	// A rename or deletion can move the star without the user choosing a new startup profile.
-	startup := startupKey(disk, diskKeys)
-	if local.AutoLaunchProfile != base.AutoLaunchProfile {
-		old := startupKey(base, nil)
-		changed := startupKey(local, localKeys)
-		if old < 0 || (changed != old && (changed >= 0 || slices.Contains(localKeys, old))) {
-			startup = changed
+	// A rename or deletion can change either name without the user choosing another profile.
+	follow := func(baseName, localName, diskName string) int {
+		if localName != baseName {
+			old := namedKey(base.Profiles, baseName, nil)
+			changed := namedKey(local.Profiles, localName, localKeys)
+			if old < 0 || (changed != old && (changed >= 0 || slices.Contains(localKeys, old))) {
+				return changed
+			}
 		}
+		return namedKey(disk.Profiles, diskName, diskKeys)
 	}
+	startup := follow(base.AutoLaunchProfile, local.AutoLaunchProfile, disk.AutoLaunchProfile)
+	last := follow(base.LastProfile, local.LastProfile, disk.LastProfile)
 	order := mergeOrder(localKeys, diskKeys, len(base.Profiles))
 	out.Profiles = nil
 	positions := make(map[int]int)
@@ -107,6 +111,10 @@ func MergeConfig(base, local, disk *Config) (*Config, []int) {
 	if pos, ok := positions[startup]; ok {
 		out.AutoLaunchProfile = out.Profiles[pos].Name
 	}
+	out.LastProfile = ""
+	if pos, ok := positions[last]; ok {
+		out.LastProfile = out.Profiles[pos].Name
+	}
 	return &out, localKeys
 }
 
@@ -117,10 +125,10 @@ func mergeValue[T comparable](base, local, disk T) T {
 	return disk
 }
 
-func startupKey(cfg *Config, keys []int) int {
-	if cfg.AutoLaunchProfile != "" {
-		for i, p := range cfg.Profiles {
-			if p.Name == cfg.AutoLaunchProfile {
+func namedKey(profiles []Profile, name string, keys []int) int {
+	if name != "" {
+		for i, p := range profiles {
+			if p.Name == name {
 				if keys == nil {
 					return i
 				}

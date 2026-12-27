@@ -68,8 +68,8 @@ func pathExistsWarning(messageID, raw, base string) string {
 	return ""
 }
 
-// carryForwardAutoLaunch updates the stored auto-launch name when its profile is renamed.
-func carryForwardAutoLaunch(oldName, newName, stored string) string {
+// carryForwardName updates a stored profile name, such as the startup one, when its profile is renamed.
+func carryForwardName(oldName, newName, stored string) string {
 	if stored != "" && stored == oldName {
 		return newName
 	}
@@ -646,7 +646,8 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 			savedIdx = len(next.Profiles)
 			next.Profiles = append(next.Profiles, profile)
 		} else if um.editsPending() {
-			next.AutoLaunchProfile = carryForwardAutoLaunch(next.Profiles[profileIdx].Name, profile.Name, next.AutoLaunchProfile)
+			next.AutoLaunchProfile = carryForwardName(next.Profiles[profileIdx].Name, profile.Name, next.AutoLaunchProfile)
+			next.LastProfile = carryForwardName(next.Profiles[profileIdx].Name, profile.Name, next.LastProfile)
 			next.Profiles[profileIdx] = profile
 		}
 		changes, positions := domain.MergeConfig(opened, &next, um.Config)

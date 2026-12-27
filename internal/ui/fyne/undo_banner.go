@@ -43,9 +43,13 @@ func (mv *mainView) performDelete() {
 	deleted, deletedIdx := um.Config.Profiles[mv.selectedIdx], mv.selectedIdx
 	next := um.snapshotConfig()
 	wasStartup := next.AutoLaunchProfile != "" && deleted.Name == next.AutoLaunchProfile
+	wasLast := next.LastProfile != "" && deleted.Name == next.LastProfile
 	next.Profiles = slices.Delete(next.Profiles, deletedIdx, deletedIdx+1)
 	if wasStartup {
 		next.AutoLaunchProfile = ""
+	}
+	if wasLast {
+		next.LastProfile = ""
 	}
 	neighbour := next.Profiles[min(deletedIdx, len(next.Profiles)-1)].Name
 	if !mv.matchesFilter(neighbour) {
@@ -56,15 +60,16 @@ func (mv *mainView) performDelete() {
 		if indexOfProfileByName(um.Config.Profiles, deleted.Name) >= 0 {
 			return
 		}
-		um.armUndo(deleted, deletedIdx, wasStartup)
+		um.armUndo(deleted, deletedIdx, wasStartup, wasLast)
 		mv.refreshUndoBanner()
 	})
 }
 
-func (um *UIManager) armUndo(deleted domain.Profile, idx int, wasStartup bool) {
+func (um *UIManager) armUndo(deleted domain.Profile, idx int, wasStartup, wasLast bool) {
 	um.undoProfile = &deleted
 	um.undoIdx = idx
 	um.undoStartup = wasStartup
+	um.undoLast = wasLast
 	um.undoGen++
 	um.undoDeadline = time.Now().Add(undoDuration)
 	gen := um.undoGen
@@ -109,6 +114,9 @@ func (mv *mainView) undoDelete() {
 	next.Profiles = restoreProfileAt(next.Profiles, restored, um.undoIdx)
 	if um.undoStartup && next.AutoLaunchProfile == "" {
 		next.AutoLaunchProfile = restored.Name
+	}
+	if um.undoLast && next.LastProfile == "" {
+		next.LastProfile = restored.Name
 	}
 	um.saveConfigOrWarn(next, restored.Name, func() {
 		um.undoProfile = nil

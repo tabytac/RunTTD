@@ -29,6 +29,7 @@ func (um *UIManager) startLaunch(idx int) bool {
 	um.suppressNextAutoClose = false
 	profile := um.Config.Profiles[idx]
 	um.activeLaunchProfile = &profile
+	um.rememberLaunch(profile.Name)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	um.launchCancel = cancel
@@ -86,6 +87,26 @@ func (um *UIManager) startLaunch(idx int) bool {
 		)
 	})
 	return true
+}
+
+// rememberLaunch saves name as the profile to select next time. It builds on the
+// last config agreed with disk, so nothing unsaved in this window is written too.
+func (um *UIManager) rememberLaunch(name string) {
+	if um.agreed == nil {
+		um.agreed = um.snapshotConfig()
+	}
+	path, base, local := um.ConfigPath, *um.agreed, *um.agreed
+	// The merge skips a name that matches its base, but another window may have replaced it on disk.
+	base.LastProfile, local.LastProfile = "", name
+	um.Config.LastProfile = name
+	um.agreed = &local // a save may still be reading the old one
+	um.launchSaves.Add(1)
+	um.startAsync(func() {
+		defer um.launchSaves.Done()
+		if _, _, err := domain.SaveChanges(path, &base, &local); err != nil {
+			um.Logger.Append(messages.Text("logs.last_profile_save_failed", messages.Values{"Cause": err}))
+		}
+	})
 }
 
 func (um *UIManager) publishLaunchStatus(status string) {

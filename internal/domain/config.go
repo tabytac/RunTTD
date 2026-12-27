@@ -46,6 +46,7 @@ type Config struct {
 	VanillaMirror      string `json:"vanillaMirror"`
 	NightlyMirror      string `json:"nightlyMirror"`
 	AutoLaunchProfile  string `json:"autoLaunchProfile"`
+	LastProfile        string `json:"lastProfile,omitempty"`
 	WindowWidth        int    `json:"windowWidth"`
 	WindowHeight       int    `json:"windowHeight"`
 
