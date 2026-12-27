@@ -757,13 +757,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 			cancelEdit()
 			return
 		}
-		um.newConfirmDialog(messages.Text("dialog.discard.title"), messages.Text("action.discard"), messages.Text("action.keep_editing"),
-			messages.Text("editor.you_have_unsaved_changes_to_this"),
-			func(discard bool) {
-				if discard {
-					cancelEdit()
-				}
-			}).Show()
+		um.confirmDiscard(messages.Text("editor.you_have_unsaved_changes_to_this"), cancelEdit)
 	}
 	cancelBtn := newDialogButton(messages.Text("action.cancel"), cancelOrConfirm, onEscape)
 
@@ -805,6 +799,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 	um.editorOverlay = editDialog
 	um.editorOnEscape = cancelOrConfirm
 	um.editsPending = isDirty
+	um.askDiscard = cancelOrConfirm
 
 	titleLabel := findTitleLabel(editDialog.Content, dialogTitle)
 	refreshDirty = func() {

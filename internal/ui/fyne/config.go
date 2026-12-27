@@ -48,7 +48,7 @@ func (um *UIManager) saveConfigOrWarn(next *domain.Config, selected string, save
 				stack.Remove(blocker)
 			}
 			um.saveOverlay = nil
-			um.Window.SetCloseIntercept(nil)
+			um.Window.SetCloseIntercept(um.closeWindow)
 			if err != nil {
 				msg := "settings.save_failed"
 				if um.Config.FirstRun {
@@ -64,7 +64,7 @@ func (um *UIManager) saveConfigOrWarn(next *domain.Config, selected string, save
 					saved()
 				}
 				if closeAfter {
-					um.Window.Close()
+					um.closeWindow()
 				}
 			}
 			for _, overlay := range above {
@@ -84,6 +84,35 @@ func (um *UIManager) saveConfigOrWarn(next *domain.Config, selected string, save
 	} else {
 		go func() { fyne.Do(write()) }()
 	}
+}
+
+// closeWindow is the close button's handler. Unsaved edits ask first.
+func (um *UIManager) closeWindow() {
+	if um.editsPending == nil || !um.editsPending() {
+		um.Window.Close()
+		return
+	}
+	// Escape can hide the question without an answer, so look for it on screen.
+	if !slices.Contains(um.Window.Canvas().Overlays().List(), um.discardQuestion) {
+		um.askDiscard()
+	}
+	um.closeOnDiscard = true
+}
+
+// confirmDiscard asks before losing a form's edits. After the close button,
+// discarding also closes the window.
+func (um *UIManager) confirmDiscard(msg string, discard func()) {
+	um.closeOnDiscard = false
+	um.newConfirmDialog(messages.Text("dialog.discard.title"), messages.Text("action.discard"), messages.Text("action.keep_editing"), msg,
+		func(ok bool) {
+			switch {
+			case ok && um.closeOnDiscard:
+				um.Window.Close()
+			case ok:
+				discard()
+			}
+		}).Show()
+	um.discardQuestion = um.Window.Canvas().Overlays().Top()
 }
 
 func (um *UIManager) refreshConfig() {

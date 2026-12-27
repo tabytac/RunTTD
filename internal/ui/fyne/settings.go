@@ -595,13 +595,7 @@ func (um *UIManager) showSettingsView() {
 			return
 		}
 		folders.retry = nil // a save still waiting for the folder check must not land behind the question
-		um.newConfirmDialog(messages.Text("dialog.discard.title"), messages.Text("action.discard"), messages.Text("action.keep_editing"),
-			messages.Text("settings.you_have_unsaved_changes_theme_and"),
-			func(discard bool) {
-				if discard {
-					hideSettings()
-				}
-			}).Show()
+		um.confirmDiscard(messages.Text("settings.you_have_unsaved_changes_theme_and"), hideSettings)
 	}
 	cancelBtn := newDialogButton(messages.Text("action.cancel"), cancelOrConfirm, onEscape)
 
@@ -642,6 +636,7 @@ func (um *UIManager) showSettingsView() {
 	um.settingsOverlay = settingsDialog
 	um.settingsOnEscape = cancelOrConfirm
 	um.editsPending = isDirty
+	um.askDiscard = cancelOrConfirm
 
 	titleLabel := findTitleLabel(settingsDialog.Content, messages.Text("settings.global_settings"))
 	refreshDirty = func() {

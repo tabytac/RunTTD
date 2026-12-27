@@ -51,6 +51,9 @@ type UIManager struct {
 	suppressNextAutoClose bool // armed with pendingLaunchIdx; startLaunch moves it to suppressAutoCloseOnce
 	suppressAutoCloseOnce bool // skips auto-close for the running launch; set only for the startup auto-launch
 	editsPending          func() bool
+	askDiscard            func() // Cancel of the form that set editsPending
+	discardQuestion       fyne.CanvasObject
+	closeOnDiscard        bool
 	autoClosePending      bool
 	quit                  func()
 	upstream              *upstreamCache
@@ -152,6 +155,7 @@ func NewUIManager(config *domain.Config, configPath string, version string) *UIM
 	um.agreed = um.snapshotConfig()
 	um.App.Lifecycle().SetOnEnteredForeground(um.refreshConfig)
 	um.quit = um.App.Quit
+	um.Window.SetCloseIntercept(um.closeWindow)
 	um.App.Settings().SetTheme(pt)
 
 	return um
