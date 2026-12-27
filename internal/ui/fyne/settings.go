@@ -150,7 +150,7 @@ func (um *UIManager) buildAppearanceTab() (fyne.CanvasObject, func()) {
 			}
 			rect.FillColor, _ = ParseHexColor(hex)
 			if i == um.Config.AccentPreset {
-				rect.StrokeColor = theme.Color(theme.ColorNamePrimary)
+				rect.StrokeColor = theme.Color(theme.ColorNameForeground)
 				rect.StrokeWidth = 3
 			} else {
 				rect.StrokeColor = color.Transparent
