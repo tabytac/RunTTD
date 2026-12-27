@@ -49,6 +49,19 @@ func ClientDisplayName(id string) string {
 	return ""
 }
 
+// launchClientName is what launch messages call a client whose version follows.
+func launchClientName(id string) string {
+	switch id {
+	case "jgrpp":
+		return messages.Text("client.jgrpp")
+	case "vanilla":
+		return messages.Text("client.openttd_short")
+	case "vanilla-nightly":
+		return messages.Text("client.nightly_short")
+	}
+	return id
+}
+
 // IsKnownClient reports whether clientID is registered. Empty defaults to jgrpp.
 func IsKnownClient(clientID string) bool {
 	if clientID == "" {
