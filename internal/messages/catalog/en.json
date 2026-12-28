@@ -598,6 +598,7 @@
   "startup.crash_logged": "RunTTD ran into an unexpected error and must close.\n\n{{.Error}}\n\nDetails were written to {{.Log}}",
   "startup.crashed_title": "RunTTD crashed",
   "startup.failed_title": "RunTTD failed to start",
+  "startup.no_display": "there is no X11 display to open a window on. To launch a profile without a window, use --headless --profile <name>",
   "startup.profile_failed_title": "RunTTD could not launch that profile",
   "status.check_failed_not_installed": "Could not check for updates, and no {{.Build}} is installed. Run will try to download it",
   "status.check_failed_using_installed": "Could not check for updates. Run will use the installed {{.Build}} {{.Installed}} unless it finds a newer one",

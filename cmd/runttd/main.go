@@ -449,7 +449,15 @@ func main() {
 		os.Exit(runHeadless(config, logPath, config.Profiles[launchIdx], opts))
 	}
 
-	ui := fyneuipkg.NewUIManager(config, configPath, Version)
+	var ui *fyneuipkg.UIManager
+	if noDisplay(func() { ui = fyneuipkg.NewUIManager(config, configPath, Version) }) {
+		message := messages.Text("startup.no_display")
+		fmt.Fprintln(os.Stderr, messages.Text("cli.message", messages.Values{"Message": message}))
+		if bootstrapFileLog {
+			platform.AppendToLogFileRaw(logPath, message)
+		}
+		os.Exit(exitUsage)
+	}
 	for _, err := range messages.CatalogErrors() {
 		ui.Logger.Append(err.Error())
 	}
