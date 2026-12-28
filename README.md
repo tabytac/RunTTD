@@ -21,7 +21,7 @@ See [Known issues](#known-issues) for compatibility details.
 1. Get the build for your OS from the [Releases](https://github.com/tabytac/RunTTD/releases) page: a Windows `.exe`, a Linux `.tar.gz` or a macOS `.dmg`.
    - **On a Mac:** open the `.dmg`, drag RunTTD into Applications, then open it. The first time, macOS shows "RunTTD Not Opened", because the app isn't signed by Apple. Click **Done**, open **System Settings** › **Privacy & Security**, scroll down to **Security**, click **Open Anyway** and enter your password. When macOS asks "Open “RunTTD”?", click **Open Anyway** again. On macOS 14 or earlier, Control-click RunTTD in Applications, choose **Open**, then **Open** again. You only do this once for each new version.
 2. On Windows and Linux, RunTTD is portable. Put it in its own folder and run it. It writes config and profiles to `runttd-config.json` next to the executable. The Mac app keeps them in `~/Library/Application Support/RunTTD/` instead. To open that folder, choose **Go** › **Go to Folder…** in Finder and paste the path.
-3. On first launch, set the **Parent folder**, where RunTTD downloads clients, and the **Documents folder**, which holds your OpenTTD `save/` folder and `openttd.cfg`. Then pick a default client.
+3. On first launch, set the **Parent folder**, where RunTTD downloads clients, and the **Documents folder**, which holds your OpenTTD `save/` folder. Then pick a default client.
 4. Create a profile, pick a client and version, and click **Run**. RunTTD downloads the client if needed and starts the game.
 
 ## Features
@@ -99,7 +99,7 @@ Click **Settings** at the bottom of the profile list. The options sit in four ta
 
 - **Parent folder.** Where RunTTD downloads and extracts client versions, each in its own versioned folder such as `openttd-15.3-windows-win64` or `openttd-jgrpp-0.72.4-windows-win64`. It can't be the same as your documents folder.
 - **Per-client subfolders.** On by default. Installs go under `/jgrpp`, `/vanilla` and `/vanilla-nightly`. Turn it off to have every client share the parent folder.
-- **Documents folder.** Your OpenTTD documents folder, where `save/` and `openttd.cfg` live.
+- **Documents folder.** Your OpenTTD documents folder, where `save/` lives. `openttd.cfg` is there too, except on Linux, where it is usually in `~/.config/openttd`.
 - **Auto-close.** Close RunTTD once OpenTTD starts.
 - **Auto-open the log view.** Open the live log view when a launch starts, instead of the compact status band on the main screen. Both show when RunTTD is downloading or extracting. You can cancel a download before extraction begins.
 - **Verbose logging.** Detailed log messages during launch. The command summary shows the executable, launcher-selected option names, and whether custom arguments were applied.
