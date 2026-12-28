@@ -19,6 +19,7 @@ import (
 	"runttd/internal/app"
 	"runttd/internal/domain"
 	"runttd/internal/messages"
+	"runttd/internal/platform"
 )
 
 // valueOrDefault returns def if val is empty or whitespace
@@ -336,9 +337,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		// Read widgets and config on the UI thread; both can change during the pick.
 		docsBase := um.Config.DocsBasePath
 		startPath := typedPath(configFileEntry.Text)
-		if startPath == "" && docsBase != "" {
-			startPath = filepath.Join(docsBase, "openttd.cfg")
-		} else if startPath != "" && !filepath.IsAbs(startPath) && docsBase != "" {
+		if startPath != "" && !filepath.IsAbs(startPath) && docsBase != "" {
 			startPath = filepath.Join(docsBase, startPath)
 		}
 		go func() {
@@ -348,6 +347,9 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 					um.Logger.Append(messages.Text("logs.config_picker_panic", messages.Values{"Cause": r}))
 				}
 			}()
+			if startPath == "" && docsBase != "" {
+				startPath = platform.GameConfigPath(docsBase)
+			}
 			path, err := um.browseConfigPath(docsBase, startPath)
 			if err != nil {
 				fyne.Do(func() { um.showErrorDialog(messages.Wrap("pickers.config_failed", err, nil)) })
