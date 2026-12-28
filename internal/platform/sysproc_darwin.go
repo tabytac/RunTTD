@@ -6,3 +6,6 @@ import "syscall"
 func GetDetachedSysProcAttr() *syscall.SysProcAttr {
 	return nil
 }
+
+// MissingExecutePermission is only checked on Linux.
+func MissingExecutePermission(string) bool { return false }

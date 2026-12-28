@@ -103,7 +103,11 @@ func (d LaunchDeps) execute(versionFolder string, profile domain.Profile, client
 		if d.OnStartFailed != nil {
 			d.OnStartFailed(err)
 		}
-		d.status(messages.Text("launch.start_failed"))
+		status := "launch.start_failed"
+		if errors.Is(err, platform.ErrNoExecutePermission) {
+			status = "launch.start_failed_permission"
+		}
+		d.status(messages.Text(status))
 		d.failed()
 		return LaunchStartError
 	}

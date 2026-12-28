@@ -40,6 +40,9 @@ func FindGameExecutable(folder string) string {
 	return findBundledGame(folder)
 }
 
+// ErrNoExecutePermission means the game was found but its file may not be run.
+var ErrNoExecutePermission = errors.New("no execute permission")
+
 // neverStarted is the wait function handed back for a game that never ran.
 func neverStarted() int { return -1 }
 
@@ -82,6 +85,11 @@ func StartOpenTTD(
 	}
 	exePath, err := filepath.Abs(exePath)
 	if err != nil {
+		return neverStarted, err
+	}
+	if MissingExecutePermission(exePath) {
+		err := messages.Wrap("launch.no_execute_permission", ErrNoExecutePermission, messages.Values{"Path": exePath})
+		obs.LogImportant(messages.Text("logs.start_failed", messages.Values{"Cause": err}))
 		return neverStarted, err
 	}
 

@@ -234,9 +234,14 @@ type profileStatus struct {
 	upstream  string // newest upstream tag on a "latest" profile's track
 
 	customExeMissing bool // the custom path exists but holds no executable
+	customExeBlocked bool // the custom executable has no execute permission
 
 	checkFailed bool // the last lookup of a "latest" profile's newest version failed
 }
+
+// blockedExe is the disk lookup's answer for a custom executable without execute
+// permission. No path can hold a NUL.
+const blockedExe = "\x00"
 
 // resolveDotState is resolveProfileStatus for callers that only need the dot.
 func (um *UIManager) resolveDotState(profile domain.Profile) DotState {
@@ -274,10 +279,14 @@ func (um *UIManager) resolveProfileStatus(profile domain.Profile) profileStatus 
 		if folder, known := um.diskLookups.lookup(key); known {
 			in.customPathKnown = true
 			st.customExeMissing = folder == p
-			in.customExeFound = folder != "" && !st.customExeMissing
+			st.customExeBlocked = folder == blockedExe
+			in.customExeFound = folder != "" && !st.customExeMissing && !st.customExeBlocked
 		} else {
 			um.startDiskLookup(key, func() string {
 				if exe := platform.FindGameExecutable(p); exe != "" {
+					if platform.MissingExecutePermission(exe) {
+						return blockedExe
+					}
 					return exe
 				}
 				if _, err := os.Stat(p); err == nil {
