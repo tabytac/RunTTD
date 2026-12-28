@@ -186,11 +186,15 @@ func runHeadless(cfg *domain.Config, logPath string, profile domain.Profile, opt
 
 	var waitForGame func() int
 	var startFailure error
+	lastStatus := ""
 	result := launchPipeline(context.Background(), profile, app.LaunchDeps{
-		Config:       cfg,
-		Logger:       logger,
-		Observer:     obs,
-		UpdateStatus: func(status string) { fmt.Fprintln(os.Stdout, status) },
+		Config:   cfg,
+		Logger:   logger,
+		Observer: obs,
+		UpdateStatus: func(status string) {
+			lastStatus = status
+			fmt.Fprintln(os.Stdout, status)
+		},
 		Confirm: func(message string) bool {
 			// No one can answer, and the build needs data files RunTTD can't supply.
 			fmt.Fprintln(os.Stderr, message)
@@ -202,6 +206,8 @@ func runHeadless(cfg *domain.Config, logPath string, profile domain.Profile, opt
 	if code, reason := headlessFailure(result); reason != "" {
 		if startFailure != nil {
 			reason = messages.Text("cli.open_failed_reason", messages.Values{"Cause": startFailure})
+		} else if result == app.LaunchVersionError && lastStatus != "" {
+			reason = lastStatus // names the version and why it failed, as the window does
 		}
 		fmt.Fprintln(os.Stderr, messages.Text("cli.message", messages.Values{"Message": reason}))
 		opts.showFailure(reason, "startup.profile_failed_title")
