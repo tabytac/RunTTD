@@ -158,6 +158,10 @@ func (um *UIManager) refreshConfig() {
 			}
 			normaliseTheme(disk)
 			local := um.snapshotConfig()
+			// Any other name on disk is a newer launch from another window.
+			if um.launchUnsaved.Load() && disk.LastProfile == um.launchReplaced {
+				disk.LastProfile = local.LastProfile
+			}
 			merged, positions := domain.MergeConfig(base, local, disk)
 			um.adoptConfig(local, merged, positions, um.SelectedProfileName)
 			// Keeping a valid folder over a blank isn't a local edit.

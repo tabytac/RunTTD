@@ -85,6 +85,7 @@ type UIManager struct {
 	launchInProgress      bool // the cross-path launch guard; mainView.launchInProgress is a per-view mirror
 	launchSaves           sync.WaitGroup
 	launchUnsaved         atomic.Bool // the last launched profile did not reach the disk, so the next save carries it
+	launchReplaced        string      // the last launched profile on disk before the unsaved one
 	launchCancel          func()
 	launchPhase           apppkg.LaunchPhase
 	launchPercent         int // -1 until transfer size is known

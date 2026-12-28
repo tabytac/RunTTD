@@ -95,6 +95,9 @@ func (um *UIManager) rememberLaunch(name string) {
 	if um.agreed == nil {
 		um.agreed = um.snapshotConfig()
 	}
+	if !um.launchUnsaved.Load() {
+		um.launchReplaced = um.agreed.LastProfile
+	}
 	path, base, local := um.ConfigPath, *um.agreed, *um.agreed
 	// The merge skips a name that matches its base, but another window may have replaced it on disk.
 	base.LastProfile, local.LastProfile = "", name
