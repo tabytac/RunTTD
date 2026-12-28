@@ -174,8 +174,8 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 	latestTrack := LatestTrack(client, requested)
 
 	if isLatestRequest {
-		deps.status(messages.Text("launch.resolving_latest", messages.Values{"Client": LaunchClientName(client), "Track": latestTrack}))
-		deps.Observer.LogImportant(messages.Text("launch.resolving_latest", messages.Values{"Client": LaunchClientName(client), "Track": latestTrack}))
+		deps.status(messages.Text("launch.resolving_latest", messages.Values{"Client": LaunchClientName(client), "Track": TrackName(latestTrack)}))
+		deps.Observer.LogImportant(messages.Text("launch.resolving_latest", messages.Values{"Client": LaunchClientName(client), "Track": TrackName(latestTrack)}))
 		version = platform.CheckForNewVersionForClientTrack(ctx, client, deps.Config, latestTrack, deps.Logger)
 		if errors.Is(ctx.Err(), context.Canceled) {
 			// Abort here; falling back to a local install would show "Launched"

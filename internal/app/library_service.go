@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"runttd/internal/domain"
+	"runttd/internal/messages"
 	"runttd/internal/platform"
 )
 
@@ -63,6 +64,14 @@ func LatestTrack(client, version string) string {
 		track = "testing"
 	}
 	return track
+}
+
+// TrackName is what messages call a track LatestTrack returned.
+func TrackName(track string) string {
+	if track == "testing" {
+		return messages.Text("track.testing")
+	}
+	return messages.Text("track.stable")
 }
 
 // ClientLatestForTrack returns the newest upstream tag for clientID on track, or

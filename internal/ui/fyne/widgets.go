@@ -9,6 +9,8 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 	fyneadvancedlist "github.com/dweymouth/fyne-advanced-list"
+
+	"runttd/internal/messages"
 )
 
 // rightClickButton is a profile row. It handles right-clicks and hands the view
@@ -273,6 +275,7 @@ type dialogSelect struct {
 func newDialogSelect(options []string, changed func(string), onEscape, onEnter func()) *dialogSelect {
 	s := &dialogSelect{onEscape: onEscape, onEnter: onEnter}
 	s.Options = options
+	s.PlaceHolder = messages.Text("common.select_one")
 	s.OnChanged = changed
 	s.ExtendBaseWidget(s)
 	return s
