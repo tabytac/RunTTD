@@ -7,10 +7,12 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/driver"
 	"fyne.io/fyne/v2/widget"
 
 	"runttd/internal/domain"
 	"runttd/internal/messages"
+	"runttd/internal/platform"
 )
 
 func (um *UIManager) saveConfigOrWarn(next *domain.Config, selected string, saved func()) {
@@ -100,6 +102,14 @@ func (um *UIManager) closeWindow() {
 	if um.editsPending == nil || !um.editsPending() {
 		um.Window.Close()
 		return
+	}
+	// The taskbar can close a minimised window, which would hide the question.
+	if w, ok := um.Window.(driver.NativeWindow); ok {
+		w.RunNative(func(context any) {
+			if c, ok := context.(driver.WindowsWindowContext); ok {
+				platform.RestoreWindow(c.HWND)
+			}
+		})
 	}
 	// Escape can hide the question without an answer, so look for it on screen.
 	if !slices.Contains(um.Window.Canvas().Overlays().List(), um.discardQuestion) {
