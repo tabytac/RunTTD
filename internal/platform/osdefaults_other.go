@@ -21,10 +21,24 @@ func xdgDir(variable, home, fallback string) string {
 	return filepath.Join(home, fallback)
 }
 
+// LegacyGameDir returns ~/.openttd when OpenTTD keeps everything there, or "". An
+// openttd.cfg in the XDG data folder comes first, and one in the XDG config folder last.
+func LegacyGameDir() string {
+	if _, err := os.Stat(filepath.Join(GetDocumentsDir(), "openttd", "openttd.cfg")); err == nil {
+		return ""
+	}
+	home, _ := os.UserHomeDir()
+	dir := filepath.Join(home, ".openttd")
+	if _, err := os.Stat(filepath.Join(dir, "openttd.cfg")); err != nil {
+		return ""
+	}
+	return dir
+}
+
 // separateConfigDir returns the folder OpenTTD keeps its config in while its saves are in
-// docsBase, or "" when docsBase isn't OpenTTD's own data folder.
+// docsBase, or "" when docsBase isn't the data folder OpenTTD uses.
 func separateConfigDir(docsBase string) string {
-	if filepath.Clean(docsBase) != filepath.Join(GetDocumentsDir(), "openttd") {
+	if filepath.Clean(docsBase) != filepath.Join(GetDocumentsDir(), "openttd") || LegacyGameDir() != "" {
 		return ""
 	}
 	home, _ := os.UserHomeDir()

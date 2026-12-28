@@ -7,6 +7,9 @@ import "runtime"
 // foldsPathCase is whether the usual file systems ignore letter case in a path.
 const foldsPathCase = true
 
+// LegacyGameDir is only looked for on Linux.
+func LegacyGameDir() string { return "" }
+
 func separateConfigDir(string) string { return "" }
 
 // DefaultOSType returns the release asset OS tag for the running platform.

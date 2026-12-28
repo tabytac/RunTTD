@@ -229,7 +229,11 @@ func defaultConfigPaths() (parentDir, docsBasePath string) {
 		ottdDirName = "openttd"
 		clientsSuffix = "-clients"
 	}
-	return filepath.Join(docsBase, ottdDirName+clientsSuffix), filepath.Join(docsBase, ottdDirName)
+	parentDir, docsBasePath = filepath.Join(docsBase, ottdDirName+clientsSuffix), filepath.Join(docsBase, ottdDirName)
+	if legacy := platform.LegacyGameDir(); legacy != "" {
+		docsBasePath = legacy
+	}
+	return parentDir, docsBasePath
 }
 
 // buildDefaultConfig returns a fresh FirstRun config with platform-appropriate paths.
