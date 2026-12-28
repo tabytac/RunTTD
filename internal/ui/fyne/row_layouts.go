@@ -83,3 +83,30 @@ func (r evenRow) Layout(objects []fyne.CanvasObject, size fyne.Size) {
 		x += w + theme.Padding()
 	}
 }
+
+// fieldValueWidth holds a masked password and its two buttons.
+const fieldValueWidth = 150
+
+// fieldForm is a FormLayout that puts each label above its value once the labels
+// leave the values too little room.
+type fieldForm struct{ width float32 }
+
+func (f *fieldForm) current(objects []fyne.CanvasObject) fyne.Layout {
+	var labels float32
+	for i := 0; i < len(objects); i += 2 {
+		labels = max(labels, objects[i].MinSize().Width)
+	}
+	if f.width > 0 && f.width-labels-theme.Padding() < fieldValueWidth {
+		return layout.NewVBoxLayout()
+	}
+	return layout.NewFormLayout()
+}
+
+func (f *fieldForm) MinSize(objects []fyne.CanvasObject) fyne.Size {
+	return fyne.NewSize(layout.NewVBoxLayout().MinSize(objects).Width, f.current(objects).MinSize(objects).Height)
+}
+
+func (f *fieldForm) Layout(objects []fyne.CanvasObject, size fyne.Size) {
+	f.width = size.Width
+	f.current(objects).Layout(objects, size)
+}

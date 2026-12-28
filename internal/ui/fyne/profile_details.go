@@ -5,7 +5,6 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
@@ -14,8 +13,8 @@ import (
 )
 
 // section is a profile-detail group. Short pairs align in form; long values go full
-// width in extra, since FormLayout sizes from the unwrapped value. Values are plain
-// labels with a Copy button, because a selectable label is a Tab stop that takes every key.
+// width in extra. Values are plain labels with a Copy button, because a selectable
+// label is a Tab stop that takes every key.
 type section struct {
 	um    *UIManager
 	form  *fyne.Container
@@ -24,7 +23,7 @@ type section struct {
 }
 
 func (um *UIManager) newSection() *section {
-	return &section{um: um, form: container.New(layout.NewFormLayout())}
+	return &section{um: um, form: container.New(&fieldForm{})}
 }
 
 func (s *section) addField(label, value string, mono bool) {
@@ -48,7 +47,7 @@ func (s *section) addCopyField(label, value string) {
 
 func (s *section) value(text string, mono bool) *widget.Label {
 	val := widget.NewLabel(text)
-	val.Truncation = fyne.TextTruncateEllipsis
+	val.Wrapping = fyne.TextWrapWord
 	if mono {
 		val.TextStyle = fyne.TextStyle{Monospace: true}
 	}
@@ -94,7 +93,7 @@ func (s *section) addReveal(label, value string) {
 	if value == "" {
 		return
 	}
-	val := widget.NewLabel("••••••••")
+	val := s.value("••••••••", false)
 	shown := false
 	var btn *viewButton
 	btn = s.um.newViewIconButton("", theme.VisibilityIcon(), func() {
