@@ -15,6 +15,7 @@ import (
 )
 
 var httpClient = &http.Client{
+	Transport:     newReconnectTransport(nil),
 	Timeout:       15 * time.Second,
 	CheckRedirect: refuseInsecureRedirect,
 }

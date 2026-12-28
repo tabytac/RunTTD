@@ -18,7 +18,7 @@ import (
 // Transport timeouts bound connection setup and headers. The downloader times
 // out only an idle body so a slow transfer can finish.
 var downloadClient = &http.Client{
-	Transport: &http.Transport{
+	Transport: newReconnectTransport(&http.Transport{
 		Proxy: http.ProxyFromEnvironment,
 		DialContext: (&net.Dialer{
 			Timeout: 15 * time.Second,
@@ -26,7 +26,7 @@ var downloadClient = &http.Client{
 		TLSHandshakeTimeout:   15 * time.Second,
 		ResponseHeaderTimeout: 30 * time.Second,
 		IdleConnTimeout:       90 * time.Second,
-	},
+	}),
 	CheckRedirect: refuseInsecureRedirect,
 }
 
