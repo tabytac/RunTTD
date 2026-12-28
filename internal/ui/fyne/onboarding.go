@@ -2,7 +2,6 @@ package fyne
 
 import (
 	"os"
-	"path/filepath"
 	"time"
 
 	"fyne.io/fyne/v2"
@@ -11,6 +10,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"runttd/internal/messages"
+	"runttd/internal/platform"
 )
 
 func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
@@ -161,8 +161,7 @@ func (um *UIManager) makeOnboardingView() fyne.CanvasObject {
 		}
 		gen := docsCheckGuard.next()
 		docsCheckTimer = um.startDebounce(300*time.Millisecond, func() {
-			cfgPath := filepath.Join(path, "openttd.cfg")
-			_, statErr := os.Stat(cfgPath)
+			_, statErr := os.Stat(platform.GameConfigPath(path))
 			fyne.Do(func() {
 				if !docsCheckGuard.current(gen) {
 					return // superseded by a newer check

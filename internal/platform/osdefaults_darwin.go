@@ -9,6 +9,8 @@ const foldsPathCase = true
 
 func documentsDir(home string) string { return filepath.Join(home, "Documents") }
 
+func separateConfigDir(string) string { return "" }
+
 // DefaultOSType returns the release asset OS tag for the running platform.
 func DefaultOSType() string {
 	return "macos-universal"

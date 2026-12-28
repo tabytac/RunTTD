@@ -7,6 +7,8 @@ import "runtime"
 // foldsPathCase is whether the usual file systems ignore letter case in a path.
 const foldsPathCase = true
 
+func separateConfigDir(string) string { return "" }
+
 // DefaultOSType returns the release asset OS tag for the running platform.
 func DefaultOSType() string {
 	switch runtime.GOARCH {

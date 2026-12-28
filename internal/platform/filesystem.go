@@ -292,6 +292,21 @@ func FindLatestSaveFile(gamePath string, filter string, includeSubfolders bool) 
 	return latestFile
 }
 
+// GameConfigPath returns the openttd.cfg that goes with a documents folder. On Linux,
+// OpenTTD keeps it apart from the saves unless there is already one beside them.
+func GameConfigPath(docsBase string) string {
+	path := filepath.Join(docsBase, "openttd.cfg")
+	if dir := separateConfigDir(docsBase); dir != "" {
+		separate := filepath.Join(dir, "openttd.cfg")
+		if _, err := os.Stat(path); err != nil {
+			if _, err := os.Stat(separate); err == nil {
+				return separate
+			}
+		}
+	}
+	return path
+}
+
 const configFileName = "runttd-config.json"
 
 // ResolveConfigPath returns the Application Support config inside a macOS app bundle.

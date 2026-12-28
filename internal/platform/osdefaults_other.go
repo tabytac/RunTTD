@@ -21,6 +21,16 @@ func xdgDir(variable, home, fallback string) string {
 	return filepath.Join(home, fallback)
 }
 
+// separateConfigDir returns the folder OpenTTD keeps its config in while its saves are in
+// docsBase, or "" when docsBase isn't OpenTTD's own data folder.
+func separateConfigDir(docsBase string) string {
+	if filepath.Clean(docsBase) != filepath.Join(GetDocumentsDir(), "openttd") {
+		return ""
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(xdgDir("XDG_CONFIG_HOME", home, ".config"), "openttd")
+}
+
 // DefaultOSType returns the release asset OS tag for the running platform.
 func DefaultOSType() string {
 	return "linux-generic-amd64"

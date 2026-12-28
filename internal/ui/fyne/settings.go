@@ -4,7 +4,6 @@ import (
 	"errors"
 	"image/color"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -287,8 +286,7 @@ func (um *UIManager) showSettingsView() {
 		}
 		gen := docsCheckGuard.next()
 		docsCheckTimer = um.startDebounce(300*time.Millisecond, func() {
-			cfgPath := filepath.Join(path, "openttd.cfg")
-			_, statErr := os.Stat(cfgPath)
+			_, statErr := os.Stat(platform.GameConfigPath(path))
 			fyne.Do(func() {
 				if !docsCheckGuard.current(gen) {
 					return
