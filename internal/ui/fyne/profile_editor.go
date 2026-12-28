@@ -282,6 +282,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 		updateVisibility(mode)
 		updateState()
 	}, onEscape)
+	modeSelect.Container.Layout = evenRow{}
 
 	ipPortEntry := newDialogEntry(onEscape, onEnter)
 	ipPortEntry.SetText(profile.ServerIpPort)

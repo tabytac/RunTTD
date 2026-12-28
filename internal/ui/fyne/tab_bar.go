@@ -87,7 +87,7 @@ func newDialogTabs(tabs []dialogTab, onEscape func()) fyne.CanvasObject {
 	}
 	selectTab(0)
 
-	bar := container.NewVBox(container.NewHBox(items...), widget.NewSeparator())
+	bar := container.NewVBox(container.New(&wrapRow{}, items...), widget.NewSeparator())
 	// Bar first in the object list, so Tab reaches the tabs before the content.
 	return container.New(layout.NewBorderLayout(bar, nil, nil, nil), bar, body)
 }

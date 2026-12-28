@@ -307,7 +307,7 @@ func NewSegmentedRadio(options []string, initial string, onChanged func(string),
 		s.Buttons[i] = btn
 	}
 
-	s.Container = container.NewGridWithColumns(len(options))
+	s.Container = container.New(evenRow{equalUpTo: math.MaxFloat32})
 	for _, b := range s.Buttons {
 		s.Container.Add(b)
 	}
