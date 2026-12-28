@@ -35,7 +35,16 @@ func (um *UIManager) saveConfigOrWarn(next *domain.Config, selected string, save
 		})
 	})
 	write := func() func() {
-		merged, positions, err := domain.SaveChanges(path, base, next)
+		// A launch saved after a rename could no longer find its profile.
+		um.launchSaves.Wait()
+		from := *base
+		if um.launchUnsaved.Load() {
+			from.LastProfile = "" // makes the launch one of this save's changes
+		}
+		merged, positions, err := domain.SaveChanges(path, &from, next)
+		if err == nil {
+			um.launchUnsaved.Store(false)
+		}
 		return func() {
 			if timer != nil {
 				timer.Stop()

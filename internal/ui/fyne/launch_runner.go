@@ -103,7 +103,9 @@ func (um *UIManager) rememberLaunch(name string) {
 	um.launchSaves.Add(1)
 	um.startAsync(func() {
 		defer um.launchSaves.Done()
-		if _, _, err := domain.SaveChanges(path, &base, &local); err != nil {
+		_, _, err := domain.SaveChanges(path, &base, &local)
+		um.launchUnsaved.Store(err != nil)
+		if err != nil {
 			um.Logger.Append(messages.Text("logs.last_profile_save_failed", messages.Values{"Cause": err}))
 		}
 	})
