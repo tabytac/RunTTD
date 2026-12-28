@@ -47,8 +47,13 @@ func desktopValue(s string) string {
 // backslash-escapes some characters inside them, and writes a literal percent as
 // "%%" because %f, %U and the like are field codes.
 func desktopExecValue(exe string, args []string) string {
-	quoted := make([]string, 0, len(args)+1)
-	for _, part := range append([]string{exe}, args...) {
+	parts := append([]string{exe}, args...)
+	if strings.Contains(exe, "%") {
+		// GLib looks for the first word on disk before it turns %% back into %.
+		parts = append([]string{"/bin/sh", "-c", `exec "$0" "$@"`}, parts...)
+	}
+	quoted := make([]string, 0, len(parts))
+	for _, part := range parts {
 		inner := strings.NewReplacer(`\`, `\\\\`, `"`, `\\"`, "`", "\\\\`", `$`, `\\$`).Replace(part)
 		quoted = append(quoted, `"`+inner+`"`)
 	}
