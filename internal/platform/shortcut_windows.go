@@ -4,6 +4,8 @@ package platform
 
 import (
 	"errors"
+	"fmt"
+	"hash/crc32"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -109,9 +111,15 @@ func CreateShortcut(destDir string, spec ShortcutSpec) (path string, err error) 
 // can't open the path, and misreads the arguments that follow the description.
 const maxLinkText = windows.MAX_PATH - 1
 
+// fitShortcutStem cuts a stem that is too long for destDir and tags it with its checksum,
+// so two names that differ only past the cut get different files.
 func fitShortcutStem(destDir, stem string) string {
 	room := maxLinkText - len(utf16.Encode([]rune(destDir))) - len(`\.lnk`)
-	return strings.TrimRight(cutUTF16(stem, room), " .")
+	if cutUTF16(stem, room) == stem {
+		return stem
+	}
+	tag := fmt.Sprintf("~%08x", crc32.ChecksumIEEE([]byte(stem)))
+	return cutUTF16(strings.TrimRight(cutUTF16(stem, room-len(tag)), " .")+tag, room)
 }
 
 // cutUTF16 cuts s to at most units UTF-16 units, without splitting a character.
