@@ -188,6 +188,7 @@ func (um *UIManager) newLibraryButton(label string, tapped func()) *dialogButton
 func (um *UIManager) showLibraryView() {
 	summary := widget.NewLabel(messages.Text("library.scanning_installed_clients"))
 	summary.TextStyle = fyne.TextStyle{Bold: true}
+	summary.Wrapping = fyne.TextWrapWord
 
 	listBox := container.NewVBox()
 	scroll := container.NewVScroll(container.NewPadded(listBox))
@@ -339,7 +340,7 @@ func (um *UIManager) showLibraryView() {
 		busyControls(active)
 	}
 
-	header := container.NewBorder(nil, nil, summary, container.NewHBox(refreshBtn))
+	header := container.NewBorder(nil, nil, nil, container.NewHBox(refreshBtn), summary)
 	footer := container.NewBorder(nil, nil, backBtn, cleanupBtn)
 
 	content := container.NewBorder(

@@ -266,16 +266,14 @@ func (mv *mainView) refreshDetails() {
 		name,
 		intent,
 		statusRow,
-		container.NewHBox(mv.startupBtn, shortcutBtn),
+		container.New(&wrapRow{}, mv.startupBtn, shortcutBtn),
 	)
 	mv.detailsContainer.Add(NewThemedBox(ColorNameDetailHeader, container.NewPadded(header)))
 	mv.refreshStatus()
 
 	// setupIssueFor reads the async cache, so this path does no disk I/O.
 	if issue := um.setupIssueFor(profile); issue != "" {
-		wl := widget.NewLabel(issue)
-		wl.Importance = widget.WarningImportance
-		mv.detailsContainer.Add(container.NewHBox(newSetupWarning(), wl))
+		mv.detailsContainer.Add(newWarningLine(issue))
 	}
 
 	launch := um.newSection()
@@ -682,7 +680,7 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 
 	actionsContent := container.NewVBox(
 		mv.runBtn,
-		container.NewGridWithColumns(3, mv.editBtn, mv.duplicateBtn, mv.deleteBtn),
+		container.New(evenRow{}, mv.editBtn, mv.duplicateBtn, mv.deleteBtn),
 	)
 
 	mv.searchEntry = newSearchEntry()
@@ -760,7 +758,8 @@ func (um *UIManager) makeMainView() fyne.CanvasObject {
 
 	footer := container.NewVBox(
 		widget.NewSeparator(),
-		container.NewPadded(container.NewGridWithColumns(3, mv.seeLogsBtn, manageInstallsBtn, settingsBtn)),
+		// Room for the English buttons at one width; this row sets the list panel's narrowest width.
+		container.NewPadded(container.New(evenRow{equalUpTo: 304}, mv.seeLogsBtn, manageInstallsBtn, settingsBtn)),
 	)
 
 	listArea := container.NewStack(mv.profileList, mv.noResults, mv.firstRun)
