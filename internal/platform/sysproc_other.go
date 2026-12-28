@@ -3,6 +3,7 @@
 package platform
 
 import (
+	"os/signal"
 	"syscall"
 
 	"golang.org/x/sys/unix"
@@ -12,6 +13,12 @@ import (
 // started RunTTD, or closing it, does not end the game.
 func GetDetachedSysProcAttr() *syscall.SysProcAttr {
 	return &syscall.SysProcAttr{Setsid: true}
+}
+
+// keepRunningWithoutReader makes the game inherit an ignored SIGPIPE. Otherwise a wrapper
+// script is killed when it prints after RunTTD, which reads its output, has exited.
+func keepRunningWithoutReader() {
+	signal.Ignore(syscall.SIGPIPE)
 }
 
 // MissingExecutePermission reports whether path exists but may not be run.

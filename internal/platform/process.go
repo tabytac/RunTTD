@@ -108,6 +108,7 @@ func StartOpenTTD(
 	cmd.Stdout, cmd.Stderr = stdoutWriter, stderrWriter
 	cmd.WaitDelay = outputDrainTimeout
 
+	keepRunningWithoutReader()
 	if err := cmd.Start(); err != nil {
 		obs.LogImportant(messages.Text("logs.start_failed", messages.Values{"Cause": err}))
 		return neverStarted, err

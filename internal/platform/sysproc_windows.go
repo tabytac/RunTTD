@@ -21,5 +21,7 @@ func GetNoWindowSysProcAttr() *syscall.SysProcAttr {
 	}
 }
 
+func keepRunningWithoutReader() {}
+
 // MissingExecutePermission is only checked on Linux.
 func MissingExecutePermission(string) bool { return false }
