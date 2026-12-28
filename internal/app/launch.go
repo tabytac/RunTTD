@@ -174,8 +174,8 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 	latestTrack := LatestTrack(client, requested)
 
 	if isLatestRequest {
-		deps.status(messages.Text("launch.resolving_latest", messages.Values{"Client": launchClientName(client), "Track": latestTrack}))
-		deps.Observer.LogImportant(messages.Text("launch.resolving_latest", messages.Values{"Client": launchClientName(client), "Track": latestTrack}))
+		deps.status(messages.Text("launch.resolving_latest", messages.Values{"Client": LaunchClientName(client), "Track": latestTrack}))
+		deps.Observer.LogImportant(messages.Text("launch.resolving_latest", messages.Values{"Client": LaunchClientName(client), "Track": latestTrack}))
 		version = platform.CheckForNewVersionForClientTrack(ctx, client, deps.Config, latestTrack, deps.Logger)
 		if errors.Is(ctx.Err(), context.Canceled) {
 			// Abort here; falling back to a local install would show "Launched"
@@ -202,8 +202,8 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 		}
 	}
 	if requested != "" && !isLatestRequest {
-		deps.status(messages.Text("launch.requested_version", messages.Values{"Client": launchClientName(client), "Version": version}))
-		deps.Observer.LogImportant(messages.Text("launch.requested_version", messages.Values{"Client": launchClientName(client), "Version": version}))
+		deps.status(messages.Text("launch.requested_version", messages.Values{"Client": LaunchClientName(client), "Version": version}))
+		deps.Observer.LogImportant(messages.Text("launch.requested_version", messages.Values{"Client": LaunchClientName(client), "Version": version}))
 	}
 
 	deps.status(messages.Text("launch.finding_install"))
@@ -221,7 +221,7 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 			return LaunchVersionError
 		}
 		deps.status(messages.Text("launch.preparing_download"))
-		deps.Observer.LogImportant(messages.Text("logs.downloading_version", messages.Values{"Version": version, "Client": launchClientName(client)}))
+		deps.Observer.LogImportant(messages.Text("logs.downloading_version", messages.Values{"Version": version, "Client": LaunchClientName(client)}))
 		// Pre-1.2.0 vanilla builds have no bundled graphics.
 		if (client == "vanilla" || client == "vanilla-nightly") && platform.VanillaNeedsBaseSetWarning(version) {
 			if !deps.confirm(messages.Text("launch.legacy_warning", messages.Values{"Version": version})) {
@@ -263,7 +263,7 @@ func LaunchProfile(ctx context.Context, profile domain.Profile, deps LaunchDeps)
 				return LaunchDamagedError
 			}
 			deps.status(messages.Text("launch.download_failed", messages.Values{"Version": version, "Reason": reason}))
-			deps.Observer.LogImportant(messages.Text("logs.download_failed", messages.Values{"Version": version, "Client": launchClientName(client), "Reason": reason}))
+			deps.Observer.LogImportant(messages.Text("logs.download_failed", messages.Values{"Version": version, "Client": LaunchClientName(client), "Reason": reason}))
 			deps.failed()
 			return LaunchVersionError
 		}

@@ -414,7 +414,7 @@ func (um *UIManager) startUpstreamFetch(client, track string) {
 				return
 			}
 			if state == failedUpstream && cfg.Verbose {
-				um.Logger.Append(messages.Text("logs.upstream_check_failed", messages.Values{"Client": client, "Track": track}))
+				um.Logger.Append(messages.Text("logs.upstream_check_failed", messages.Values{"Client": apppkg.LaunchClientName(client), "Track": track}))
 			}
 			if um.profileListRefresh != nil {
 				um.profileListRefresh()

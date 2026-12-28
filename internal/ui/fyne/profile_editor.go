@@ -176,7 +176,7 @@ func (um *UIManager) showProfileEditor(profileIdx int, isNew bool) {
 					return // the client selection or Settings changed
 				}
 				if err != nil {
-					um.Logger.Append(messages.Text("logs.version_list_failed", messages.Values{"Client": clientID, "Cause": err}))
+					um.Logger.Append(messages.Text("logs.version_list_failed", messages.Values{"Client": app.LaunchClientName(clientID), "Cause": err}))
 					// The placeholder only paints on an empty field, so the hint carries this.
 					versionEntry.PlaceHolder = versionFetchFailedPlaceholder
 					versionTrackHint.SetText(versionFetchFailedHint)

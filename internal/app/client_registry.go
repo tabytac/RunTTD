@@ -49,8 +49,8 @@ func ClientDisplayName(id string) string {
 	return ""
 }
 
-// launchClientName is what launch messages call a client whose version follows.
-func launchClientName(id string) string {
+// LaunchClientName is what launch messages and the log call a client.
+func LaunchClientName(id string) string {
 	switch id {
 	case "jgrpp":
 		return messages.Text("client.jgrpp")
