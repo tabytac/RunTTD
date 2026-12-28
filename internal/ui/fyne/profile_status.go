@@ -89,7 +89,7 @@ func rowCaption(p domain.Profile, st profileStatus, defaultClient string) string
 		if strings.TrimSpace(p.CustomExecutablePath) == "" {
 			return messages.Text("status.custom_client_folder_not_set")
 		}
-		if st.state == DotRed {
+		if st.state == DotMissing {
 			return messages.Text("status.custom_client_folder_not_found")
 		}
 		return messages.Text("status.custom_client")
@@ -126,19 +126,18 @@ func statusSentence(p domain.Profile, st profileStatus) string {
 		return messages.Text("status.ready", messages.Values{"Build": build, "Installed": st.installed})
 	case DotOrange:
 		return messages.Text("status.update", messages.Values{"Build": build, "Available": displayTag(st.client, st.upstream), "Installed": st.installed})
-	case DotRed:
+	case DotMissing:
 		if st.customExeMissing {
 			return messages.Text("status.custom_executable_missing")
 		}
 		if st.customExeBlocked {
 			return messages.Text("status.custom_execute_permission")
 		}
-		if st.client == "custom" && strings.TrimSpace(p.CustomExecutablePath) == "" {
+		if strings.TrimSpace(p.CustomExecutablePath) == "" {
 			return messages.Text("status.custom_folder_not_set")
 		}
-		if st.client == "custom" {
-			return messages.Text("status.the_custom_executable_folder_was_not")
-		}
+		return messages.Text("status.the_custom_executable_folder_was_not")
+	case DotRed:
 		if st.checkFailed {
 			return messages.Text("status.check_failed_not_installed", messages.Values{"Build": build})
 		}

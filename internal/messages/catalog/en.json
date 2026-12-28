@@ -164,6 +164,7 @@
   "help.check_installs_and_updates_again": "Check installs and updates again",
   "help.checking_or_could_not_check": "Checking, or could not check for updates",
   "help.clear_the_search_or_go_back": "Clear the search, or go back",
+  "help.custom_game_not_found": "Custom game not found, or can't run",
   "help.delete_it_undo_restores_it": "Delete it. {{.Modifier}}+Z restores it",
   "help.duplicate_profile": "Duplicate profile",
   "help.keyboard": "Keyboard",

@@ -22,10 +22,11 @@ import (
 type DotState int
 
 const (
-	DotGrey   DotState = iota // checking, fetch failed, or unknown client
-	DotGreen                  // installed and current
-	DotRed                    // not installed; launch will download
-	DotOrange                 // installed but a newer version is available
+	DotGrey    DotState = iota // checking, fetch failed, or unknown client
+	DotGreen                   // installed and current
+	DotRed                     // not installed; launch will download
+	DotOrange                  // installed but a newer version is available
+	DotMissing                 // a custom game that can't be found or run, so launch will fail
 )
 
 // dotFill is a state's colour per theme. Green and amber wash out on the
@@ -35,9 +36,10 @@ type dotFill struct{ dark, light color.Color }
 // dotFills holds the status colours. DotRed has no entry; it draws as a download
 // arrow in the muted text colour, because not installed is a normal state, not an error.
 var dotFills = map[DotState]dotFill{
-	DotGreen:  {dark: libGreen, light: color.NRGBA{R: 47, G: 138, B: 47, A: 255}}, // #2F8A2F
-	DotOrange: {dark: libAmber, light: color.NRGBA{R: 179, G: 107, B: 0, A: 255}}, // #B36B00
-	DotGrey:   {dark: libGrey, light: libGrey},
+	DotGreen:   {dark: libGreen, light: color.NRGBA{R: 47, G: 138, B: 47, A: 255}}, // #2F8A2F
+	DotOrange:  {dark: libAmber, light: color.NRGBA{R: 179, G: 107, B: 0, A: 255}}, // #B36B00
+	DotGrey:    {dark: libGrey, light: libGrey},
+	DotMissing: {dark: errorDark, light: errorLight},
 }
 
 // dotColor falls back to the placeholder colour for a state without a fill.
@@ -89,7 +91,7 @@ type dotInput struct {
 	latestTagFolder      string
 }
 
-// dotState resolves the four-state dot. Each branch checks its *Known flag first,
+// dotState resolves the profile's dot. Each branch checks its *Known flag first,
 // so an unresolved lookup always reads as Grey.
 func dotState(in dotInput) DotState {
 	if !in.clientKnown {
@@ -102,7 +104,7 @@ func dotState(in dotInput) DotState {
 		if in.customExeFound {
 			return DotGreen
 		}
-		return DotRed
+		return DotMissing
 	}
 	if !in.installedFolderKnown {
 		return DotGrey
@@ -131,7 +133,7 @@ func dotState(in dotInput) DotState {
 const dotDiameter = 10
 
 // statusDot is the profile status mark. Each state also has its own shape, so it
-// reads without colour: a filled dot, a ring, a download arrow or a small dot.
+// reads without colour: a filled dot, a ring, a download arrow, a cross or a small dot.
 type statusDot struct {
 	widget.BaseWidget
 	state DotState
@@ -153,9 +155,9 @@ func (d *statusDot) SetState(s DotState) {
 
 func (d *statusDot) CreateRenderer() fyne.WidgetRenderer {
 	r := &statusDotRenderer{dot: d, circle: canvas.NewCircle(color.Transparent)}
-	for i := range r.arrow {
-		r.arrow[i] = canvas.NewLine(color.Transparent)
-		r.arrow[i].StrokeWidth = 1.5
+	for i := range r.lines {
+		r.lines[i] = canvas.NewLine(color.Transparent)
+		r.lines[i].StrokeWidth = 1.5
 	}
 	r.Refresh()
 	return r
@@ -164,7 +166,7 @@ func (d *statusDot) CreateRenderer() fyne.WidgetRenderer {
 type statusDotRenderer struct {
 	dot    *statusDot
 	circle *canvas.Circle
-	arrow  [4]*canvas.Line // shaft, two head strokes, base
+	lines  [4]*canvas.Line // the arrow's shaft, head strokes and base, or the cross's two strokes
 	size   fyne.Size
 }
 
@@ -189,10 +191,15 @@ func (r *statusDotRenderer) Layout(size fyne.Size) {
 		l.Position1 = fyne.NewPos(x+x1, y+y1)
 		l.Position2 = fyne.NewPos(x+x2, y+y2)
 	}
-	at(r.arrow[0], 5, 0.5, 5, 7)
-	at(r.arrow[1], 2, 4, 5, 7)
-	at(r.arrow[2], 8, 4, 5, 7)
-	at(r.arrow[3], 1, 9.5, 9, 9.5)
+	if r.dot.state == DotMissing {
+		at(r.lines[0], 1.5, 1.5, 8.5, 8.5)
+		at(r.lines[1], 1.5, 8.5, 8.5, 1.5)
+		return
+	}
+	at(r.lines[0], 5, 0.5, 5, 7)
+	at(r.lines[1], 2, 4, 5, 7)
+	at(r.lines[2], 8, 4, 5, 7)
+	at(r.lines[3], 1, 9.5, 9, 9.5)
 }
 
 func (r *statusDotRenderer) MinSize() fyne.Size {
@@ -206,21 +213,21 @@ func (r *statusDotRenderer) Refresh() {
 	if state == DotOrange {
 		r.circle.FillColor, r.circle.StrokeColor, r.circle.StrokeWidth = color.Transparent, c, 2
 	}
-	arrow := state == DotRed
-	for _, l := range r.arrow {
+	shown := map[DotState]int{DotRed: 4, DotMissing: 2}[state]
+	for i, l := range r.lines {
 		l.StrokeColor = c
-		l.Hidden = !arrow
+		l.Hidden = i >= shown
 	}
-	r.circle.Hidden = arrow
+	r.circle.Hidden = shown > 0
 	r.Layout(r.size)
 	r.circle.Refresh()
-	for _, l := range r.arrow {
+	for _, l := range r.lines {
 		l.Refresh()
 	}
 }
 
 func (r *statusDotRenderer) Objects() []fyne.CanvasObject {
-	return []fyne.CanvasObject{r.circle, r.arrow[0], r.arrow[1], r.arrow[2], r.arrow[3]}
+	return []fyne.CanvasObject{r.circle, r.lines[0], r.lines[1], r.lines[2], r.lines[3]}
 }
 
 func (r *statusDotRenderer) Destroy() {}

@@ -29,7 +29,7 @@ See [Known issues](#known-issues) for compatibility details.
 - **Profile system.** Set up separate profiles for different saves, servers or JGRPP versions and switch between them.
 - **Auto-download.** If the chosen client and version aren't installed, RunTTD downloads them. Vanilla builds come from the OpenTTD CDN and JGRPP builds from GitHub releases. If a checksum is published for the file, RunTTD uses it to catch a damaged download before installing it.
 - **Version pinning.** Lock a profile to a specific version like `0.72.2`, or use `latest` to get the newest release.
-- **Status indicator.** Each profile shows whether it's ready, has an update available or isn't installed yet, and which version it will run. Every state has its own mark shape as well as colour, and the Run button says what it will do: "Run", "Update & run" or "Download & run". `latest` and nightly profiles check for a newer version in the background.
+- **Status indicator.** Each profile shows whether it's ready, has an update available, isn't installed yet or points at a custom build that can't be found, and which version it will run. Every state has its own mark shape as well as colour, and the Run button says what it will do: "Run", "Update & run" or "Download & run". `latest` and nightly profiles check for a newer version in the background.
 - **Custom builds.** Run your own OpenTTD build by pointing a profile at its executable folder instead of a downloaded release.
 - **Auto-launch on startup.** Mark one profile to launch when RunTTD opens. RunTTD stays open after that launch, even if auto-close is on.
 - **Quick launch.** Press `1` to `9`, or `0` for the tenth profile, to launch that profile.

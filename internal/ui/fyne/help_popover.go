@@ -47,6 +47,7 @@ func (um *UIManager) showHelp(pos fyne.Position) {
 		mark(DotGreen), widget.NewLabel(messages.Text("help.ready_installed_and_current")),
 		mark(DotOrange), widget.NewLabel(messages.Text("help.update_available_run_downloads_it_first")),
 		mark(DotRed), widget.NewLabel(messages.Text("help.not_installed_run_downloads_it")),
+		mark(DotMissing), widget.NewLabel(messages.Text("help.custom_game_not_found")),
 		mark(DotGrey), widget.NewLabel(messages.Text("help.checking_or_could_not_check")),
 		newStartupMarker(), widget.NewLabel(messages.Text("help.launches_when_runttd_opens")),
 		newSetupWarning(), widget.NewLabel(messages.Text("help.setup_issue_see_the_profiles_details")),
