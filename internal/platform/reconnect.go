@@ -13,8 +13,8 @@ import (
 var reusedConnWait = 3 * time.Second
 
 // reconnectTransport replaces a reused connection that died while idle, which otherwise
-// looks like a slow server and costs a full timeout. The second try has no such limit, so
-// a live but slow server still gets all its time.
+// looks like a slow server and costs a full timeout. The second try has no such limit, but
+// a client's own Timeout covers both.
 type reconnectTransport struct {
 	base atomic.Pointer[http.Transport] // nil means http.DefaultTransport
 }
